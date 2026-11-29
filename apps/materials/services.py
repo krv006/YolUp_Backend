@@ -191,7 +191,9 @@ def _recording_exists(lesson_ref, viewer_is_teacher: bool):
     from apps.lessons.models import LessonRecording
 
     qs = LessonRecording.objects.filter(lesson=lesson_ref)
-    if not viewer_is_teacher:  # o'quvchi/ota-ona: tayyor va MP4 kutmayotgan yozuvlar (`convert_required` va hali nusxa yo'q = yopiq)
+    if viewer_is_teacher:  # fayli yo'q (hech narsa yozilmagan) yozuv — ochib bo'lmaydi, video sifatida sanalmaydi
+        qs = qs.exclude(file_name='', mp4_file_name='', video_file_name='', audio_file_name='')
+    else:  # o'quvchi/ota-ona: tayyor va MP4 kutmayotgan yozuvlar (`convert_required` va hali nusxa yo'q = yopiq)
         qs = qs.filter(status=LessonRecording.Status.COMPLETED).exclude(convert_required=True, mp4_file_name='', mp4_error__in=['', 'converting'])
     return Exists(qs)
 
@@ -245,6 +247,10 @@ def lesson_folder(*, user: User, lesson_id) -> dict:
     from apps.lessons import transcode
 
     recording = LessonRecording.objects.filter(lesson=lesson).first()
+    if recording is not None and is_owner and not (
+        recording.file_name or recording.mp4_file_name or recording.video_file_name or recording.audio_file_name
+    ):
+        recording = None  # fayli yo'q yozuv ro'yxatdagi sonda ham sanalmaydi (`_recording_exists`)
     if recording is not None and not is_owner and (
         recording.status != LessonRecording.Status.COMPLETED or transcode.is_converting(recording)
     ):

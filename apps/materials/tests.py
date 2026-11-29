@@ -126,7 +126,7 @@ class MaterialLessonFolderTests(MaterialTests):
         self.post(lesson=str(self.lesson1.id), file=upload('b.mp3'))
         self.post()  # umumiy
         BoardSheet.objects.create(lesson=self.lesson2, index=0, strokes=[{'id': 's', 'points': [[1, 1]], 'color': '#000', 'width': 2}])
-        LessonRecording.objects.create(lesson=self.lesson2, status='completed')
+        LessonRecording.objects.create(lesson=self.lesson2, status='completed', file_name='r.webm')
         courses = self.api(self.student).get('/api/v1/materials/courses/').json()
         self.assertEqual([(c['title'], c['file_count']) for c in courses], [('Algebra', 5)])  # 3 yuklangan + video yozuv + doska
         body = self.api(self.student).get(f'/api/v1/materials/courses/{self.course.id}/lessons/').json()
@@ -153,20 +153,20 @@ class MaterialLessonFolderTests(MaterialTests):
         stroke = [{'id': 's', 'points': [[1, 1]], 'color': '#000', 'width': 2}]
         now = timezone.now()
         # 1-dars: tayyor yozuv + 2 ta doska varag'i (dars 1 deb sanaladi); 2-dars: yozuv hali birlashmoqda, doska bo'sh varaq
-        LessonRecording.objects.create(lesson=self.lesson1, status='completed')
+        LessonRecording.objects.create(lesson=self.lesson1, status='completed', file_name='r.webm')
         BoardSheet.objects.create(lesson=self.lesson1, index=0, strokes=stroke)
         BoardSheet.objects.create(lesson=self.lesson1, index=1, strokes=stroke)
-        LessonRecording.objects.create(lesson=self.lesson2, status='merging')
+        LessonRecording.objects.create(lesson=self.lesson2, status='merging', file_name='r.webm')
         BoardSheet.objects.create(lesson=self.lesson2, index=0, strokes=[])
         # bekor qilingan va o'chirilgan darslar sanalmaydi
         cancelled = Lesson.objects.create(course=self.course, title='x', starts_at=now, status='cancelled')
         deleted = Lesson.objects.create(course=self.course, title='y', starts_at=now - timedelta(days=3), status='finished', is_deleted=True)
         for lesson in (cancelled, deleted):
-            LessonRecording.objects.create(lesson=lesson, status='completed')
+            LessonRecording.objects.create(lesson=lesson, status='completed', file_name='r.webm')
             BoardSheet.objects.create(lesson=lesson, index=0, strokes=stroke)
         # boshqa guruh sonlarga aralashmaydi
         other = Course.objects.create(teacher=self.teacher, title='Boshqa')
-        LessonRecording.objects.create(lesson=Lesson.objects.create(course=other, title='z', starts_at=now, status='finished'), status='completed')
+        LessonRecording.objects.create(lesson=Lesson.objects.create(course=other, title='z', starts_at=now, status='finished'), status='completed', file_name='r.webm')
 
         def counts(user):
             rows = {c['title']: c for c in self.api(user).get('/api/v1/materials/courses/').json()}
@@ -189,11 +189,29 @@ class MaterialLessonFolderTests(MaterialTests):
     def test_unfinished_recording_is_hidden_from_students_but_visible_to_teacher(self):
         from apps.lessons.models import LessonRecording
 
-        LessonRecording.objects.create(lesson=self.lesson1, status='merging')
+        LessonRecording.objects.create(lesson=self.lesson1, status='merging', file_name='r.webm')
         student = self.api(self.student).get(f'/api/v1/materials/lessons/{self.lesson1.id}/').json()
         teacher = self.api(self.teacher).get(f'/api/v1/materials/lessons/{self.lesson1.id}/').json()
         self.assertIsNone(student['recording'])
         self.assertEqual(teacher['recording']['status'], 'merging')
+
+    def test_empty_recording_without_any_file_is_not_counted_or_shown_to_the_teacher(self):
+        """Fayli yo'q yozuv (kutilmoqda/xatolik, audio ham video ham yo'q) ochilmaydi — video sifatida sanalmaydi (2026-11-29)."""
+        from apps.lessons.models import LessonRecording
+
+        LessonRecording.objects.create(lesson=self.lesson1, status='failed', error='Yozuv fayli yaratilmadi')
+        LessonRecording.objects.create(lesson=self.lesson2, status='pending')
+        course = {c['title']: c for c in self.api(self.teacher).get('/api/v1/materials/courses/').json()}['Algebra']
+        self.assertEqual(course['recording_count'], 0)
+        rows = self.api(self.teacher).get(f'/api/v1/materials/courses/{self.course.id}/lessons/').json()['lessons']
+        self.assertFalse(any(r['has_recording'] for r in rows))
+        folder = self.api(self.teacher).get(f'/api/v1/materials/lessons/{self.lesson1.id}/').json()
+        self.assertIsNone(folder['recording'])
+        self.assertEqual(folder['file_count'], len(folder['files']))
+        # faqat audio/video bo'lagi bor (yozilmoqda) yozuv esa sanaladi
+        LessonRecording.objects.filter(lesson=self.lesson2).update(status='recording', audio_file_name='a.webm')
+        course = {c['title']: c for c in self.api(self.teacher).get('/api/v1/materials/courses/').json()}['Algebra']
+        self.assertEqual(course['recording_count'], 1)
 
     def test_lesson_folder_lists_files_recording_and_board_links(self):
         from apps.board.models import BoardSheet
@@ -201,7 +219,7 @@ class MaterialLessonFolderTests(MaterialTests):
 
         material = self.post(lesson=str(self.lesson2.id)).json()
         BoardSheet.objects.create(lesson=self.lesson2, index=0, strokes=[{'id': 's', 'points': [[1, 1], [9, 9]], 'color': '#000', 'width': 2}])
-        LessonRecording.objects.create(lesson=self.lesson2, status='completed')
+        LessonRecording.objects.create(lesson=self.lesson2, status='completed', file_name='r.webm')
         body = self.api(self.parent).get(f'/api/v1/materials/lessons/{self.lesson2.id}/').json()
         self.assertEqual([f['id'] for f in body['files']], [material['id']])
         self.assertEqual(body['recording'], {'status': 'completed', 'info_url': f'/api/v1/lessons/{self.lesson2.id}/recording/'})
@@ -309,7 +327,7 @@ class LessonFolderTotalTests(MaterialLessonFolderTests):
         from apps.lessons.models import LessonRecording
 
         self.post(lesson=str(self.lesson2.id))
-        LessonRecording.objects.create(lesson=self.lesson2, status='completed')
+        LessonRecording.objects.create(lesson=self.lesson2, status='completed', file_name='r.webm')
         BoardSheet.objects.create(lesson=self.lesson2, index=0, strokes=[{'id': 's', 'points': [[1, 1]], 'color': '#000', 'width': 2}])
         body = self.api(self.student).get(f'/api/v1/materials/lessons/{self.lesson2.id}/').json()
         self.assertEqual((len(body['files']), body['file_count']), (1, 3))  # 1 yuklangan + video yozuv + doska
@@ -324,7 +342,7 @@ class CourseCardMatchesLessonFoldersTests(MaterialLessonFolderTests):
 
         self.post()  # umumiy
         self.post(lesson=str(self.lesson1.id))
-        LessonRecording.objects.create(lesson=self.lesson1, status='completed')
+        LessonRecording.objects.create(lesson=self.lesson1, status='completed', file_name='r.webm')
         BoardSheet.objects.create(lesson=self.lesson2, index=0, strokes=[{'id': 's', 'points': [[1, 1]], 'color': '#000', 'width': 2}])
         for user in (self.teacher, self.student):
             card = {c['title']: c for c in self.api(user).get('/api/v1/materials/courses/').json()}['Algebra']['file_count']
