@@ -1,0 +1,17 @@
+{% extends "admin/change_list.html" %}
+{% block content %}
+{% if article_stats %}
+<div style="margin:0 0 16px;padding:12px;border:1px solid var(--hairline-color,#ddd);border-radius:6px">
+  <strong>Maqola bo'yicha (eng ko'p javob olganlar)</strong>
+  <table style="margin-top:8px;width:100%">
+    <thead><tr><th style="text-align:left">Maqola</th><th>Jami</th><th>Foydali</th><th>Foydasiz</th></tr></thead>
+    <tbody>
+    {% for row in article_stats %}
+      <tr><td>{{ row.article }}</td><td style="text-align:center">{{ row.total }}</td><td style="text-align:center">{{ row.helpful }}</td><td style="text-align:center">{{ row.not_helpful }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{{ block.super }}
+{% endblock %}
