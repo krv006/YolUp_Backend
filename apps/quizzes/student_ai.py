@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import Throttled, ValidationError
 
-from . import llm, mathcheck
+from . import ai_usage, llm, mathcheck
 
 logger = logging.getLogger('apps')
 
@@ -55,7 +55,8 @@ def _call(user, system: str, prompt: str) -> dict:
         raise ValidationError({'detail': _("AI hozir o'chirilgan (kalit sozlanmagan).")})
     usage = _spend(user)
     try:
-        return {**llm.chat_json(system, prompt), '_usage': usage}
+        with ai_usage.usage_scope(user, 'student'):
+            return {**llm.chat_json(system, prompt), '_usage': usage}
     except llm.LLMError as exc:
         _refund(user)  # xizmat ishlamadi — limit kuymasin
         logger.warning('student ai xato: %s', exc)

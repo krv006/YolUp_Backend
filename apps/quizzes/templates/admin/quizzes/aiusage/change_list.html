@@ -1,0 +1,17 @@
+{% extends "admin/change_list.html" %}
+{% block content %}
+<div style="margin:0 0 16px;padding:12px;border:1px solid var(--hairline-color,#ddd);border-radius:6px">
+  <strong>Shu oy AI sarfi</strong>{% if cap %} (o'qituvchi chegarasi: ${{ cap }} / oy){% else %} (chegara o'chiq){% endif %}
+  <table style="margin-top:8px;width:100%">
+    <thead><tr><th style="text-align:left">Foydalanuvchi</th><th>Xizmat</th><th>Chaqiruv</th><th>Token</th><th>Taxminiy USD</th></tr></thead>
+    <tbody>
+    {% for row in month_rows %}
+      <tr><td>{{ row.user__username|default:"—" }}</td><td style="text-align:center">{{ row.feature }}</td><td style="text-align:center">{{ row.calls }}</td><td style="text-align:center">{{ row.tokens }}</td><td style="text-align:center">{{ row.usd|floatformat:4 }}</td></tr>
+    {% empty %}
+      <tr><td colspan="5">Bu oy hali AI sarfi yo'q.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ block.super }}
+{% endblock %}

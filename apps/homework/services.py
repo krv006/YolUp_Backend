@@ -24,7 +24,7 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied, 
 from apps.accounts.models import ParentChildLink, User
 from apps.lessons.models import Course, Enrollment, Lesson
 
-from apps.quizzes import llm
+from apps.quizzes import ai_usage, llm
 
 from . import ai_client, ai_grader, html_clean, images as hw_images, questions as hw_questions, rules
 from .models import Assignment, AssignmentFocusEvent, AssignmentImage, Submission, SubmissionFile
@@ -1438,7 +1438,8 @@ def _release_for_manual(s: Submission, reason: str = '') -> None:
 def _grade_in_app(s: Submission, now) -> str:
     """Ichki OpenAI baholash: 'done' | 'failed' (o'qituvchiga qo'lda) | 'waiting' (keyingi siklda qayta uriniladi)."""
     try:
-        result = ai_grader.grade(s)
+        with ai_usage.usage_scope(s.assignment.course.teacher, 'homework', s.id):  # sarf guruh o'qituvchisi hisobiga
+            result = ai_grader.grade(s)
     except ai_grader.GraderError as exc:
         _release_for_manual(s, str(exc))
         return 'failed'
@@ -1714,7 +1715,8 @@ def ai_summary(*, teacher: User, assignment_id) -> dict:
         f'Natijalar ({len(digest)} ta topshiriq):\n{json.dumps(digest, ensure_ascii=False)[:12000]}'
     )
     try:
-        data = llm.chat_json(AI_SUMMARY_SYSTEM, user_prompt)
+        with ai_usage.usage_scope(teacher, 'homework', assignment_id):
+            data = llm.chat_json(AI_SUMMARY_SYSTEM, user_prompt)
     except llm.LLMError as exc:
         raise ServiceUnavailable(str(exc)) from None
 

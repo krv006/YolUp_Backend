@@ -33,7 +33,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.models import User
 
-from . import ai_exam, bank, llm, material_text, services, tc_client, test_creator_import
+from . import ai_exam, ai_usage, bank, llm, material_text, services, tc_client, test_creator_import
 from .models import AiQuizJob, Quiz
 
 logger = logging.getLogger('apps')
@@ -488,7 +488,8 @@ def sync_jobs() -> dict:
             result['waiting'] += 1  # oxirgi muvaffaqiyatsiz urinishdan keyin pauza
             continue
         try:
-            _advance(job)
+            with ai_usage.usage_scope(job.teacher, 'quiz', job.pk):  # sarf o'qituvchi hisobiga (oylik chegara)
+                _advance(job)
         except tc_client.TestCreatorError as exc:
             if job.status == AiQuizJob.Status.GENERATING and not exc.permanent:
                 job.attempts += 1

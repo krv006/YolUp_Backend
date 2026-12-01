@@ -13,7 +13,7 @@ from django.utils.translation import gettext as _
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import User
-from apps.quizzes import grading, ielts_writing, llm
+from apps.quizzes import ai_usage, grading, ielts_writing, llm
 from apps.quizzes.models import Question, Quiz
 
 from . import scoring as scoring_engines
@@ -732,6 +732,12 @@ def request_writing_ai(*, teacher: User, exam: Exam, student_id) -> dict:
 
 
 def _evaluate_attempt_writing(attempt: ExamAttempt) -> dict:
+    exam = attempt.exam
+    with ai_usage.usage_scope(exam.course.teacher, 'exam', attempt.pk):  # sarf guruh o'qituvchisi hisobiga
+        return _evaluate_attempt_writing_inner(attempt)
+
+
+def _evaluate_attempt_writing_inner(attempt: ExamAttempt) -> dict:
     items = []
     for answer in _writing_answers(attempt.exam, attempt):
         text = (answer.given_display or '').strip()

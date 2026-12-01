@@ -18,6 +18,7 @@ from django.db.models import (
     BooleanField,
     CharField,
     DateTimeField,
+    DecimalField,
     FileField,
     FloatField,
     ForeignKey,
@@ -352,3 +353,25 @@ class QuizDraft(TimeStampedUUIDModel):
 
     class Meta:
         constraints = [UniqueConstraint(fields=['quiz', 'student'], name='unique_quiz_draft')]
+
+
+class AiUsage(TimeStampedUUIDModel):
+    """Har AI chaqiruvining sarfi (token va taxminiy narx, USD). `user` — sarf kimning hisobiga yoziladi: test yaratish va uy vazifasi
+    tekshiruvi — guruh o'qituvchisi, o'quvchi AI'si — o'quvchi; bog'lab bo'lmasa bo'sh. Oylik chegara (`AI_TEACHER_MONTHLY_USD_CAP`)
+    o'qituvchining shu oydagi yig'indisi bo'yicha tekshiriladi (`apps/quizzes/ai_usage.py`)."""
+
+    user = ForeignKey(settings.AUTH_USER_MODEL, SET_NULL, null=True, blank=True, related_name='ai_usage')
+    feature = CharField(max_length=20, db_index=True)  # quiz | homework | exam | student | other
+    model = CharField(max_length=60)
+    prompt_tokens = PositiveIntegerField(default=0)
+    completion_tokens = PositiveIntegerField(default=0)
+    total_tokens = PositiveIntegerField(default=0)
+    cost_usd = DecimalField(max_digits=10, decimal_places=6, default=0)
+    ref = CharField(max_length=64, blank=True)  # ish / topshiriq id
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [Index(fields=['user', 'created_at'], name='aiusage_user_time')]
+
+    def __str__(self):
+        return f'{self.feature} {self.model} {self.total_tokens} tok ${self.cost_usd}'

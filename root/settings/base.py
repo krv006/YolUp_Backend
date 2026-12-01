@@ -345,6 +345,11 @@ STUDENT_AI_DAILY_LIMIT = int(os.getenv('STUDENT_AI_DAILY_LIMIT', '20'))
 OPENAI_BASE_URL = os.getenv('OPENAI_BASE_URL', 'https://api.openai.com/v1')
 # IELTS Writing baholash uchun alohida (kuchliroq) model; bo'sh bo'lsa OPENAI_MODEL ishlatiladi
 OPENAI_WRITING_MODEL = os.getenv('OPENAI_WRITING_MODEL', '')
+# Har o'qituvchiga oylik AI sarfi chegarasi (USD, taxminiy; test yaratish + uy vazifasi tekshiruvi + imtihon Writing). 0 = o'chiq.
+# Sarf `AiUsage` jadvalida; chegaradan oshsa keyingi AI chaqiruvlari oy oxirigacha rad etiladi (apps/quizzes/ai_usage.py).
+AI_TEACHER_MONTHLY_USD_CAP = float(os.getenv('AI_TEACHER_MONTHLY_USD_CAP', '5'))
+# Model narxlarini almashtirish (USD / 1 mln token), masalan {"gpt-4o-mini": [0.15, 0.6]}; bo'sh = standart jadval (ai_usage.DEFAULT_PRICES)
+AI_PRICES = {}
 OPENAI_TIMEOUT = 180                                                       # soniya (bitta so'rov)
 OPENAI_MAX_OUTPUT_TOKENS = int(os.getenv('OPENAI_MAX_OUTPUT_TOKENS', '8192'))
 # Listening (audio) bo'limlari: AI skript yozadi, OpenAI ovoz sintezi uni mp3 qiladi (har gapiruvchiga alohida ovoz)

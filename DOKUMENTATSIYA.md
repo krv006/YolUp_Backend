@@ -70,6 +70,7 @@ Bu fayl ildizdagi alohida `.md` hujjatlarning hammasini bitta joyga yig'adi (REA
 - [FRONTEND_YANGILANISHLAR_2026-11-18_YAKUNIY](#frontend_yangilanishlar_2026-11-18_yakuniy) — Frontend uchun: bugun backendda nima qilindi va frontendda nima qoldi (2026-11-18, yakuniy)
 - [FRONTEND_YANGILANISHLAR_2026-11-19](#frontend_yangilanishlar_2026-11-19) — Frontend va mobil jamoa uchun: 2026-11-19 yangilanishlari
 - [FRONTEND_YANGILANISHLAR_2026-11-21](#frontend_yangilanishlar_2026-11-21) — Frontend va mobil jamoa uchun: 2026-11-21 (kirish tarixi qurilmalar bo'yicha, chat rasmi, dars vaqtidan oldin kirish)
+- [AI_SARFI_2026-12-01](#ai_sarfi_2026-12-01) — AI sarfi jurnali va o'qituvchining oylik chegarasi (token hisobi)
 
 
 ---
@@ -6663,6 +6664,31 @@ O'qituvchi ertaroq boshlagan darsga o'quvchilar kira olmasligining sababi kirish
 ### 5. Aniqlashtirish kerak: doskadagi formulalar
 
 Trello: "Doskada bor formula qismlari hammasi yozish qismda chiqib kelsin va doskada ham shuni ko'rsatish". Rasm/tavsif yo'q. Doskadagi formula bloki (MathLive, LaTeX) allaqachon bor. Taxminim: shu formula tugmalari vazifa/test javobi yozish maydonida ham chiqsin. Bu asosan frontend ishi; qaysi sahifa ekanini ayting.
+
+[↑ Mundarija](#mundarija)
+
+---
+
+
+---
+
+## AI_SARFI_2026-12-01
+
+Har AI chaqiruvining sarfi (token va taxminiy USD) `AiUsage` jadvaliga yoziladi (`apps/quizzes/ai_usage.py`, `llm.py` ichidan). Sarf kimning hisobiga yozilishi `usage_scope(user, xizmat, ref)` bilan belgilanadi.
+
+| Xizmat | Kimning hisobiga | Chegara |
+|---|---|---|
+| `quiz` (AI test yaratish, javob taklifi) | testni yaratgan o'qituvchi | bor |
+| `homework` (uy vazifasi tekshiruvi, guruh xulosasi) | guruh o'qituvchisi | bor |
+| `exam` (imtihon Writing baholash) | guruh o'qituvchisi | bor |
+| `student` (o'quvchi AI: tushuntirish, mashq) | o'quvchi | yo'q (kuniga 20 so'rov, avvaldan) |
+| `other` | hisobi yo'q | yo'q |
+
+- **Oylik chegara:** `AI_TEACHER_MONTHLY_USD_CAP` (standart `5` USD, `0` = o'chiq). O'qituvchining shu oydagi sarfi chegaradan oshsa, keyingi AI chaqiruvi oy oxirigacha rad etiladi: test yaratish ishi "Oylik AI limiti tugadi..." xabari bilan xato bo'ladi, uy vazifasi o'qituvchiga qo'lda baholashga tushadi. Tekshiruv chaqiruvdan oldin, shuning uchun chegaradan oshib ketish ko'pi bilan bitta chaqiruv narxicha.
+- **Narxlar:** OpenAI ro'yxat narxlari (taxminiy), `ai_usage.DEFAULT_PRICES`; almashtirish: `AI_PRICES` sozlamasi. Bilinmagan model qimmatroq hisoblanadi. USD — byudjet nazorati uchun baho, hisob-faktura emas.
+- **Ovoz:** ovoz yaratish (TTS, 1 mln belgiga $15) va ovozni matnga aylantirish (Whisper, daqiqasiga $0,006) ham yoziladi, tokensiz.
+- **Ko'rish:** admin panel > "Ai usages": shu oy bo'yicha foydalanuvchi/xizmat jadvali, filtr va qidiruv. Faqat o'qish.
+- Qilinmagan (keyingi bosqich, biznes qarori kerak): Free/Pro tarif, kreditlar, oldindan rezerv. Tahlil va tavsiya: `AI_ENGINEER_UCHUN_TEST_YARATISH_2026-12-01.md`.
 
 [↑ Mundarija](#mundarija)
 

@@ -19,7 +19,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.core.permissions import RequirePerm, TestCreationAllowed
 
-from . import ai_answers, ai_jobs, attempts_export, export, selectors, services
+from . import ai_answers, ai_jobs, ai_usage, attempts_export, export, selectors, services
 from .filters import QuizFilter
 from .models import AiQuizJob, AnswerResponse, Question, Quiz, QuizAttempt, QuizDraft
 from .serializers import (
@@ -210,7 +210,8 @@ class QuizSuggestAnswersView(APIView):
         quiz = _get_quiz(request.user, pk)
         if not services._is_owner(quiz, request.user):
             raise PermissionDenied(_('Bu test sizga tegishli emas.'))
-        return Response(ai_answers.suggest_answers(quiz=quiz))
+        with ai_usage.usage_scope(request.user, 'quiz', quiz.pk):
+            return Response(ai_answers.suggest_answers(quiz=quiz))
 
 
 class QuizGoogleFormImportView(APIView):

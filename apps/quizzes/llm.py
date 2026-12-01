@@ -12,10 +12,12 @@ import re
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
+from decimal import Decimal
 
 import requests
 from django.conf import settings
 
+from . import ai_usage
 from .tc_client import TestCreatorError
 
 logger = logging.getLogger('apps')
@@ -25,6 +27,15 @@ _JSON_RETRIES = 1  # noto'g'ri JSON bo'lsa shuncha marta tuzatish so'raymiz
 
 class LLMError(TestCreatorError):
     pass
+
+
+def _check_budget() -> None:
+    """O'qituvchining oylik AI chegarasi tugagan bo'lsa — doimiy xato (qayta urinish foydasiz, oy boshigacha)."""
+    try:
+        ai_usage.check_budget()
+    except ai_usage.AIBudgetError as exc:
+        logger.warning('%s', exc)
+        raise LLMError("Oylik AI limiti tugadi. Keyingi oyning 1-sanasida tiklanadi yoki administratorga murojaat qiling.", permanent=True) from exc
 
 
 def enabled() -> bool:
@@ -77,6 +88,7 @@ def _post(messages: list, max_tokens: int, model: str = '') -> dict:
         'model': model or settings.OPENAI_MODEL, 'messages': messages,
         'response_format': {'type': 'json_object'}, 'max_completion_tokens': max_tokens,
     }
+    _check_budget()
     try:
         response = requests.post(
             url, json=payload, timeout=settings.OPENAI_TIMEOUT,
@@ -88,6 +100,7 @@ def _post(messages: list, max_tokens: int, model: str = '') -> dict:
     if status == 200:
         body = response.json()
         _record_usage(body)
+        ai_usage.record(payload['model'], body.get('usage') or {})
         return body
     code, message = _error_message(response)
     if status in (401, 403):
@@ -105,6 +118,7 @@ def speech(text: str, voice: str) -> bytes:
     """Matnni ovozga aylantiradi (OpenAI `/audio/speech`), mp3 baytlarini qaytaradi. Xato turlari `chat_json` bilan bir xil."""
     url = settings.OPENAI_BASE_URL.rstrip('/') + '/audio/speech'
     payload = {'model': settings.OPENAI_TTS_MODEL, 'input': text, 'voice': voice, 'response_format': 'mp3'}
+    _check_budget()
     try:
         response = requests.post(
             url, json=payload, timeout=settings.OPENAI_TIMEOUT,
@@ -114,6 +128,7 @@ def speech(text: str, voice: str) -> bytes:
         raise LLMError(f"Ovoz xizmatiga ulanib bo'lmadi: {exc}") from exc
     status = response.status_code
     if status == 200 and response.content:
+        ai_usage.record_flat(settings.OPENAI_TTS_MODEL, Decimal(len(text)) * Decimal(str(ai_usage.TTS_USD_PER_MILLION_CHARS)) / 1_000_000)
         return response.content
     code, message = _error_message(response)
     if status in (401, 403):
@@ -134,6 +149,7 @@ def transcribe(data: bytes, filename: str, *, language: str = '') -> dict:
     model = settings.OPENAI_STT_MODEL
     url = settings.OPENAI_BASE_URL.rstrip('/') + '/audio/transcriptions'
     fields = {'model': model}
+    _check_budget()
     if language:
         fields['language'] = language
     if model.startswith('whisper'):  # faqat whisper batafsil (so'z va bo'lak vaqtlari) javob beradi
@@ -154,6 +170,8 @@ def transcribe(data: bytes, filename: str, *, language: str = '') -> dict:
             body = response.json()
         except ValueError as exc:
             raise LLMError("Ovozni matnga aylantirish yaroqsiz javob berdi.") from exc
+        minutes = float(body.get('duration') or 0) / 60
+        ai_usage.record_flat(model, Decimal(str(minutes)) * Decimal(str(ai_usage.STT_USD_PER_MINUTE)))
         return {
             'text': str(body.get('text') or '').strip(), 'duration': body.get('duration'),
             'words': [w for w in body.get('words') or [] if isinstance(w, dict)],
