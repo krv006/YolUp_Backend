@@ -13,13 +13,14 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import generics, status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.core.permissions import RequirePerm, TestCreationAllowed
 
-from . import ai_answers, ai_jobs, ai_usage, attempts_export, export, selectors, services
+from . import ai_answers, ai_jobs, ai_usage, attempts_export, export, google_forms_api, selectors, services
 from .filters import QuizFilter
 from .models import AiQuizJob, AnswerResponse, Question, Quiz, QuizAttempt, QuizDraft
 from .serializers import (
@@ -226,6 +227,91 @@ class QuizGoogleFormImportView(APIView):
     def post(self, request):
         result = services.import_google_form(url=request.data.get('url'))
         return _import_response(request, result)
+
+
+class GoogleFormsStatusView(APIView):
+    """`GET /quizzes/google-forms/status/` -> `{enabled}`: Google bilan ulanib import sozlanganmi (kalitlar bormi)."""
+
+    def get_permissions(self):
+        return [RequirePerm('quiz.create')(), TestCreationAllowed()]
+
+    def get(self, request):
+        return Response({'enabled': google_forms_api.enabled()})
+
+
+class GoogleFormsConnectView(APIView):
+    """`POST /quizzes/google-forms/connect/ {url, nonce}` -> `{auth_url}`. `url` — formaning TAHRIRLASH havolasi, `nonce` — front-end
+    yaratgan tasodifiy kalit (natijani shu kalit bilan so'raydi). Front-end `auth_url` ni alohida oynada ochadi."""
+
+    def get_permissions(self):
+        return [RequirePerm('quiz.create')(), TestCreationAllowed()]
+
+    def post(self, request):
+        if not google_forms_api.enabled():
+            raise ValidationError({'detail': _("Google bilan ulanish hozircha sozlanmagan.")})
+        form_id = google_forms_api.form_id_from_url(request.data.get('url'))
+        nonce = google_forms_api.valid_nonce(request.data.get('nonce'))
+        return Response({'auth_url': google_forms_api.authorize_url(user=request.user, form_id=form_id, nonce=nonce)})
+
+
+class GoogleFormsCallbackView(APIView):
+    """Google shu manzilga qaytaradi (`code`, `state`). Formani o'qib natija (yoki xato) `nonce` ostida keshga qo'yiladi; foydalanuvchi
+    ko'radigan oyna "yopishingiz mumkin" deydi. Token saqlanmaydi."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        try:
+            state = google_forms_api.read_state(request.query_params.get('state'))
+        except ValidationError:
+            return self._page(_("Ulanish muddati tugagan. Bu oynani yopib, qaytadan urinib ko'ring."), status=400)
+        code = request.query_params.get('code')
+        if request.query_params.get('error') or not code:
+            error = str(_("Google ulanishi bekor qilindi."))
+        else:
+            error = ''
+            try:
+                token = google_forms_api.exchange_code(code)
+                preview = google_forms_api.convert(google_forms_api.fetch_form(state['f'], token))
+                if not preview['questions']:
+                    error = str(_("Formadan birorta ham qo'llab-quvvatlanadigan savol topilmadi."))
+            except ValidationError as exc:
+                message = next(iter(exc.detail.values())) if isinstance(exc.detail, dict) else exc.detail
+                error = str(message[0] if isinstance(message, list) else message)
+        if error:
+            google_forms_api.store_result(state['u'], state['n'], error=error)
+            return self._page(error)
+        google_forms_api.store_result(state['u'], state['n'], preview=preview)
+        return self._page(_("Tayyor! Bu oynani yopib, YolUp'ga qayting."))
+
+    @staticmethod
+    def _page(text, status=200):
+        from html import escape
+
+        html = (f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YolUp</title>'
+                f'<p style="font:18px sans-serif;padding:28px;text-align:center">{escape(str(text))}</p><script>setTimeout(function(){{window.close()}},1200)</script>')
+        response = HttpResponse(html, content_type='text/html; charset=utf-8', status=status)
+        response['Cache-Control'] = 'no-store'
+        response['Referrer-Policy'] = 'no-referrer'  # manzildagi kod begona sahifaga oshkor bo'lmasin
+        return response
+
+
+class GoogleFormsResultView(APIView):
+    """`GET /quizzes/google-forms/result/<nonce>/` -> `{status: pending|ready|error, preview?, error?}` (front-end natija chiqquncha so'raydi).
+    `POST` (`topic` va boshqalar, `import-google-form/` kabi) — tayyor natijadan darhol qoralama test yaratadi (201)."""
+
+    def get_permissions(self):
+        return [RequirePerm('quiz.create')(), TestCreationAllowed()]
+
+    def get(self, request, key):
+        return Response(google_forms_api.load_result(request.user.pk, key))
+
+    def post(self, request, key):
+        result = google_forms_api.load_result(request.user.pk, key)
+        if result['status'] != 'ready':
+            raise ValidationError({'detail': _("Google natijasi hali tayyor emas yoki muddati tugagan.")})
+        return _import_response(request, result['preview'])
 
 
 _TEMPLATE_CONTENT_TYPES = {

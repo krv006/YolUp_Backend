@@ -71,6 +71,7 @@ Bu fayl ildizdagi alohida `.md` hujjatlarning hammasini bitta joyga yig'adi (REA
 - [FRONTEND_YANGILANISHLAR_2026-11-19](#frontend_yangilanishlar_2026-11-19) — Frontend va mobil jamoa uchun: 2026-11-19 yangilanishlari
 - [FRONTEND_YANGILANISHLAR_2026-11-21](#frontend_yangilanishlar_2026-11-21) — Frontend va mobil jamoa uchun: 2026-11-21 (kirish tarixi qurilmalar bo'yicha, chat rasmi, dars vaqtidan oldin kirish)
 - [AI_SARFI_2026-12-01](#ai_sarfi_2026-12-01) — AI sarfi jurnali va o'qituvchining oylik chegarasi (token hisobi)
+- [GOOGLE_FORMS_ULANISH_2026-12-01](#google_forms_ulanish_2026-12-01) — Google Form'dan to'g'ri javoblar bilan import (Google bilan ulanish, Forms API)
 
 
 ---
@@ -6689,6 +6690,23 @@ Har AI chaqiruvining sarfi (token va taxminiy USD) `AiUsage` jadvaliga yoziladi 
 - **Ovoz:** ovoz yaratish (TTS, 1 mln belgiga $15) va ovozni matnga aylantirish (Whisper, daqiqasiga $0,006) ham yoziladi, tokensiz.
 - **Ko'rish:** admin panel > "Ai usages": shu oy bo'yicha foydalanuvchi/xizmat jadvali, filtr va qidiruv. Faqat o'qish.
 - Qilinmagan (keyingi bosqich, biznes qarori kerak): Free/Pro tarif, kreditlar, oldindan rezerv. Tahlil va tavsiya: `AI_ENGINEER_UCHUN_TEST_YARATISH_2026-12-01.md`.
+
+[↑ Mundarija](#mundarija)
+
+---
+
+
+---
+
+## GOOGLE_FORMS_ULANISH_2026-12-01
+
+Ochiq Google Form sahifasida to'g'ri javob kaliti yo'q (10 ta ochiq forma bilan tekshirildi), shuning uchun to'g'ri javoblar bilan import forma egasi Google bilan ulanganda rasmiy **Forms API** orqali olinadi. Kod: `apps/quizzes/google_forms_api.py`.
+
+- Oqim: front-end tasodifiy `nonce` yaratadi -> `POST /quizzes/google-forms/connect/ {url, nonce}` -> `auth_url` ni alohida oynada ochadi -> Google `GET /quizzes/google-forms/callback/` ga qaytaradi, server formani o'qib natijani keshga (30 daqiqa) `nonce` ostida qo'yadi -> front-end `GET /quizzes/google-forms/result/<nonce>/` ni `pending -> ready | error` bo'lguncha so'raydi -> `POST` shu manzilga (`topic`, `course|subject`, `title`) qoralama test yaratadi (201, `import-google-form/` bilan bir xil javob).
+- `url` — formaning **tahrirlash** havolasi (`/forms/d/<id>/edit`): Forms API haqiqiy forma id'sini talab qiladi, ochiq havoladagi id mos kelmaydi.
+- Token saqlanmaydi (bir martalik o'qish); scope: `forms.body.readonly`. `state` imzolangan (10 daqiqa), natija faqat so'ragan o'qituvchiga.
+- Sozlash: `GOOGLE_FORMS_CLIENT_ID`, `GOOGLE_FORMS_CLIENT_SECRET`, `GOOGLE_FORMS_REDIRECT_URI` (standart `https://backend.yolup.uz/api/v1/quizzes/google-forms/callback/`). Kalit yo'q bo'lsa `GET /quizzes/google-forms/status/` -> `enabled: false`, front-end tugmani yashiradi. Kalit olish qadamlari: `GOOGLE_FORM_ULASH_YORIQNOMA.md`.
+- Eski yo'llar o'zgarmadi: ochiq havola bilan import (to'g'ri javobsiz), `scripts/google_forms/form_to_doc.gs` skripti, AI javob taklifi.
 
 [↑ Mundarija](#mundarija)
 

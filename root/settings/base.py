@@ -390,6 +390,11 @@ GOOGLE_APPLICATION_CREDENTIALS = os.getenv('GOOGLE_APPLICATION_CREDENTIALS', '')
 
 # Google / Apple bilan kirish: ruxsat etilgan client ID'lar (vergul bilan). Bo'sh bo'lsa o'sha provayder 503 beradi.
 GOOGLE_CLIENT_IDS = [item.strip() for item in os.getenv('GOOGLE_CLIENT_IDS', '').split(',') if item.strip()]
+# Google Forms'dan to'g'ri javoblar bilan import (forma egasi Google bilan ulanadi; apps/quizzes/google_forms_api.py).
+# Google Cloud > OAuth 2.0 "Web" client: ruxsat etilgan yo'naltirish manzili = GOOGLE_FORMS_REDIRECT_URI. Kalit yo'q bo'lsa tugma ko'rinmaydi.
+GOOGLE_FORMS_CLIENT_ID = os.getenv('GOOGLE_FORMS_CLIENT_ID', '')
+GOOGLE_FORMS_CLIENT_SECRET = os.getenv('GOOGLE_FORMS_CLIENT_SECRET', '')
+GOOGLE_FORMS_REDIRECT_URI = os.getenv('GOOGLE_FORMS_REDIRECT_URI', 'https://backend.yolup.uz/api/v1/quizzes/google-forms/callback/')
 APPLE_CLIENT_IDS = [item.strip() for item in os.getenv('APPLE_CLIENT_IDS', '').split(',') if item.strip()]
 FCM_PROJECT_ID = os.getenv('FCM_PROJECT_ID', '')
 
