@@ -1,4 +1,4 @@
-# Test-creator (RJalol/Test-creator, 2026-10 versiyasi) — standartga asoslangan savollar banki va test generatori.
+# Test-creator (RJalol/Test-creator, 2026-12-02 versiyasi, commit 14341f0) — standartga asoslangan savollar banki va test generatori.
 # ALOHIDA, ICHKI xizmat: asosiy docker-compose.prod.yml'dan mustaqil (u ishlamasa platforma ishlayveradi).
 # Foydalanuvchi unga hech qachon to'g'ridan-to'g'ri kirmaydi — o'qituvchi platformaning o'zidagi
 # "AI bilan test yaratish" sahifasida "Test banki" tanlovini ishlatadi, bizning backend
@@ -33,6 +33,10 @@ x-tc-env: &tc-env
   # uchun 55 dan yuqorisi testga qo'shiladi, 40 dan pasti rad etiladi.
   QUALITY_AUTO_APPROVE_THRESHOLD: "55"
   QUALITY_REJECT_THRESHOLD: "40"
+  # Tarif/kredit/oylik xarajat chegaralari (2026-11 dan) O'CHIRILGAN: platformaga BITTA xizmat hisobi bilan kiramiz,
+  # shuning uchun hamma o'qituvchi bitta "Free" hisobning limitiga (1 kitob/oy, 100 kredit, $0.10) tushib qolardi.
+  # O'qituvchi bo'yicha limitni platformaning o'zi qo'yadi (3 faol ish, kuniga 10 ta) + quyidagi kunlik chaqiruv chegarasi.
+  QUOTAS_ENABLED: "false"
   # Kunlik AI chaqiruv chegarasi: kalit bilan bog'liq xarajatni cheklaydi (0 — cheksiz)
   AI_DAILY_REQUEST_LIMIT_PER_ORG: ${TC_AI_DAILY_LIMIT:-200}
   AI_DAILY_REQUEST_LIMIT_GLOBAL: ${TC_AI_DAILY_LIMIT:-200}

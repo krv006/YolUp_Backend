@@ -1,4 +1,4 @@
-# Test-creator — platformaga ulangan "Test banki" (RJalol/Test-creator, 2026-10 versiyasi)
+# Test-creator — platformaga ulangan "Test banki" (RJalol/Test-creator, 2026-12-02 versiyasi)
 
 `Test-creator` (RJalol) — material (PDF/Word/PowerPoint/Excel/matn) dan **UZBMB, IELTS Academic, Digital SAT**
 standartlari bo'yicha savollar yaratadigan va savollar bankini yuritadigan xizmat. U **ichki xizmat**: alohida sayti,
@@ -18,6 +18,20 @@ topish, matematik javoblarni tekshirish. U o'chiq bo'lsa platforma to'liq ishlay
 
 Oldingi versiyadan farqi: AI provayderlari (OpenAI, Gemini, Claude) Test-creator'ning o'zida bor — **patch kerak emas**;
 test yaratish fonda ishlaydi; kvota tugasa darhol to'xtaydi; kunlik chaqiruv chegarasi bor.
+
+## 2026-12 yangilanishi: nima o'zgardi va biz nima qildik
+
+RJalol'ning 2026-11/12 yangilanishlari (tarif/kredit, o'qituvchi tekshiruvi, masalalar, Gemini narxi, sarf hisoboti):
+
+- **Eksport tasdiqlashni talab qiladi.** Test `tasdiqlanmaguncha` `GET /tests/{id}/export` 409 beradi. Bizda tekshiruvni o'qituvchi
+  platformaning o'zida qoralamada qiladi, shuning uchun `apps/quizzes/tc_client.py` eksportdan oldin `POST /tests/{id}/approve`
+  chaqiradi (rad etilgan savol bo'lsa xizmat 409 beradi — ish `failed` bo'ladi, tasdiqlanmagan test import qilinmaydi).
+- **Tarif/kredit/xarajat chegarasi** (Free: 1 kitob/oy, 100 kredit, $0.10) — biz bitta xizmat hisobi bilan kiramiz, hamma o'qituvchi
+  shu bitta limitga tushardi. Shuning uchun compose'da `QUOTAS_ENABLED=false`. O'qituvchi limitini platforma o'zi qo'yadi.
+- **Til majburiy** (`uz | uz_cyrl | ru | en`) — oldin ham yuborardik.
+- Yangi imkoniyatlar, hozircha ISHLATILMAYDI (kerak bo'lsa alohida qaror): `problem_share` (hisob-kitob masalalari ulushi,
+  matematika/fizika/kimyo uchun), `GET /analytics/ai-spend` sarf hisoboti (RJalol panelida), Gemini narxi `GEMINI_PRICE_*_PER_M`.
+- Migratsiyalar (`alembic upgrade head`) ishga tushirishda o'zi bajariladi; eski testlar `tasdiqlangan` deb belgilanadi.
 
 ## 1. Yangi kodni serverga olish (yopiq repo, token serverga yozilmaydi)
 

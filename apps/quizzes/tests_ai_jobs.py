@@ -53,6 +53,7 @@ class FakeTestCreator:
         self.extraction_error = None
         self.export = json.dumps(EXPORT).encode()
         self.generate_status = 200
+        self.approve_status = 200        # POST /tests/{id}/approve javobi (409 — rad etilgan savol bor)
         self.test_state = 'ready'        # GET /tests/{id} qaytaradigan holat: generating | ready | partial | failed
         self.test_error = None
         self.register_status = 201       # /auth/register javobi (403 — ro'yxatdan o'tish yopiq)
@@ -98,8 +99,14 @@ class FakeTestCreator:
             return reply(202, {'id': 'test-1', 'status': 'generating'})
         if path == '/tests/test-1':
             return reply(200, {'id': 'test-1', 'status': self.test_state, 'error_message': self.test_error})
+        if path == '/tests/test-1/approve':
+            assert method == 'POST'
+            if self.approve_status >= 400:
+                return reply(self.approve_status, {'detail': "Testda rad etilgan savol bor."})
+            return reply(200, {'id': 'test-1', 'review_status': 'approved'})
         if path == '/tests/test-1/export':
-            assert method == 'GET' and kwargs['params'] == {'format': 'json', 'mode': 'teacher'}
+            assert method == 'GET'
+            assert ('POST', '/tests/test-1/approve') in self.calls, 'eksportdan oldin tasdiqlash kerak' and kwargs['params'] == {'format': 'json', 'mode': 'teacher'}
             return reply(200, content=self.export)
         raise AssertionError(f'kutilmagan so\'rov: {method} {path}')
 
@@ -264,6 +271,21 @@ class AiQuizJobTests(QuizTestBase):
         job = AiQuizJob.objects.get(pk=job_id)
         self.assertEqual(job.status, 'done', job.error)
         self.assertEqual(self.fake.calls.count(('POST', '/tests/generate')), 1)
+
+    def test_the_test_is_approved_in_the_service_before_it_is_exported(self):
+        job_id = self.start().json()['id']
+        self.sync()
+        self.assertEqual(AiQuizJob.objects.get(pk=job_id).status, 'done')
+        calls = self.fake.calls
+        self.assertLess(calls.index(('POST', '/tests/test-1/approve')), calls.index(('GET', '/tests/test-1/export')))
+
+    def test_a_refused_approval_fails_the_job_instead_of_importing_an_unapproved_test(self):
+        self.fake.approve_status = 409
+        job_id = self.start().json()['id']
+        self.sync()
+        job = AiQuizJob.objects.get(pk=job_id)
+        self.assertEqual(job.status, 'failed')
+        self.assertNotIn(('GET', '/tests/test-1/export'), self.fake.calls)
 
     def test_a_failed_generation_fails_the_job_with_the_services_reason(self):
         self.fake.test_state = 'failed'

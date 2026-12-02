@@ -12,6 +12,7 @@ Xizmatdagi to'liq oqim (uning API'sidan, 2026-10 versiyasi):
   POST /blueprints                             — test rejasi (standart + savollar soni)
   POST /tests/generate                         — FONDA boshlaydi (202); GET /tests/{id} — holat:
                                                  generating -> ready | partial | failed
+  POST /tests/{id}/approve                     — (2026-11 dan) eksportdan oldin tasdiqlash shart
   GET  /tests/{id}/export?format=json&mode=teacher — bizning JSON importer o'qiydigan eksport
 """
 import logging
@@ -184,8 +185,16 @@ def test_status(test_id: str) -> dict:
     return _request('GET', f'/tests/{test_id}').json()
 
 
+def approve_test(test_id: str) -> None:
+    """Xizmatda test «tasdiqlangan» bo'lmasa eksport 409 beradi (2026-11 dan: o'qituvchi tekshiruvi).
+    Bizda tekshiruvni o'qituvchi platformaning o'zida qoralamani ko'rib qiladi, shuning uchun xizmat
+    tomonida avtomatik tasdiqlaymiz. Takroran chaqirish zarar qilmaydi."""
+    _request('POST', f'/tests/{test_id}/approve')
+
+
 def export_json(test_id: str) -> bytes:
     """O'qituvchi nusxasi (javoblar bilan) JSON ko'rinishida (`apps.quizzes.test_creator_import` o'qiydi)."""
+    approve_test(test_id)
     return _request(
         'GET', f'/tests/{test_id}/export', params={'format': 'json', 'mode': 'teacher'},
         timeout=settings.TEST_CREATOR_GENERATE_TIMEOUT,
