@@ -85,6 +85,28 @@ class EngineFlowTests(HomeworkBase):
         self.assertTrue(NotificationRecipient.objects.filter(
             user=self.teacher, notification__kind='homework_pending_review').exists())
 
+    def test_a_text_answer_typed_into_the_comment_box_is_graded_by_the_ai(self):
+        """Faylsiz va savolsiz vazifa: javob izoh maydoniga yozilgan matn — AI uni baholaydi (avval o'tkazib yuborilardi)."""
+        aid = self.assignment(description='Hujayra organoidlari haqida yozing')
+        answer = "Xloroplastlarda xlorofill bor. 46 ta xromosoma (23 juft). Transpiratsiya suvning bug'lanishi."
+        resp = self.api(self.student).post(f'/api/v1/homework/assignments/{aid}/submit/', {'comment': answer}, format='multipart')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        submission = Submission.objects.get(pk=resp.data['id'])
+        self.assertEqual((submission.status, submission.ai_external_id), ('checking', ai_grader.ENGINE_ID))
+        self.assertEqual(services.sync_ai_results(), {'done': 1, 'failed': 0, 'waiting': 0})
+        submission.refresh_from_db()
+        self.assertEqual(submission.status, 'pending_review')
+        self.assertEqual(submission.ai_overall_score, 77.5)
+        user = self.fake.payloads[0]['messages'][1]['content']
+        self.assertIn('Xloroplastlarda xlorofill bor', user)  # o'quvchining matni AI'ga yetib boradi
+        self.assertIn('Hujayra organoidlari', user)
+
+    def test_a_text_answer_goes_straight_to_the_teacher_when_ai_check_is_off(self):
+        aid = self.assignment(ai_check=False)
+        resp = self.api(self.student).post(f'/api/v1/homework/assignments/{aid}/submit/', {'comment': 'Javobim'}, format='multipart')
+        self.assertEqual(Submission.objects.get(pk=resp.data['id']).status, 'pending_review')
+        self.assertEqual(self.fake.payloads, [])
+
     def test_student_sees_nothing_until_the_teacher_approves(self):
         submission = self.checking()
         services.sync_ai_results()

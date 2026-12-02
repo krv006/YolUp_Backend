@@ -116,7 +116,7 @@ class TextOnlySubmissionTests(HomeworkBase):
         self.assertEqual(resp.data['files'], [])
         self.assertEqual(resp.data['comment'], "2 + 2 = 4, chunki ikki marta ikki")
         sub = Submission.objects.get(pk=resp.data['id'])
-        self.assertEqual(sub.status, Submission.Status.PENDING_REVIEW)  # AI faylsiz javobga yuborilmaydi
+        self.assertEqual(sub.status, Submission.Status.PENDING_REVIEW)  # bu testda AI sozlanmagan: o'qituvchi baholaydi
         self.assertEqual(sub.original_name, '')
 
     def test_neither_a_file_nor_a_comment_is_still_rejected(self):

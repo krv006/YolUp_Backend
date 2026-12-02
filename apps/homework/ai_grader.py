@@ -165,6 +165,8 @@ def student_material(submission, budget: int | None = None) -> StudentMaterial:
         from . import questions as hw_questions
 
         text = hw_questions.open_answers_text(submission)
+        if not text and not submission.assignment.questions.exists():
+            text = (submission.comment or '').strip()  # savolsiz va faylsiz vazifa: javob izoh maydoniga yozilgan matn
         if not text:
             raise GraderError("Baholash uchun ochiq javob yo'q.")
         return StudentMaterial(text=text)

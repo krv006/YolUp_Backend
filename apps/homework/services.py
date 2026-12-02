@@ -1273,8 +1273,9 @@ def submit(*, student: User, assignment_id, upload, extra_uploads=(), comment: s
         )
     if has_questions:
         return _finish_question_submission(submission, a, parsed_answers)
-    if not submission.file or not a.ai_check or not _start_ai_check(submission):
-        # Faylsiz (faqat matnli) javob, AI sozlanmagan yoki ishlamayapti — o'qituvchi to'g'ridan-to'g'ri baholaydi
+    has_work = bool(submission.file or extra_uploads or submission.comment)  # fayl yoki izohga yozilgan matnli javob
+    if not has_work or not a.ai_check or not _start_ai_check(submission):
+        # AI o'chirilgan, sozlanmagan yoki ishlamayapti — o'qituvchi to'g'ridan-to'g'ri baholaydi
         _notify_new_submission(submission)
     return _submission_dict(submission)
 
