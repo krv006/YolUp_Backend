@@ -194,7 +194,9 @@ class QuizCreateSerializer(serializers.ModelSerializer):
         ]
 
     def validate_questions(self, questions):
-        if not questions:
+        # Bo'sh QORALAMA mumkin: "Yangi test" oynasida "Davom etish" avval savolsiz qoralama yaratadi, savollar keyingi
+        # qadamda qo'shiladi. E'lon qilishda (`services.publish_quiz`) kamida 1 ta savol baribir talab qilinadi.
+        if not questions and not self.context.get('draft'):
             raise serializers.ValidationError(_("Kamida 1 ta savol bo'lishi kerak."))
         return questions
 

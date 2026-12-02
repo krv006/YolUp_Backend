@@ -90,6 +90,29 @@ class DraftVisibilityAndPublishTests(QuizTestBase):
         }, format='json')
         self.assertEqual(strict.status_code, 400)
 
+    def test_empty_draft_is_allowed_but_empty_published_quiz_and_publishing_it_are_not(self):
+        """"Yangi test" > "Davom etish" savolsiz qoralama yaratadi; savollar keyingi qadamda qo'shiladi."""
+        self.auth(self.teacher_token)
+        resp = self.client.post('/api/v1/quizzes/', {
+            'course': self.course_id, 'topic': 'Bo\'sh', 'title': 'Bo\'sh', 'status': 'draft', 'questions': []}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        quiz_id = resp.json()['id']
+        self.assertEqual((resp.json()['status'], resp.json()['questions']), ('draft', []))
+        # e'lon qilinadigan testda savol shart (avvalgidek)
+        strict = self.client.post('/api/v1/quizzes/', {'course': self.course_id, 'topic': 'X', 'questions': []}, format='json')
+        self.assertEqual(strict.status_code, 400)
+        # savolsiz qoralamani e'lon qilib bo'lmaydi
+        self.assertEqual(self.client.post(f'/api/v1/quizzes/{quiz_id}/publish/').status_code, 400)
+        # o'quvchiga ko'rinmaydi
+        self.auth(self.child_token)
+        self.assertEqual(self.client.get(f'/api/v1/quizzes/{quiz_id}/').status_code, 404)
+        # savol qo'shilgach e'lon qilinadi
+        self.auth(self.teacher_token)
+        complete = [{'type': 'single', 'text': 'Q1', 'options': [{'text': 'a', 'is_correct': True}, {'text': 'b'}]}]
+        patched = self.client.patch(f'/api/v1/quizzes/{quiz_id}/', {'questions': complete, 'status': 'draft'}, format='json')
+        self.assertEqual(patched.status_code, 200, patched.content)
+        self.assertEqual(self.client.post(f'/api/v1/quizzes/{quiz_id}/publish/').status_code, 200)
+
     def test_draft_hidden_from_students_and_sends_no_notification(self):
         quiz_id = self.make_draft().json()['id']
         self.auth(self.child_token)
