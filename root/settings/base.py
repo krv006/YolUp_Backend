@@ -223,6 +223,8 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:8000",
     # frontend (Vercel):
     "https://edu-front-silk.vercel.app",
+    # admin panel (stats-yolup) frontendi:
+    "https://stats-yolup-frontend.vercel.app",
     # prod API domeni:
     "https://edu.thesofmebel.uz",
 ]
