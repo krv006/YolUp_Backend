@@ -161,7 +161,18 @@ class AiStateTests(HomeworkBase):
         self.assertEqual((data['ai_state'], data['ai_summary']), ('unscored', "Ish o'qilmadi"))
         self.assertEqual(self.state(ready)['ai_summary'], None)
 
-        failed = self.make_sub(status=Submission.Status.PENDING_REVIEW, ai_result=None, error="AI baholay olmadi")
+        # ichki baholovchi xulosani OBYEKT qilib yozadi — frontend `.trim()` qiladi, shuning uchun API matn qaytarishi shart
+        engine = self.make_sub(status=Submission.Status.PENDING_REVIEW, ai_result={'overall_score': 80, 'summary': {
+            'strengths': ["To'g'ri yechgan"], 'weaknesses': [' Izoh yo\'q '], 'topics_to_review': [], 'recommendations': ['Ko\'proq mashq qiling', '']}},
+            ai_overall_score=80, error='')
+        data = self.state(engine)
+        self.assertIsInstance(data['ai_summary'], str)
+        self.assertEqual(data['ai_summary'], "To'g'ri yechgan\nIzoh yo'q\nKo'proq mashq qiling")
+        self.assertIsInstance(data['ai_result']['summary'], dict)  # asl tuzilma saqlanadi
+        empty = self.make_sub(status=Submission.Status.PENDING_REVIEW, ai_result={'overall_score': 80, 'summary': {'strengths': [], 'weaknesses': []}}, ai_overall_score=80, error='')
+        self.assertIsNone(self.state(empty)['ai_summary'])
+
+        failed =self.make_sub(status=Submission.Status.PENDING_REVIEW, ai_result=None, error="AI baholay olmadi")
         data = self.state(failed)
         self.assertEqual(data['ai_state'], 'failed')
         self.assertIsNone(data['ai_checking_since'])

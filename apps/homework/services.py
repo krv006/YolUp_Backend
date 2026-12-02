@@ -357,6 +357,23 @@ def _submission_files(s: Submission) -> list:
     return files
 
 
+def _summary_text(summary) -> str | None:
+    """AI xulosasini MATN qilib beradi: frontend `ai_summary`ni satr deb o'qiydi (`.trim()`), ichki baholovchi esa
+    `{strengths, weaknesses, topics_to_review, recommendations}` obyekti yozadi — obyekt yuborilsa o'qituvchining vazifa
+    sahifasi bo'sh qolardi. To'liq tuzilma `ai_result.summary`da o'zgarmay turadi."""
+    if isinstance(summary, str):
+        return summary.strip() or None
+    if not isinstance(summary, dict):
+        return None
+    lines = []
+    for key in ('strengths', 'weaknesses', 'topics_to_review', 'recommendations'):
+        items = summary.get(key)
+        for item in (items if isinstance(items, list) else [items]):
+            if isinstance(item, str) and item.strip():
+                lines.append(item.strip())
+    return '\n'.join(lines) or None
+
+
 def _submission_dict(s: Submission, include_result: bool = True, is_teacher: bool = False, for_parent: bool = False) -> dict:
     due = s.assignment.due_at
     # O'qituvchi tasdiqlamaguncha (PENDING_REVIEW) AI'ning taklif qilgan
@@ -408,7 +425,7 @@ def _submission_dict(s: Submission, include_result: bool = True, is_teacher: boo
             else 'ready' if s.ai_result else 'failed' if s.error else 'none'
         )
         # AI ball qo'ymagan bo'lsa ham (masalan ish o'qilmadi/baholab bo'lmadi) uning xulosasi o'qituvchiga ko'rinsin
-        data['ai_summary'] = (s.ai_result or {}).get('summary') if isinstance(s.ai_result, dict) else None
+        data['ai_summary'] = _summary_text((s.ai_result or {}).get('summary')) if isinstance(s.ai_result, dict) else None
         data['ai_checking_since'] = s.updated_at if s.status == Submission.Status.CHECKING else None
         if include_result:
             data['ai_result'] = s.ai_result
