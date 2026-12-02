@@ -331,6 +331,27 @@ def move_plan(*, teacher_id, plan_id, months) -> dict:
 
 
 @transaction.atomic
+def extend_subscription(*, teacher_id, months) -> dict:
+    """Pullik obunani uzaytiradi (tarif o'zgarmaydi). `move-plan` obunani BUGUNDAN boshlaydi; bu esa yangi oylarni joriy
+    muddat tugaydigan kundan qo'shadi, muddat tugagan (kechikkan) bo'lsa — bugundan. Demo o'qituvchi uchun 409."""
+    teacher = get_teacher(teacher_id)
+    if isinstance(months, bool) or months not in (1, 3, 6):
+        raise ValidationError({'months': _("1, 3 yoki 6 bo'lishi kerak.")})
+    sub = ensure_subscription(teacher)
+    if sub.plan.key not in PAID_PLANS:
+        raise Conflict(_("Demo o'qituvchi obunasini uzaytirib bo'lmaydi: avval tarifga o'tkazing."))
+    start = today()
+    base = sub.paid_until if sub.paid_until and sub.paid_until >= start else start
+    sub.paid_until = add_months(base, months)
+    sub.months_paid += months
+    sub.total_paid += sub.plan.price_monthly * months
+    sub.save(update_fields=['paid_until', 'months_paid', 'total_paid', 'updated_at'])
+    PlanPayment.objects.create(teacher=teacher, plan=sub.plan, months=months, amount=sub.plan.price_monthly * months,
+                               activated_at=start, paid_until=sub.paid_until)
+    return teacher_dict(teacher, sub)
+
+
+@transaction.atomic
 def extend_trial(*, teacher_id, days) -> dict:
     teacher = get_teacher(teacher_id)
     if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 365:

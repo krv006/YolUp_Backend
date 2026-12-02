@@ -6724,6 +6724,7 @@ Admin panel (`stats-yolup`) uchun 31 ta endpoint, prefiks `/api/admin/v1` (kod: 
 - **Mavjud ma'lumotdan hisoblanadi:** o'qituvchilar/guruhlar/o'quvchilar/soatlar (`Course`, `Enrollment`, `Lesson`), baholar (`LessonRating`), davomat, test natijalari, tizim yuklamasi va qurilma hisobotlari (`apps/monitoring`), murojaatlar (`apps/support`), shikoyatlar (`SpamReport`), e'lonlar (`Notification`, `kind=admin_announcement`).
 - **Qoidalar:** obuna bugundan boshlanadi (31-yanvar + 1 oy = 28-fevral); sinovni uzaytirish faqat demo (tugagan bo'lsa bugundan); tavsiya etilgan tarif = o'quvchi va guruhlari sig'adigan eng arzon pullik tarif; "e'tibor" va bildirishnomalar holatdan hisoblanadi (barqaror `id`), o'qilganlik admin bo'yicha.
 - **Hozirgi o'qituvchilar demo tarifda boshlanadi** (obuna yo'q edi): admin `move-plan` bilan o'tkazadi. Limitlar faqat hisobot/ogohlantirish, ularni majburlash yo'q.
+- **Obunani uzaytirish (2026-12-02):** `POST /api/admin/v1/teachers/{id}/extend-subscription {months: 1|3|6}` → `PlanTeacher`. Muddat tugamagan bo'lsa yangi oylar `paid_until`ga qo'shiladi (tarif o'zgarmaydi), tugagan bo'lsa bugundan; `months_paid`/`total_paid` oshadi va `PlanPayment` yoziladi; demo o'qituvchiga 409. `move-plan` esa obunani bugundan boshlaydi.
 - **Cheklovlar:** `sizeGb` (yozuv hajmi) hozircha 0 (fayllar MEDIA serverda); `minFpsContext` null; real vaqt (WebSocket) yo'q.
 
 [↑ Mundarija](#mundarija)

@@ -15,6 +15,7 @@ urlpatterns = [
     path('teachers/<uuid:teacher_id>/subscription', views.TeacherSubscriptionView.as_view()),
     path('teachers/<uuid:teacher_id>/move-plan', views.MovePlanView.as_view()),
     path('teachers/<uuid:teacher_id>/extend-trial', views.ExtendTrialView.as_view()),
+    path('teachers/<uuid:teacher_id>/extend-subscription', views.ExtendSubscriptionView.as_view()),
     path('teachers/<uuid:teacher_id>/payment-reminder', views.PaymentReminderView.as_view()),
     path('teachers/<uuid:teacher_id>/stats', views.TeacherStatsView.as_view()),
     path('teachers/<uuid:teacher_id>/test-creation', views.TestCreationView.as_view()),

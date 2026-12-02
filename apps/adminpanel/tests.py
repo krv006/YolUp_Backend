@@ -130,6 +130,28 @@ class PlanLogicTests(Base):
         self.assertEqual((r.status_code, r.json()['error']['message']), (409, 'Faqat demo muddatini uzaytirish mumkin.'))
         self.assertEqual(self.post(f'/teachers/{self.teacher.pk}/extend-trial', {'days': 0}).status_code, 400)
 
+    def test_extend_subscription_rules(self):
+        url = f'/teachers/{self.teacher.pk}/extend-subscription'
+        today = timezone.localdate()
+        self.assertEqual(self.post(url, {'months': 1}).status_code, 409)  # demo o'qituvchi
+        self.post(f'/teachers/{self.teacher.pk}/move-plan', {'planId': 'pro', 'months': 1})  # $30, bugundan +1 oy
+        sub = TeacherSubscription.objects.get(teacher=self.teacher)
+        first_end = sub.paid_until
+        # muddat tugamagan: eski tugash sanasiga qo'shiladi, tarif o'zgarmaydi
+        r = self.post(url, {'months': 3})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual((r.json()['planId'], r.json()['activeUntil']), ('pro', services.add_months(first_end, 3).isoformat()))
+        sub.refresh_from_db()
+        self.assertEqual((sub.months_paid, sub.total_paid, sub.plan.key), (4, 120, 'pro'))
+        self.assertEqual(sub.plan.payments.filter(teacher=self.teacher).count(), 2)
+        # muddat tugagan (kechikkan): bugundan hisoblanadi
+        sub.paid_until = today - timedelta(days=20)
+        sub.save()
+        r = self.post(url, {'months': 1})
+        self.assertEqual(r.json()['activeUntil'], services.add_months(today, 1).isoformat())
+        for bad in ({'months': 2}, {'months': 0}, {'months': '1'}, {'months': True}, {}):
+            self.assertEqual(self.post(url, bad).status_code, 400, bad)
+
     def test_put_plans_updates_and_validates(self):
         ok = self.client.put(f'{P}/plans', {'start': {'priceMonthly': 20, 'trialDays': None, 'limits': {'maxStudents': 80, 'maxGroups': None, 'groupSize': 30}},
                                             'demo': {'priceMonthly': 0, 'trialDays': 14, 'limits': {'maxStudents': 15, 'maxGroups': 1, 'groupSize': 15}}}, format='json')

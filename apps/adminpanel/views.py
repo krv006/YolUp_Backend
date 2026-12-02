@@ -74,6 +74,11 @@ class MovePlanView(AdminView):
         return Response(services.move_plan(teacher_id=teacher_id, plan_id=request.data.get('planId'), months=request.data.get('months')))
 
 
+class ExtendSubscriptionView(AdminView):
+    def post(self, request, teacher_id):
+        return Response(services.extend_subscription(teacher_id=teacher_id, months=request.data.get('months')))
+
+
 class ExtendTrialView(AdminView):
     def post(self, request, teacher_id):
         return Response(services.extend_trial(teacher_id=teacher_id, days=request.data.get('days')))
