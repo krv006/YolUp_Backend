@@ -1192,6 +1192,7 @@ def get_assignment(*, user: User, assignment_id) -> dict:
 
 # ── topshirish va o'qituvchi baholashi ──────────────────────────────────────────────
 MAX_SUBMISSION_FILES = 5
+MAX_SUBMISSION_COMMENT = 10000  # izohga yoki javob matniga yozilgan belgilar (uzun insho/ko'p savolli javob 2000 ga sig'masdi)
 
 
 def _heic_to_jpeg(item):
@@ -1264,7 +1265,7 @@ def submit(*, student: User, assignment_id, upload, extra_uploads=(), comment: s
         student=student,
         file=upload if upload is not None else '',
         original_name=(upload.name or 'homework')[:255] if upload is not None else '',
-        comment=(comment or '').strip()[:2000],
+        comment=(comment or '').strip()[:MAX_SUBMISSION_COMMENT],
         status=Submission.Status.PENDING_REVIEW,
     )
     for order, extra in enumerate(extra_uploads, start=1):

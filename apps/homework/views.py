@@ -200,7 +200,7 @@ class SubmissionDraftView(APIView):
 
         self._get(request, assignment_id)
         draft, _created = SubmissionDraft.objects.update_or_create(
-            assignment_id=assignment_id, student=request.user, defaults={'comment': (request.data.get('comment') or '')[:2000]},
+            assignment_id=assignment_id, student=request.user, defaults={'comment': (request.data.get('comment') or '')[:services.MAX_SUBMISSION_COMMENT]},
         )
         return Response({'comment': draft.comment, 'updated_at': draft.updated_at})
 

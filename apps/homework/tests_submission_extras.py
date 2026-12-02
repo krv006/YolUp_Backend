@@ -119,6 +119,15 @@ class TextOnlySubmissionTests(HomeworkBase):
         self.assertEqual(sub.status, Submission.Status.PENDING_REVIEW)  # bu testda AI sozlanmagan: o'qituvchi baholaydi
         self.assertEqual(sub.original_name, '')
 
+    def test_a_long_text_answer_is_kept_whole_up_to_the_limit(self):
+        """Ko'p savolli javob 2000 belgida kesilib qolmasin (AI "to'liq emas" deb baholamasdi)."""
+        aid = self.assignment()
+        resp = self.post(aid, comment='a' * 9000)
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(len(Submission.objects.get(pk=resp.data['id']).comment), 9000)
+        resp = self.post(self.assignment(), comment='b' * 12000)
+        self.assertEqual(len(Submission.objects.get(pk=resp.data['id']).comment), 10000)
+
     def test_neither_a_file_nor_a_comment_is_still_rejected(self):
         aid = self.assignment()
         self.assertEqual(self.post(aid).status_code, 400)
