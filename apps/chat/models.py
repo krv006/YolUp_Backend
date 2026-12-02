@@ -152,6 +152,8 @@ class SpamReport(TimeStampedUUIDModel):
     room_status_before = CharField(max_length=8, blank=True, default='')
     handled_by = ForeignKey('accounts.User', SET_NULL, null=True, blank=True, related_name='+')
     handled_at = DateTimeField(null=True, blank=True)
+    # Shikoyat yuborilgan paytdagi suhbat parchasi [{author: 'reported'|'reporter', text, at}] — xabarlar keyin o'chirilsa ham dalil qoladi
+    evidence = JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ['-created_at']

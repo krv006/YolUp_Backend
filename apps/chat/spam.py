@@ -57,7 +57,7 @@ def report_room(*, user: User, room_id, reason: str, comment: str = '', request=
     if existing is not None:
         return existing  # takroriy bosish yangi shikoyat yaratmaydi
     report = SpamReport.objects.create(
-        reporter=user, reported_id=other_id, room=room, reason=reason, comment=comment,
+        reporter=user, reported_id=other_id, room=room, reason=reason, comment=comment, evidence=snapshot_messages(room, user.id),
         room_status_before=room.direct_status if room.direct_status != ChatRoom.DirectStatus.SPAM else ChatRoom.DirectStatus.ACTIVE,
     )
     room.direct_status = ChatRoom.DirectStatus.SPAM
@@ -66,6 +66,14 @@ def report_room(*, user: User, room_id, reason: str, comment: str = '', request=
     transaction.on_commit(lambda: _notify_admins(report, request))
     report = SpamReport.objects.select_related('reporter', 'reported', 'room', 'handled_by').get(pk=report.pk)
     return report
+
+
+def snapshot_messages(room, reporter_id, limit: int = 5) -> list:
+    """Shikoyat paytidagi oxirgi xabarlar (eskisi birinchi) — keyin o'chirilsa ham dalil sifatida saqlanadi."""
+    rows = room.messages.filter(deleted_at__isnull=True, kind='user').order_by('-created_at')[:limit]
+    return [{
+        'author': 'reporter' if m.sender_id == reporter_id else 'reported', 'text': (m.text or '')[:500], 'at': m.created_at.isoformat(),
+    } for m in reversed(list(rows))]
 
 
 def _notify_admins(report: SpamReport, request=None) -> None:

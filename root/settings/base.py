@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'apps.monitoring',
     'apps.materials',
     'apps.support',
+    'apps.adminpanel',
 ]
 
 MIDDLEWARE = [

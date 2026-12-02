@@ -72,6 +72,7 @@ Bu fayl ildizdagi alohida `.md` hujjatlarning hammasini bitta joyga yig'adi (REA
 - [FRONTEND_YANGILANISHLAR_2026-11-21](#frontend_yangilanishlar_2026-11-21) — Frontend va mobil jamoa uchun: 2026-11-21 (kirish tarixi qurilmalar bo'yicha, chat rasmi, dars vaqtidan oldin kirish)
 - [AI_SARFI_2026-12-01](#ai_sarfi_2026-12-01) — AI sarfi jurnali va o'qituvchining oylik chegarasi (token hisobi)
 - [GOOGLE_FORMS_ULANISH_2026-12-01](#google_forms_ulanish_2026-12-01) — Google Form'dan to'g'ri javoblar bilan import (Google bilan ulanish, Forms API)
+- [ADMIN_PANEL_API_2026-12-02](#admin_panel_api_2026-12-02) — Admin panel (`stats-yolup`) API: `/api/admin/v1`, tariflar, obunalar, bildirishnomalar
 
 
 ---
@@ -6707,6 +6708,23 @@ Ochiq Google Form sahifasida to'g'ri javob kaliti yo'q (10 ta ochiq forma bilan 
 - Token saqlanmaydi (bir martalik o'qish); scope: `forms.body.readonly`. `state` imzolangan (10 daqiqa), natija faqat so'ragan o'qituvchiga.
 - Sozlash: `GOOGLE_FORMS_CLIENT_ID`, `GOOGLE_FORMS_CLIENT_SECRET`, `GOOGLE_FORMS_REDIRECT_URI` (standart `https://backend.yolup.uz/api/v1/quizzes/google-forms/callback/`). Kalit yo'q bo'lsa `GET /quizzes/google-forms/status/` -> `enabled: false`, front-end tugmani yashiradi. Kalit olish qadamlari: `GOOGLE_FORM_ULASH_YORIQNOMA.md`.
 - Eski yo'llar o'zgarmadi: ochiq havola bilan import (to'g'ri javobsiz), `scripts/google_forms/form_to_doc.gs` skripti, AI javob taklifi.
+
+[↑ Mundarija](#mundarija)
+
+---
+
+
+---
+
+## ADMIN_PANEL_API_2026-12-02
+
+Admin panel (`stats-yolup`) uchun 31 ta endpoint, prefiks `/api/admin/v1` (kod: `apps/adminpanel/`). Talab: `BACKEND_API.md` (frontend jamoasidan), javob: `ADMIN_PANEL_BACKEND_JAVOB_2026-12-02.md` (qarorlar va eslatmalar).
+
+- **Yangi jadvallar:** `Plan` (4 ta: start/pro/business/demo, narx va limitlar `PUT /plans` bilan o'zgaradi), `TeacherSubscription` (o'qituvchi tarifi, sinov/to'lov sanalari, jami to'langan), `PlanPayment` (har `move-plan` jurnali), `PlanSnapshot` (kunlik ko'rsatkichlar, "o'tgan oyga nisbatan" uchun; `manage.py snapshot_plans`, cron'da kuniga bir marta), `AdminNotificationRead`. Chatda `SpamReport.evidence` (shikoyat paytidagi oxirgi 5 xabar).
+- **Mavjud ma'lumotdan hisoblanadi:** o'qituvchilar/guruhlar/o'quvchilar/soatlar (`Course`, `Enrollment`, `Lesson`), baholar (`LessonRating`), davomat, test natijalari, tizim yuklamasi va qurilma hisobotlari (`apps/monitoring`), murojaatlar (`apps/support`), shikoyatlar (`SpamReport`), e'lonlar (`Notification`, `kind=admin_announcement`).
+- **Qoidalar:** obuna bugundan boshlanadi (31-yanvar + 1 oy = 28-fevral); sinovni uzaytirish faqat demo (tugagan bo'lsa bugundan); tavsiya etilgan tarif = o'quvchi va guruhlari sig'adigan eng arzon pullik tarif; "e'tibor" va bildirishnomalar holatdan hisoblanadi (barqaror `id`), o'qilganlik admin bo'yicha.
+- **Hozirgi o'qituvchilar demo tarifda boshlanadi** (obuna yo'q edi): admin `move-plan` bilan o'tkazadi. Limitlar faqat hisobot/ogohlantirish, ularni majburlash yo'q.
+- **Cheklovlar:** `sizeGb` (yozuv hajmi) hozircha 0 (fayllar MEDIA serverda); `minFpsContext` null; real vaqt (WebSocket) yo'q.
 
 [↑ Mundarija](#mundarija)
 

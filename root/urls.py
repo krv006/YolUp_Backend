@@ -11,6 +11,7 @@ admin.site.index_title = "Platforma ma'lumotlari"
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/health/', HealthView.as_view(), name='health'),
+    path('api/admin/v1/', include('apps.adminpanel.urls')),  # admin panel (stats-yolup)
     path('api/v1/auth/', include('apps.accounts.urls')),
     path('api/v1/admin/', include('apps.accounts.admin_urls')),
     path('api/v1/admin/', include('apps.chat.admin_urls')),
