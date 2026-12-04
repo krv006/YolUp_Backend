@@ -70,6 +70,10 @@ def register_user(
         raise ValidationError({'email_token': _("Email tasdiqlanishi shart: avval emailga kelgan kodni tasdiqlang.")})
     if email_token:
         extra['email'] = _clean_email_input(extra.get('email'))
+    email = (extra.get('email') or '').strip()
+    proven = bool(email_token) or bool(extra.get('email_verified'))  # kod yoki Google/Apple tasdiqlagan
+    if email and email_taken(email, verified_only=proven):
+        raise ValidationError({'email': EMAIL_TAKEN_MESSAGE})
     user = User(username=username, role=role, **extra)
     if phone_token:
         user.phone_verified = consume_phone_token(phone_token, user.phone)
@@ -82,6 +86,8 @@ def register_user(
         # uni qo'lda False qilsa, o'qituvchi yana bloklanadi (apps.core.permissions).
         user.lesson_reminder_minutes = TEACHER_LESSON_REMINDER_MINUTES
     user.set_password(password)
+    if email and proven:
+        release_unverified_email(email)
     user.save()
     audit.record(action='auth.register', actor=user, target=user, meta={'role': role}, request=request)
     if role == User.Role.TEACHER:
@@ -261,6 +267,35 @@ def _clean_email_input(email) -> str:
     except DjangoValidationError:
         raise ValidationError({'email': _("To'g'ri email manzil kiriting.")}) from None
     return value[:254]
+
+
+EMAIL_TAKEN_MESSAGE = _("Bu email boshqa akkauntda ishlatilgan.")
+
+
+def _other_holders(email, exclude):
+    """Shu emailga ega BOSHQA odamlarning akkauntlari. Bir odamning rol-akkauntlari (`link_group` bir xil) bitta emailda qoladi."""
+    holders = User.objects.filter(email__iexact=(email or '').strip())
+    if exclude is not None:
+        holders = holders.exclude(pk=exclude.pk)
+        if exclude.link_group:
+            holders = holders.exclude(link_group=exclude.link_group)
+    return holders
+
+
+def email_taken(email, *, exclude=None, verified_only: bool = False) -> bool:
+    """Bu email boshqa odamning akkauntida bormi (katta-kichik harf farqsiz)? `exclude` — tekshirilayotgan akkaunt: o'zi va unga
+    bog'langan rol-akkauntlari hisobga olinmaydi. `verified_only` — faqat tasdiqlangan egasi borligini hisoblaydi (emailga kelgan
+    kodni tasdiqlayotgan odam tasdiqlanmagan "band qilib qo'yilgan"ni siqib chiqaradi: `release_unverified_email`)."""
+    if not (email or '').strip():
+        return False
+    holders = _other_holders(email, exclude)
+    return (holders.filter(email_verified=True) if verified_only else holders).exists()
+
+
+def release_unverified_email(email, *, exclude=None) -> None:
+    """Email egasi kodni tasdiqladi: boshqa odamlarning akkauntlarida tasdiqlanmagan holda yozib qo'yilgan shu emailni olib tashlaydi
+    (birovning emailini oldindan yozib qo'yib, egasini ro'yxatdan o'tkazmay qo'yishning oldini oladi)."""
+    _other_holders(email, exclude).filter(email_verified=False).update(email='')
 
 
 def password_reset_request(*, phone: str = '', email: str = '', request=None) -> dict:
@@ -553,6 +588,8 @@ def register_email_request(*, email: str) -> dict:
     from . import otp
 
     email = _clean_email_input(email)
+    if email_taken(email, verified_only=True):
+        raise ValidationError({'email': EMAIL_TAKEN_MESSAGE})
     return otp.issue_email(scope='register-email', email=email, payload={'email': email})
 
 
@@ -587,6 +624,8 @@ def email_change_request(*, user: User, email: str) -> dict:
     from . import otp
 
     email = _clean_email_input(email)
+    if email_taken(email, exclude=user, verified_only=True):
+        raise ValidationError({'email': EMAIL_TAKEN_MESSAGE})
     return otp.issue_email(scope='email-change', email=email, payload={'user': str(user.id), 'email': email})
 
 
@@ -597,6 +636,9 @@ def email_change_confirm(*, user: User, email: str, code: str, request=None) -> 
     payload = otp.check_email(scope='email-change', email=email, code=code)
     if payload.get('user') != str(user.id) or payload.get('email') != email:
         raise ValidationError({'detail': _("Kod noto'g'ri yoki muddati o'tgan")})
+    if email_taken(email, exclude=user, verified_only=True):
+        raise ValidationError({'email': EMAIL_TAKEN_MESSAGE})
+    release_unverified_email(email, exclude=user)
     user.email = email
     user.email_verified = True
     user.save(update_fields=['email', 'email_verified'])

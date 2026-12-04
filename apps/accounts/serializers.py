@@ -186,7 +186,12 @@ class MeSerializer(UserSerializer):
         return list(dict.fromkeys(value))
 
     def validate_email(self, value):
-        return (value or '').strip().lower()
+        from . import services
+
+        value = (value or '').strip().lower()
+        if value and services.email_taken(value, exclude=self.instance):
+            raise serializers.ValidationError(services.EMAIL_TAKEN_MESSAGE)
+        return value
 
     def validate_target_band(self, value):
         if value is not None and not 0 <= value <= 1600:
