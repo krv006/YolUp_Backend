@@ -5,8 +5,8 @@ Limitlar (`max_students`...) HISOBOT va ogohlantirish uchun; ular o'qituvchining
 """
 from django.conf import settings
 from django.db.models import (
-    CASCADE, PROTECT, CharField, DateField, ForeignKey, JSONField, OneToOneField, PositiveIntegerField, PositiveSmallIntegerField,
-    TextChoices, UniqueConstraint,
+    CASCADE, PROTECT, SET_NULL, CharField, DateField, ForeignKey, JSONField, OneToOneField, PositiveIntegerField,
+    PositiveSmallIntegerField, TextChoices, TextField, UniqueConstraint,
 )
 
 from apps.core.models import TimeStampedUUIDModel
@@ -54,9 +54,14 @@ class TeacherSubscription(TimeStampedUUIDModel):
 
 
 class PlanPayment(TimeStampedUUIDModel):
-    """Tarifga o'tkazish jurnali (har `move-plan` bitta qator)."""
+    """To'lov jurnali: har `move-plan` va `extend-subscription` bitta qator (`kind`)."""
+
+    class Kind(TextChoices):
+        MOVE_PLAN = 'move-plan', "Tarifga o'tkazildi"
+        EXTEND = 'extend-subscription', 'Obuna uzaytirildi'
 
     teacher = ForeignKey(settings.AUTH_USER_MODEL, CASCADE, related_name='plan_payments')
+    kind = CharField(max_length=24, choices=Kind.choices, default=Kind.MOVE_PLAN)
     plan = ForeignKey(Plan, PROTECT, related_name='payments')
     months = PositiveSmallIntegerField()
     amount = PositiveIntegerField()  # USD
@@ -89,3 +94,19 @@ class AdminNotificationRead(TimeStampedUUIDModel):
 
     class Meta:
         constraints = [UniqueConstraint(fields=['admin', 'key'], name='adminpanel_one_read_per_admin_key')]
+
+
+class TeacherRejection(TimeStampedUUIDModel):
+    """Admin rad etgan o'qituvchi arizasi: akkaunt faolsizlantiriladi (`is_active=False`), sabab shu yerda saqlanadi.
+    Arizachilar ro'yxatiga qaytmaydi; admin keyin qayta tasdiqlasa yozuv o'chadi va akkaunt tiklanadi."""
+
+    teacher = OneToOneField(settings.AUTH_USER_MODEL, CASCADE, related_name='rejection')
+    reason = TextField(blank=True, default='')
+    rejected_by = ForeignKey(settings.AUTH_USER_MODEL, SET_NULL, null=True, blank=True, related_name='+')
+
+
+class ComplaintNumber(TimeStampedUUIDModel):
+    """Shikoyatning foydalanuvchiga ko'rinadigan tartib raqami (#204): shikoyat yaratilgan tartibda, birinchi ko'rilganda beriladi."""
+
+    report = OneToOneField('chat.SpamReport', CASCADE, related_name='number_row')
+    number = PositiveIntegerField(unique=True)

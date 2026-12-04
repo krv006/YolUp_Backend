@@ -130,8 +130,18 @@ def _clean_device_info(raw) -> dict:
     return {key: str(raw[key])[:300] for key in DEVICE_KEYS if raw.get(key) not in (None, '')}
 
 
-def _validate_attachments(files) -> list:
-    """PNG/JPG/PDF, hajm va soni sozlamadagi chegaradan oshmasin. Qaytaradi: [(fayl, mime)]."""
+# Ovozli xabar (faqat admin javobida): kengaytma -> (mime, boshlanish baytlari tekshiruvi). `ftyp` (m4a/mp4) 4-baytdan boshlanadi.
+VOICE_TYPES = {
+    '.webm': ('audio/webm', lambda h: h.startswith(b'\x1aE\xdf\xa3')),
+    '.ogg': ('audio/ogg', lambda h: h.startswith(b'OggS')),
+    '.mp3': ('audio/mpeg', lambda h: h.startswith(b'ID3') or h[:2] in (b'\xff\xfb', b'\xff\xf3', b'\xff\xf2')),
+    '.m4a': ('audio/mp4', lambda h: h[4:8] == b'ftyp'),
+    '.wav': ('audio/wav', lambda h: h.startswith(b'RIFF')),
+}
+
+
+def _validate_attachments(files, *, allow_voice: bool = False) -> list:
+    """PNG/JPG/PDF (`allow_voice` bo'lsa ovozli xabar ham), hajm va soni sozlamadagi chegaradan oshmasin. Qaytaradi: [(fayl, mime)]."""
     if not files:
         return []
     config = HelpConfig.get()
@@ -142,14 +152,20 @@ def _validate_attachments(files) -> list:
     result = []
     for file in files:
         suffix = '.' + file.name.rsplit('.', 1)[-1].lower() if '.' in file.name else ''
-        if suffix not in ATTACHMENT_TYPES:
+        voice = allow_voice and suffix in VOICE_TYPES
+        if suffix not in ATTACHMENT_TYPES and not voice:
             raise ValidationError({'attachments': [_('Faqat PNG, JPG yoki PDF fayl mumkin.')]})
         if file.size > config.attachments_max_mb * 1024 * 1024:
             raise ValidationError({'attachments': [_('Fayl %(mb)s MB dan katta.') % {'mb': config.attachments_max_mb}]})
-        mime, signatures = ATTACHMENT_TYPES[suffix]
-        head = file.read(8)
+        head = file.read(12)
         file.seek(0)
-        if not head.startswith(signatures):
+        if voice:
+            mime, matches = VOICE_TYPES[suffix]
+            ok = matches(head)
+        else:
+            mime, signatures = ATTACHMENT_TYPES[suffix]
+            ok = head.startswith(signatures)
+        if not ok:
             raise ValidationError({'attachments': [_('Fayl mazmuni kengaytmasiga mos emas.')]})
         result.append((file, mime))
     return result

@@ -6,6 +6,7 @@ import calendar
 import secrets
 import string
 from collections import defaultdict
+from contextvars import ContextVar
 from datetime import date, datetime, time, timedelta
 
 from django.db import transaction
@@ -52,6 +53,31 @@ def add_months(d: date, months: int) -> date:
 
 def full_name(user) -> str:
     return (user.get_full_name() or '').strip() or user.username
+
+
+# Joriy so'rov (rasm manzili to'liq — `https://backend.../media/...` — bo'lishi uchun; admin panel boshqa domenda turadi)
+_request_var: ContextVar = ContextVar('adminpanel_request', default=None)
+
+
+def set_request(request) -> None:
+    _request_var.set(request)
+
+
+def absolute_url(path: str) -> str:
+    request = _request_var.get()
+    return request.build_absolute_uri(path) if request is not None else path
+
+
+def avatar_url(user) -> str | None:
+    """Foydalanuvchi rasmi (to'liq manzil) yoki `None`."""
+    avatar = getattr(user, 'avatar', None)
+    if not avatar:
+        return None
+    try:
+        url = avatar.url
+    except ValueError:
+        return None
+    return absolute_url(url)
 
 
 # ── Tariflar ─────────────────────────────────────────────────────────────────
@@ -122,8 +148,8 @@ def plan_teacher(teacher: User, sub: TeacherSubscription, metrics: dict) -> dict
     m = metrics[teacher.pk]
     demo = sub.plan.key == 'demo'
     return {
-        'id': str(teacher.pk), 'name': full_name(teacher), 'subject': teacher.subject or '', 'phone': teacher.phone or '',
-        'planId': sub.plan.key, 'groups': m['groups'], 'students': m['students'], 'hoursTaught': hours(m['minutes']),
+        'id': str(teacher.pk), 'name': full_name(teacher), 'avatarUrl': avatar_url(teacher), 'subject': teacher.subject or '',
+        'phone': teacher.phone or '', 'planId': sub.plan.key, 'groups': m['groups'], 'students': m['students'], 'hoursTaught': hours(m['minutes']),
         'lessonsCount': m['lessons'], 'activeUntil': None if demo else day(sub.paid_until),
         'trialEndsAt': day(sub.trial_ends_at) if demo else None, 'trialDaysLeft': trial_days_left(sub),
     }
@@ -326,7 +352,7 @@ def move_plan(*, teacher_id, plan_id, months) -> dict:
     sub.trial_ends_at = None  # sinov maydonlari tozalanadi (`trial_started_at` konversiya hisobi uchun qoladi)
     sub.save()
     PlanPayment.objects.create(teacher=teacher, plan=plan, months=months, amount=plan.price_monthly * months,
-                               activated_at=start, paid_until=sub.paid_until)
+                               activated_at=start, paid_until=sub.paid_until, kind=PlanPayment.Kind.MOVE_PLAN)
     return {'teacher': teacher_dict(teacher, sub), 'plan': _plan_for(sub)}
 
 
@@ -347,7 +373,7 @@ def extend_subscription(*, teacher_id, months) -> dict:
     sub.total_paid += sub.plan.price_monthly * months
     sub.save(update_fields=['paid_until', 'months_paid', 'total_paid', 'updated_at'])
     PlanPayment.objects.create(teacher=teacher, plan=sub.plan, months=months, amount=sub.plan.price_monthly * months,
-                               activated_at=start, paid_until=sub.paid_until)
+                               activated_at=start, paid_until=sub.paid_until, kind=PlanPayment.Kind.EXTEND)
     return teacher_dict(teacher, sub)
 
 
@@ -510,6 +536,13 @@ def plan_teachers(plan_key: str) -> list:
     metrics = teacher_metrics()
     rows = [plan_teacher(teachers[k], s, metrics) for k, s in subs.items() if k in teachers and s.plan.key == plan_key]
     return sorted(rows, key=lambda r: -r['hoursTaught'])
+
+
+def teacher_payments(teacher_id) -> list:
+    """O'qituvchining to'lov tarixi (yangisi birinchi). Haqiqiy to'lov tizimi yo'q: bu admin "tarifga o'tkazdi/uzaytirdi" jurnali."""
+    teacher = get_teacher(teacher_id)
+    rows = PlanPayment.objects.filter(teacher=teacher).select_related('plan').order_by('-created_at')[:200]
+    return [{'id': str(p.pk), 'planId': p.plan.key, 'amount': p.amount, 'months': p.months, 'paidAt': iso(p.created_at), 'kind': p.kind} for p in rows]
 
 
 def teacher_detail(teacher_id) -> dict:

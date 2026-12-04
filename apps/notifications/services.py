@@ -65,8 +65,8 @@ def announce_title(notification: Notification) -> str:
     """O'qituvchi o'zi yozgan xabar uchun sarlavha: "O'qituvchi ismi · Guruh nomi" (guruhsiz bo'lsa faqat ism). Tizim xabarlari
     (`kind` bor) va ma'lumotsiz xabarlar uchun bo'sh qaytadi — odatiy sarlavha ishlatiladi."""
     data = notification.data or {}
-    if notification.kind.startswith('support_') and data.get('title'):
-        return str(data['title'])  # «Murojaat #1042 ga javob keldi»
+    if (notification.kind.startswith('support_') or notification.kind == 'admin_announcement') and data.get('title'):
+        return str(data['title'])  # «Murojaat #1042 ga javob keldi» / admin e'lonining o'z sarlavhasi
     if notification.kind:
         return ''
     teacher = (data.get('teacher_name') or '').strip()

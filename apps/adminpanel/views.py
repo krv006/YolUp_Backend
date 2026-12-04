@@ -2,6 +2,7 @@
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -15,6 +16,10 @@ class AdminView(APIView):
     """Hamma admin panel endpointlari faqat admin/super_admin uchun."""
 
     permission_classes = [RequirePerm('user.manage')]
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        services.set_request(request)  # rasm/fayl manzillari to'liq (`https://backend.../media/...`) bo'lishi uchun
 
 
 def _int(request, name, default=None):
@@ -138,6 +143,17 @@ class ApproveApplicantView(AdminView):
         return Response(content.approve_applicant(admin=request.user, applicant_id=applicant_id, request=request))
 
 
+class RejectApplicantView(AdminView):
+    def post(self, request, applicant_id):
+        content.reject_applicant(admin=request.user, applicant_id=applicant_id, reason=request.data.get('reason'), request=request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TeacherPaymentsView(AdminView):
+    def get(self, request, teacher_id):
+        return Response(services.teacher_payments(teacher_id))
+
+
 class TestCreationView(AdminView):
     def patch(self, request, teacher_id):
         return Response(content.set_test_creation(teacher_id=teacher_id, enabled=request.data.get('enabled')))
@@ -154,6 +170,11 @@ class ServerHistoryView(AdminView):
         return Response(content.server_history(_int(request, 'hours', 24)))
 
 
+class RecordingsView(AdminView):
+    def get(self, request):
+        return Response(content.recordings(_int(request, 'limit', 20)))
+
+
 class ClientHealthView(AdminView):
     def get(self, request):
         return Response(content.client_health_summary(_int(request, 'hours', 24)))
@@ -166,8 +187,12 @@ class TicketsView(AdminView):
 
 
 class TicketReplyView(AdminView):
+    """JSON `{text}` yoki multipart (`text` + `attachments` fayllar: rasm/PDF/ovozli xabar)."""
+
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
     def post(self, request, pk):
-        return Response(content.reply_ticket(admin=request.user, pk=pk, text=request.data.get('text')))
+        return Response(content.reply_ticket(admin=request.user, pk=pk, text=request.data.get('text'), files=request.FILES.getlist('attachments')))
 
 
 class TicketCloseView(AdminView):
@@ -194,7 +219,8 @@ class AnnouncementsView(AdminView):
         return Response(content.announcements())
 
     def post(self, request):
-        data = content.send_announcement(admin=request.user, audience=request.data.get('audience'), text=request.data.get('text'))
+        data = content.send_announcement(admin=request.user, audience=request.data.get('audience'), text=request.data.get('text'),
+                                       title=request.data.get('title'))
         return Response(data, status=status.HTTP_201_CREATED)
 
 

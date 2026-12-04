@@ -62,7 +62,7 @@ class AccessTests(Base):
         self.assertEqual(self.get('/badges').status_code, 401)
 
     def test_me_and_badges(self):
-        self.assertEqual(self.get('/me').json(), {'id': str(self.admin.pk), 'name': 'Bosh Admin', 'role': 'Admin'})
+        self.assertEqual(self.get('/me').json(), {'id': str(self.admin.pk), 'name': 'Bosh Admin', 'avatarUrl': None, 'role': 'Admin'})
         make('ap_super', 'super_admin')
         self.client.force_authenticate(User.objects.get(username='ap_super'))
         self.assertEqual(self.get('/me').json()['role'], 'Super admin')
