@@ -135,15 +135,14 @@ class HomeworkBoardApiTests(HomeworkBase):
     def test_there_is_no_answer_solver_endpoint_for_homework(self):
         self.assertEqual(self.api(self.student).post(self.url('solve/'), {'expr': '2*x + 3'}, format='json').status_code, 404)
 
-    def test_the_ai_reads_the_board_pdf_as_page_images(self):
-        from apps.homework import ai_grader
+    def test_the_board_goes_to_the_ai_service_as_one_pdf(self):
+        from apps.homework import ai_client
 
         self.put([{'strokes': [PEN, TEXT]}])
         submission = Submission.objects.get(pk=self.api(self.student).post(self.url('submit/'), {}, format='json').json()['id'])
-        text, images = ai_grader.student_work(submission)
-        self.assertEqual(text, '')
-        self.assertEqual(len(images), 1)
-        self.assertEqual(json.dumps(bool(images[0][1])), 'true')
+        name, payload = ai_client.build_upload(submission)
+        self.assertTrue(name.endswith('.pdf'))
+        self.assertTrue(payload.startswith(b'%PDF'))
 
 
 class RichTextTests(HomeworkBase):

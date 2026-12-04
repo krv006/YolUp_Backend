@@ -3,12 +3,10 @@ from unittest.mock import patch
 
 from django.test import override_settings
 
-from apps.quizzes.tests_ai_exam import completion
-
 from . import services
 from .models import AssignmentQuestion, Submission, SubmissionAnswer
 from .tests_hardening import HomeworkBase
-from .tests_speaking_ai import LLM_ON
+from .tests_ai_service import AI_ON, response
 
 SINGLE = {'type': 'single', 'text': '2 + 2 = ?', 'options': ['3', '4', '5'], 'correct': [1], 'points': 2}
 MULTIPLE = {'type': 'multiple', 'text': 'Tub sonlar?', 'options': ['2', '4', '5', '9'], 'correct': [0, 2], 'points': 3}
@@ -155,8 +153,12 @@ class OpenAnswerTests(QuestionBase):
             f'/api/v1/homework/submissions/{sub_id}/review/', {'answer_scores': {ids['short']: 99}}, format='json')
         self.assertEqual(bad.status_code, 400)
 
-    @override_settings(**LLM_ON)
+    @override_settings(**AI_ON)
     def test_ai_grades_open_answers_and_merges_with_the_test_score(self):
+        import io
+
+        import docx
+
         data, ids = self.open_assignment(ai_check=True)
         ai = {
             'overall_score': 60,
@@ -166,15 +168,17 @@ class OpenAnswerTests(QuestionBase):
             ],
             'summary': {'strengths': [], 'weaknesses': [], 'topics_to_review': [], 'recommendations': []},
         }
-        with patch('apps.quizzes.llm.requests.post', return_value=completion(ai)) as post:
+        with patch('apps.homework.ai_client.requests.post', return_value=response(200, {'id': 'ext-1'})) as post:
             body = self.submit_mixed(data, ids).json()
             self.assertEqual(body['status'], 'pending_review')  # AI ishlayapti: o'quvchiga "kutilmoqda"
-            self.assertEqual(post.call_count, 0)  # so'rov ichida AI chaqirilmaydi
+        sent = post.call_args.kwargs
+        self.assertEqual(sent['files']['file'][0], 'answer.docx')  # savolli vazifa: ochiq javoblar Word fayl bo'lib ketadi
+        answers = '\n'.join(p.text for p in docx.Document(io.BytesIO(sent['files']['file'][1])).paragraphs)
+        self.assertIn("D = b^2 - 4ac", answers)
+        self.assertNotIn('2 + 2', answers)  # testlar AI'ga yuborilmaydi
+        self.assertIn('Kvadrat tenglama nima?', sent['data']['task_text'])
+        with patch('apps.homework.ai_client.requests.get', return_value=response(200, {'status': 'pending_review', 'ai_result': ai})):
             self.assertEqual(services.sync_ai_results(), {'done': 1, 'failed': 0, 'waiting': 0})
-        prompt = post.call_args[1]['json']['messages'][1]['content']
-        self.assertIn('Kvadrat tenglama nima?', prompt)
-        self.assertIn("D = b^2 - 4ac", prompt)
-        self.assertNotIn('2 + 2', prompt)  # testlar AI'ga yuborilmaydi
         sub = Submission.objects.get(pk=body['id'])
         self.assertEqual(sub.status, 'pending_review')
         scores = {a.question.type: (a.auto_score, a.ai_score, a.final_score) for a in SubmissionAnswer.objects.filter(submission=sub)}

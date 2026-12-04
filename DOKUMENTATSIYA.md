@@ -6731,3 +6731,21 @@ Admin panel (`stats-yolup`) uchun 31 ta endpoint, prefiks `/api/admin/v1` (kod: 
 [↑ Mundarija](#mundarija)
 
 ---
+
+---
+
+## 2026-12-04 — Uy vazifasi AI: backend faqat integratsiya (RJalol xizmati alohida)
+
+**Tamoyil:** backend kodi — backend repoda; AI (prompt'lar, fan profillari, modellar) — RJalol'ning AI-home-checker xizmatida. Bizda faqat integratsiya.
+
+**Olib tashlandi:** `ai_grader.py` (ichki OpenAI baholash), `ai_prompt.py`, `ai_subjects.py` (RJalol prompt'lari nusxasi), `homework_ai_usage` buyrug'i,
+`HOMEWORK_AI_ENGINE` / `HOMEWORK_AI_IMAGE_TOKEN_BUDGET` sozlamalari, rasm byudjeti yordamchilari, ularning testlari. (Yuqoridagi eski bo'limlardagi `ai_grader.py` havolalari
+tarixiy — fayl endi yo'q.)
+
+**Qoldi / o'zgardi:** `apps/homework/ai_client.py` topshiriqni xizmat kutadigan bitta faylga keltiradi (matn → `.docx`, bir nechta rasm/PDF → bitta PDF),
+vazifa sharti (`task_text`) va tilni yuboradi; natijani `sync_homework_ai` (cron) olib keladi. Savolli vazifada AI ochiq savollar ballari testlar bilan
+birlashadi (`questions.merge_ai`). Serverda xizmat: `deploy/ai-home-checker/` (README'da to'liq qadamlar).
+
+**Yo'qolgan imkoniyatlar (ongli qaror):** o'qituvchi bo'yicha oylik $5 AI chegarasi homework uchun yo'q (xarajat xizmat tomonida: `HWCHECKER_MONTHLY_BUDGET_USD`
+ogohlantirish yozadi); o'qituvchining vazifa shartidagi RASMLAR AI ga berilmaydi (matni beriladi); bir nechta Word/audio fayl AI ga yuborilmaydi (qo'lda baholanadi).
+Speaking audio endi Gemini bilan (ovozni to'g'ridan-to'g'ri eshitadi), ilgari OpenAI transkripsiya edi.

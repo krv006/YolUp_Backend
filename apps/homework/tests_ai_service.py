@@ -283,3 +283,88 @@ class RecheckTests(HomeworkBase):
         resp = self.recheck(sub.id)
         self.assertEqual(resp.status_code, 400)
         self.assertIn("AI tekshiruv o'chirilgan", resp.json()['error']['details']['detail'])
+
+
+def png_upload(name='a.png', color='white'):
+    import io
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new('RGB', (60, 40), color).save(buffer, 'PNG')
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type='image/png')
+
+
+@override_settings(**AI_ON)
+class UploadBuildTests(HomeworkBase):
+    """Xizmat BITTA fayl qabul qiladi: topshiriq shu shaklga keltiriladi."""
+
+    def sent(self, **post_kwargs):
+        with patch('apps.homework.ai_client.requests.post', return_value=response(200, {'id': 'ext-1'})) as post:
+            resp = self.submit(self.assignment(), **post_kwargs)
+        self.assertEqual(resp.status_code, 201, resp.content)
+        return post.call_args.kwargs
+
+    def test_a_single_file_goes_unchanged(self):
+        sent = self.sent()
+        self.assertEqual(sent['files']['file'][0], 'vazifa.pdf')
+        self.assertTrue(sent['files']['file'][1].startswith(b'%PDF'))
+
+    def test_the_task_text_and_a_stable_assignment_id_are_sent(self):
+        first, second = self.sent(), self.sent()
+        self.assertIn('Title:', first['data']['task_text'])
+        # id = vazifa id + shart xeshi: bir xil shart — bir xil xesh (shart o'zgarsa xesh ham o'zgaradi)
+        self.assertEqual(first['data']['external_assignment_id'][-8:], second['data']['external_assignment_id'][-8:])
+        self.assertTrue(Submission.objects.filter(assignment_id=first['data']['external_assignment_id'][:-9]).exists())
+
+    def test_feedback_language_is_asked_only_when_it_is_not_the_default(self):
+        self.assertEqual(self.sent()['data']['extra_instructions'], '')  # standart (o'zbekcha): ko'rsatma kerak emas
+        Submission.objects.update(feedback_language='ru')
+        sub = Submission.objects.first()
+        self.assertIn('Russian', ai_client._extra_instructions(sub))
+
+    def test_a_text_answer_without_a_file_becomes_a_word_document(self):
+        import io
+
+        import docx
+
+        assignment_id = self.assignment()
+        sub = Submission.objects.create(assignment_id=assignment_id, student=self.student, comment="Javob: x = 4", status='pending_review')
+        name, payload = ai_client.build_upload(sub)
+        self.assertEqual(name, 'answer.docx')
+        self.assertIn('x = 4', '\n'.join(p.text for p in docx.Document(io.BytesIO(payload)).paragraphs))
+
+    def test_control_characters_in_a_text_answer_do_not_break_the_word_file(self):
+        assignment_id = self.assignment()
+        sub = Submission.objects.create(assignment_id=assignment_id, student=self.student, comment='a\x00b\x0bc', status='pending_review')
+        self.assertEqual(ai_client.build_upload(sub)[0], 'answer.docx')
+
+    def test_nothing_to_send_is_an_error_so_the_teacher_grades_manually(self):
+        sub = Submission.objects.create(assignment_id=self.assignment(), student=self.student, status='pending_review')
+        with self.assertRaises(ai_client.AIServiceError):
+            ai_client.build_upload(sub)
+
+    def test_several_photos_become_one_pdf_in_order(self):
+        import io
+
+        from pypdf import PdfReader
+
+        from .models import SubmissionFile
+
+        sub = Submission.objects.create(
+            assignment_id=self.assignment(), student=self.student, file=png_upload('p1.png'), original_name='p1.png', status='pending_review')
+        for order, name in enumerate(('p2.png', 'p3.png'), start=1):
+            SubmissionFile.objects.create(submission=sub, file=png_upload(name), original_name=name, size=1, order=order)
+        name, payload = ai_client.build_upload(sub)
+        self.assertEqual(name, 'homework.pdf')
+        self.assertEqual(len(PdfReader(io.BytesIO(payload)).pages), 3)
+
+    def test_several_word_files_cannot_be_merged_so_the_teacher_grades_manually(self):
+        from .models import SubmissionFile
+
+        sub = Submission.objects.create(
+            assignment_id=self.assignment(), student=self.student, file=png_upload('p1.png'), original_name='p1.png', status='pending_review')
+        SubmissionFile.objects.create(submission=sub, file=png_upload('b.png'), original_name='b.docx', size=1, order=1)
+        with self.assertRaises(ai_client.AIServiceError):
+            ai_client.build_upload(sub)
