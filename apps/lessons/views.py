@@ -244,7 +244,9 @@ class CourseViewSet(viewsets.ModelViewSet):
         course = self.get_object()
         if course.teacher_id != request.user.id and request.user.role not in ('admin', 'super_admin'):
             self.permission_denied(request, message="Faqat kurs o'qituvchisi qidiradi.")
-        q = (request.query_params.get('q') or '').strip()
+        from apps.core.text import search_term
+
+        q = search_term(request.query_params.get('q'))
         if len(q) < 2:
             return Response([])
         students = User.objects.filter(role=User.Role.STUDENT).filter(

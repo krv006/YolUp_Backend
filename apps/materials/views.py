@@ -34,6 +34,8 @@ class MaterialListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         params = self.request.query_params
         qs = Material.objects.filter(course__in=services.visible_courses(self.request.user)).select_related('course', 'uploaded_by')
+        if not services.sees_general(self.request.user):
+            qs = qs.filter(lesson__isnull=False)  # "Umumiy" papka faqat o'qituvchiga ochiq
         if params.get('course'):
             qs = qs.filter(course_id=params['course'])
         if params.get('lesson'):  # `?lesson=<id>` — shu dars papkasi; `?lesson=general` — darssiz ("Umumiy") fayllar
@@ -57,6 +59,8 @@ class MaterialListCreateView(generics.ListCreateAPIView):
         if params.get('lesson') not in (None, '', 'general'):
             return []
         user = self.request.user
+        if not services.sees_general(user):
+            return []
         course_ids = [params['course']] if params.get('course') else list(services.visible_courses(user).values_list('id', flat=True))
         try:
             files = list(services.chat_files(user, course_ids).filter(message__room__course__in=services.visible_courses(user)))

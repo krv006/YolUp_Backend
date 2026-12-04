@@ -114,6 +114,11 @@ def people_search(viewer: User, q: str) -> list:
     - Ota-ona: kamida farzandining o'qituvchilari.
     Har natijada `role`, `room_id`, `direct_status`, `can_message`.
     """
+    from apps.core.text import search_term
+
+    q = search_term(q)
+    if not q:
+        return []
     if viewer.role == User.Role.TEACHER:
         from apps.accounts.selectors import teacher_people_search
 

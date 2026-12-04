@@ -105,8 +105,12 @@ def teacher_people_search(teacher, q: str) -> list:
     from django.db.models import Q
 
     from apps.chat.models import ChatRoom
+    from apps.core.text import search_term
     from apps.lessons.models import Enrollment
 
+    q = search_term(q)
+    if not q:
+        return []
     students = User.objects.filter(
         role=User.Role.STUDENT, enrollments__course__teacher=teacher,
         enrollments__status__in=(Enrollment.Status.APPROVED, Enrollment.Status.PENDING),

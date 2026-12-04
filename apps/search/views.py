@@ -60,7 +60,7 @@ def _messages(user, q):
 
 def _people(user, q):
     if user.role not in (User.Role.TEACHER, User.Role.STUDENT, User.Role.PARENT):
-        return []
+        return []  # (`@ali` — boshidagi `@` `people_search` ichida olib tashlanadi)
     return [{
         'type': 'people', 'id': p['id'], 'title': p['name'], 'subtitle': f"@{p['username']}", 'role': p['role'],
         'avatar': p['avatar'], 'room_id': p['room_id'], 'direct_status': p['direct_status'], 'can_message': p['can_message'],

@@ -52,6 +52,23 @@ class SearchTests(TestCase):
         teacher_people = self.search(self.teacher, q='bobur', type='people')['results']
         self.assertEqual([p['subtitle'] for p in teacher_people], ['@se_s'])  # faqat o'z guruhidagi Bobur
 
+    def test_a_leading_at_sign_still_finds_people_by_username(self):
+        for query in ('@se_t', '@ se_t', 'se_t', '@SE_T'):
+            people = self.search(q=query, type='people')['results']
+            self.assertEqual([p['subtitle'] for p in people], ['@se_t'], query)
+        teacher_people = self.search(self.teacher, q='@se_s', type='people')['results']
+        self.assertEqual([p['subtitle'] for p in teacher_people], ['@se_s'])
+        self.assertEqual([p['type'] for p in self.search(q='@se_t')['results']], ['people'])  # type=all ham
+
+    def test_only_an_at_sign_finds_nobody(self):
+        self.assertEqual(self.search(q='@@', type='people')['results'], [])
+
+    def test_the_chat_and_course_people_searches_accept_the_at_sign_too(self):
+        client = APIClient()
+        client.force_authenticate(self.student)
+        found = client.get('/api/v1/auth/users/search/', {'q': '@se_t'}).json()
+        self.assertEqual([row['username'] for row in found], ['se_t'])
+
     def test_short_query_and_bad_type(self):
         self.assertEqual(self.search(q='p')['results'], [])
         self.assertEqual(self.api.get('/api/v1/search/?q=present&type=zzz').status_code, 400)

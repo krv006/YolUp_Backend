@@ -786,7 +786,9 @@ class UserSearchView(APIView):
 
         from .models import User
 
-        q = (request.query_params.get('q') or '').strip()
+        from apps.core.text import search_term
+
+        q = search_term(request.query_params.get('q'))
         if len(q) < 2:
             return Response([])
         if request.user.role in ('teacher', 'student', 'parent'):

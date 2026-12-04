@@ -613,7 +613,9 @@ def announcement_readers(pk) -> dict:
 
 
 def recipient_search(q: str) -> list:
-    q = (q or '').strip().lstrip('@').strip()
+    from apps.core.text import search_term
+
+    q = search_term(q)
     if not q:
         return []
     qs = _active_audience().filter(Q(username__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q))

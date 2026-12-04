@@ -562,7 +562,9 @@ def room_members(*, user: User, room_id, request=None, query: str = '') -> list:
     ids = selectors.member_ids(room)
     online = presence.online_ids(ids)
     users = User.objects.filter(pk__in=ids)
-    query = (query or '').strip()
+    from apps.core.text import search_term
+
+    query = search_term(query)  # `@` yozilsa ham ishlaydi; bo'sh so'rov — hamma a'zo
     if query:  # @eslatish ro'yxati uchun: ism, familiya yoki login bo'yicha
         users = users.filter(
             Q(username__icontains=query) | Q(first_name__icontains=query) | Q(last_name__icontains=query),
