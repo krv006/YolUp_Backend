@@ -6749,3 +6749,16 @@ birlashadi (`questions.merge_ai`). Serverda xizmat: `deploy/ai-home-checker/` (R
 **Yo'qolgan imkoniyatlar (ongli qaror):** o'qituvchi bo'yicha oylik $5 AI chegarasi homework uchun yo'q (xarajat xizmat tomonida: `HWCHECKER_MONTHLY_BUDGET_USD`
 ogohlantirish yozadi); o'qituvchining vazifa shartidagi RASMLAR AI ga berilmaydi (matni beriladi); bir nechta Word/audio fayl AI ga yuborilmaydi (qo'lda baholanadi).
 Speaking audio endi Gemini bilan (ovozni to'g'ridan-to'g'ri eshitadi), ilgari OpenAI transkripsiya edi.
+
+---
+
+## Uy vazifasi: faqat 5 ballik baho (2026-12-04)
+
+100 ballik tizim olib tashlandi. Vazifa baholash turi endi faqat `five` (1-5) yoki `none` (bahosiz).
+
+- Eski mijoz `grading: "hundred"` yuborsa ham vazifa `five` bo'lib saqlanadi (`max_score` = 5).
+- `grade_value` — har doim 1-5 (o'qituvchi bahosi). Teacher uchun yangi maydon: `ai_grade_value` — AI bahosi 5 ballikda.
+- AI natijasi kelganda `grade_value` AI taklifi bilan to'ldiriladi (o'qituvchi tasdiqlaguncha o'quvchiga ko'rinmaydi).
+- Baholash: `POST /homework/submissions/<id>/review/` `grade` = 1..5. Eski `overall_score` (0-100) yuborilsa 5 ballikka o'tkaziladi.
+- `overall_score` / `ai_overall_score` — ichki foiz (hisobot va tahlillar uchun) saqlanib qoldi; frontend uni ko'rsatmasligi kerak.
+- Migratsiya `0022_five_point_only`: eski `hundred` vazifalar `five` ga, ularning baholari foizdan 5 ballikka qayta hisoblanadi.

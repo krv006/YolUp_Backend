@@ -91,7 +91,7 @@ class Assignment(TimeStampedUUIDModel):
     allow_late = BooleanField(default=True)
     # AI dastlabki tekshiruv shu vazifa uchun yoqilganmi (o'chirilsa topshiriq to'g'ridan-to'g'ri o'qituvchiga tushadi)
     ai_check = BooleanField(default=True)
-    # Baholash turi: five (1-5), hundred (0..max_score), none (bahosiz, faqat izoh)
+    # Baholash turi: five (1-5), none (bahosiz, faqat izoh). 100 ballik tizim olib tashlangan (HUNDRED — faqat eski yozuvlar uchun)
     class Grading(TextChoices):
         FIVE = 'five', '5 ballik'
         HUNDRED = 'hundred', '100 ballik'
@@ -156,7 +156,7 @@ class Submission(TimeStampedUUIDModel):
         related_name='homework_reviews',
     )
     reviewed_at = DateTimeField(null=True, blank=True)
-    # O'qituvchi qo'ygan xom baho vazifa shkalasida (five: 1-5, hundred: 0..max_score); `overall_score` esa doim 0-100
+    # O'qituvchi qo'ygan xom baho vazifa shkalasida (1-5); `overall_score` esa ichki foiz (0-100)
     grade_value = FloatField(null=True, blank=True)
     # Natija (baho va izoh) ota-ona ilovasida ko'rinadimi
     share_with_parent = BooleanField(default=True)

@@ -284,8 +284,8 @@ class RecheckView(APIView):
 
 
 class SubmissionReviewView(APIView):
-    """O'qituvchi topshiriqni baholaydi: `overall_score` (0-100, shart), ixtiyoriy
-    `grade` va `result` (izoh). Shundan keyingina o'quvchi natijani ko'radi."""
+    """O'qituvchi topshiriqni baholaydi: `grade` (1-5, shart; eski mijozlar `overall_score` 0-100 yuborsa
+    5 ballikka o'tkaziladi), ixtiyoriy `result` va `teacher_comment`. Shundan keyingina o'quvchi natijani ko'radi."""
 
     permission_classes = [RequirePerm('homework.assign')]
 

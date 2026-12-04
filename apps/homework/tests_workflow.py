@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import ParentChildLink, User
 from apps.chat.models import Message
+from apps.homework import services
 from apps.lessons.models import Course, Enrollment
 from apps.notifications.models import NotificationRecipient
 
@@ -157,19 +158,26 @@ class GradingTests(WorkflowBase):
         old = self.review(sub, overall_score=60)  # eski usul ishlaydi
         self.assertEqual((old.json()['overall_score'], old.json()['grade_value']), (60.0, 3.0))
 
-    def test_hundred_point_scale_with_a_custom_maximum(self):
-        a = self.create(grading='hundred')
-        self.assertEqual((a['grading'], a['max_score']), ('hundred', 100))
+    def test_hundred_point_scale_is_gone(self):
+        """100 ballik tizim yo'q: eski mijoz `hundred` yuborsa ham vazifa 5 ballik bo'ladi."""
+        a = self.create(grading='hundred', max_score=100)
+        self.assertEqual((a['grading'], a['max_score']), ('five', 5))
         sub = self.make_submission(self.student, a['id'])
-        body = self.review(sub, grade=87).json()
-        self.assertEqual((body['grade_value'], body['overall_score']), (87.0, 87.0))
-        self.assertEqual(self.review(sub, grade=101).status_code, 400)
-        small = self.create(title='20 ballik', grading='hundred', max_score=20)
-        sub2 = self.make_submission(self.student2, small['id'])
-        body = self.review(sub2, grade=15).json()
-        self.assertEqual((body['grade_value'], body['overall_score'], body['max_score']), (15.0, 75.0, 20))
-        self.assertEqual(self.review(sub2, grade=21).status_code, 400)
-        self.assertEqual(self.api(self.teacher).post('/api/v1/homework/assignments/', {'course_id': str(self.course.id), 'title': 'x', 'grading': 'hundred', 'max_score': 5000}, format='json').status_code, 400)
+        self.assertEqual(self.review(sub, grade=87).status_code, 400)
+        body = self.review(sub, grade=5).json()
+        self.assertEqual((body['grade_value'], body['overall_score'], body['max_score']), (5.0, 100.0, 5))
+        self.assertEqual(self.api(self.teacher).post('/api/v1/homework/assignments/', {'course_id': str(self.course.id), 'title': 'x', 'grading': 'ten'}, format='json').status_code, 400)
+
+    def test_ai_score_is_suggested_on_the_five_point_scale(self):
+        a = self.create()
+        sub = self.make_submission(self.student, a['id'])
+        sub.ai_overall_score = 88.0
+        sub.save(update_fields=['ai_overall_score'])
+        body = self.api(self.teacher).get(f'/api/v1/homework/submissions/{sub.id}/').json()
+        self.assertEqual(body['ai_grade_value'], 4.4)
+        self.assertEqual(services.five_from_percent(100), 5.0)
+        self.assertEqual(services.five_from_percent(0), 1.0)
+        self.assertIsNone(services.five_from_percent(None))
 
     def test_no_grade_assignment_is_confirmed_with_a_comment_only(self):
         a = self.create(grading='none')
@@ -186,14 +194,15 @@ class GradingTests(WorkflowBase):
         a = self.create()
         sub = self.make_submission(self.student, a['id'])
         self.review(sub, grade=5)
-        resp = self.api(self.teacher).patch(f'/api/v1/homework/assignments/{a["id"]}/', {'grading': 'hundred'}, format='json')
+        resp = self.api(self.teacher).patch(f'/api/v1/homework/assignments/{a["id"]}/', {'grading': 'none'}, format='json')
         self.assertEqual(resp.status_code, 400)
         fresh = self.create(title='Boshqa')
-        ok = self.api(self.teacher).patch(f'/api/v1/homework/assignments/{fresh["id"]}/', {'grading': 'hundred', 'max_score': 50}, format='json')
-        self.assertEqual((ok.status_code, ok.json()['max_score']), (200, 50))
+        ok = self.api(self.teacher).patch(f'/api/v1/homework/assignments/{fresh["id"]}/', {'grading': 'none'}, format='json')
+        self.assertEqual((ok.status_code, ok.json()['max_score']), (200, 0))
         wrong = self.api(self.teacher).patch(f'/api/v1/homework/assignments/{fresh["id"]}/', {'grading': 'ten'}, format='json')
         self.assertEqual(wrong.status_code, 400)
-        missing = self.review(self.make_submission(self.student2, fresh['id']))
+        fresh5 = self.create(title='Uchinchi')
+        missing = self.review(self.make_submission(self.student2, fresh5['id']))
         self.assertEqual(missing.status_code, 400)
 
 

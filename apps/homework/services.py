@@ -219,22 +219,22 @@ def _clean_status(value) -> str:
     return value
 
 
-def _clean_grading(grading, max_score):
-    """Baholash turi va maksimal ball: five -> 5, none -> 0, hundred -> 1..1000 (standart 100)."""
+def five_from_percent(percent):
+    """0-100 foiz -> 5 ballik baho (1.0-5.0, bir xonali). Foiz yo'q bo'lsa None."""
+    if percent is None:
+        return None
+    return round(min(5.0, max(1.0, float(percent) / 20)), 1)
+
+
+def _clean_grading(grading, max_score=None):
+    """Baholash turi: faqat `five` (5 ballik, max_score=5) yoki `none` (bahosiz, max_score=0).
+    100 ballik tizim olib tashlangan: eski mijozlar `hundred` yuborsa ham `five` bo'lib saqlanadi."""
     grading = str(grading or Assignment.Grading.FIVE).strip().lower()
-    if grading not in Assignment.Grading.values:
-        raise ValidationError({'grading': _("five, hundred yoki none bo'lishi kerak.")})
-    if grading == Assignment.Grading.FIVE:
-        return grading, 5
-    if grading == Assignment.Grading.NONE:
-        return grading, 0
-    try:
-        top = int(max_score) if max_score not in (None, '') else 100
-    except (TypeError, ValueError):
-        raise ValidationError({'max_score': _("Son bo'lishi kerak.")}) from None
-    if not 1 <= top <= 1000:
-        raise ValidationError({'max_score': _('1 dan 1000 gacha.')})
-    return grading, top
+    if grading == 'hundred':
+        grading = Assignment.Grading.FIVE
+    if grading not in (Assignment.Grading.FIVE, Assignment.Grading.NONE):
+        raise ValidationError({'grading': _("five yoki none bo'lishi kerak.")})
+    return grading, (5 if grading == Assignment.Grading.FIVE else 0)
 
 
 def _publish(assignment: Assignment) -> None:
@@ -410,6 +410,7 @@ def _submission_dict(s: Submission, include_result: bool = True, is_teacher: boo
         data['reviewed_at'] = s.reviewed_at
         data['reviewed_by'] = s.reviewed_by.username if s.reviewed_by_id else None
         data['ai_overall_score'] = s.ai_overall_score
+        data['ai_grade_value'] = five_from_percent(s.ai_overall_score)  # AI bahosi 5 ballik shkalada (1-5)
         data['ai_grade'] = s.ai_grade
         # AI holati — "AI tekshiruv natijasi" oynasi bo'sh ("— ball, Baho yo'q") qolmasligi uchun aniq holat:
         # checking (hali tekshirilmoqda) | ready (ball bor) | unscored (AI xulosa yozdi, lekin ball qo'ymadi) | failed (baholay olmadi) |
@@ -1284,7 +1285,7 @@ def _finish_question_submission(submission: Submission, a: Assignment, parsed_an
     submission.overall_score = percent
     if a.grading != Assignment.Grading.NONE and percent is not None:
         submission.grade = rules.grade_label(percent)
-        submission.grade_value = round(percent / 20, 1) if a.grading == Assignment.Grading.FIVE else round(percent * a.max_score / 100, 1)
+        submission.grade_value = five_from_percent(percent)
     if not hw_questions.has_open_questions(a):
         submission.status = Submission.Status.DONE
         submission.checked_at = submission.reviewed_at = timezone.now()
@@ -1461,6 +1462,8 @@ def sync_ai_results(*, now=None, batch: int = 50) -> dict:
         if status in ('pending_review', 'approved') and (payload.get('ai_result') or payload.get('final_result')):
             _apply_ai_result(s, payload)
             hw_questions.merge_ai(s, s.ai_result)  # savolli vazifa: AI ballari test ballari bilan birlashtiriladi
+            if s.assignment.grading != Assignment.Grading.NONE:
+                s.grade_value = five_from_percent(s.overall_score)  # o'qituvchiga 5 ballik taklif (tasdiqlaguncha o'quvchiga ko'rinmaydi)
             s.status = Submission.Status.PENDING_REVIEW
             s.checked_at = now
             s.save()
@@ -1483,11 +1486,10 @@ def review_submission(*, teacher: User, submission_id, overall_score=None,
                       teacher_comment=None, answer_scores=None) -> dict:
     """O'qituvchi topshiriqni baholaydi. Vazifa baholash turiga qarab:
 
-      - `five`: `grade_value` 1-5 (yoki eski `overall_score` 0-100); `overall_score` = baho*20.
-      - `hundred`: `grade_value` 0..max_score (yoki eski `overall_score` 0-100); `overall_score` foizga keltiriladi.
+      - `five`: `grade_value` 1-5 (yoki eski `overall_score` 0-100 — 5 ballikka o'tkaziladi); `overall_score` = baho*20.
       - `none`: baho yo'q — faqat izoh (`result`) bilan tasdiqlanadi.
 
-    `overall_score` har doim 0-100 (hisobotlar uchun), xom baho — `grade_value`. `share_with_parent=false` bo'lsa ota-ona
+    `overall_score` ichki foiz (hisobotlar uchun), foydalanuvchiga ko'rsatiladigan baho — `grade_value` (1-5). `share_with_parent=false` bo'lsa ota-ona
     natijani ko'rmaydi. Tasdiqlangan (DONE) natijani ham tuzatish mumkin — o'quvchiga "natija yangilandi" deb xabar boradi."""
     s = _get_submission(submission_id)
     if s.assignment.course.teacher_id != teacher.id:
@@ -1517,21 +1519,16 @@ def review_submission(*, teacher: User, submission_id, overall_score=None,
     else:
         if grade_value is not None and grade_value != '':
             raw = number(grade_value, 'grade')
-            if a.grading == Assignment.Grading.FIVE:
-                if not 1 <= raw <= 5:
-                    raise ValidationError({'grade': _("Baho 1 dan 5 gacha bo'lishi kerak.")})
-                s.overall_score = raw * 20
-            else:
-                if not 0 <= raw <= a.max_score:
-                    raise ValidationError({'grade': _("Baho 0 dan %(max)s gacha bo'lishi kerak.") % {'max': a.max_score}})
-                s.overall_score = raw * 100 / a.max_score
+            if not 1 <= raw <= 5:
+                raise ValidationError({'grade': _("Baho 1 dan 5 gacha bo'lishi kerak.")})
+            s.overall_score = raw * 20
             s.grade_value = raw
         elif overall_score is not None:
             percent = number(overall_score, 'overall_score')
             if not 0 <= percent <= 100:
                 raise ValidationError({'overall_score': _("Ball 0 dan 100 gacha bo'lishi kerak.")})
             s.overall_score = percent
-            s.grade_value = round(percent / 20, 1) if a.grading == Assignment.Grading.FIVE else round(percent * a.max_score / 100, 1)
+            s.grade_value = five_from_percent(percent)
         if s.overall_score is None:
             raise ValidationError({'overall_score': _("Baho kiritilishi shart.")})
     if result is not None and not isinstance(result, dict):
