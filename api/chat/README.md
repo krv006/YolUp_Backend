@@ -14,6 +14,7 @@ Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik 
 | [reaksiyalar.md](reaksiyalar.md) | Reaksiyalar. Xabarga emoji qo'shish va olib tashlash. |
 | [qadalgan-xabarlar.md](qadalgan-xabarlar.md) | Qadalgan xabarlar. Xonada xabarni qadash va olib tashlash. |
 | [fayllar.md](fayllar.md) | Chat fayllari. Xonadagi fayl va media ro'yxati, faylni olish. |
+| [fayl-korish.md](fayl-korish.md) | CSV, XLSX, TXT, DOCX ni platforma ichida ko'rish (`preview_url`) |
 | [kanallar.md](kanallar.md) | Kanallar. O'qituvchi kanal ochadi, a'zo va guruhlarni boshqaradi. |
 | [shikoyat.md](shikoyat.md) | Chat ustidan shikoyat. Shaxsiy suhbatni shikoyat bilan belgilash. |
 | [admin-shikoyatlar.md](admin-shikoyatlar.md) | Admin: chat shikoyatlari. Shikoyatlarni ko'rib chiqish. |

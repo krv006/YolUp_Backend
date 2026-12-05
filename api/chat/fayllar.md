@@ -9,6 +9,9 @@ Xonadagi fayl va media ro'yxati, faylni olish.
 | GET | `/api/v1/chat/rooms/<id>/attachments/?kind=file\|media` | `chat.use`, xona a'zosi | `&page=` yoki `&limit=&cursor=` -> `{count, results, next_cursor}`. `type` — `kind` ning muqobili (eski mijozlar uchun) |
 | GET | `/api/v1/chat/files/<message_id>/` | `chat.use`, xona a'zosi | Xabar fayli |
 | GET | `/api/v1/chat/attachments/<attachment_id>/?thumb=1` | `chat.use`, xona a'zosi | Biriktirma; `Range` qo'llab-quvvatlanadi |
+| GET | `/api/v1/chat/attachments/<attachment_id>/preview/` | `chat.use`, xona a'zosi | CSV/XLSX jadval, TXT/DOCX matn (JSON): [fayl-korish.md](fayl-korish.md) |
+
+Ro'yxatdagi har elementda `preview_url` bor: CSV, XLSX, TXT, DOCX uchun ko'rish manzili, boshqa turlarda `null`.
 
 ## Ruxsat
 
@@ -40,6 +43,7 @@ Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik 
 
 ## Bog'liq hujjatlar
 
+- [Faylni platforma ichida ko'rish](fayl-korish.md)
 - [Chat WebSocket](../../websocket/chat.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
 - [Xato formati](../../umumiy/xato-formati.md)
