@@ -86,13 +86,14 @@ def _policy(viewer: User, other: User, room: ChatRoom | None, ctx: dict) -> str:
 
 
 def _rooms_for_people(viewer: User, people: list) -> dict:
-    """{boshqa_odam_id: xona} — bitta so'rovda."""
+    """{boshqa_odam_id: xona} — bitta so'rovda (xonada `viewer` qaysi tomonda bo'lishidan qat'i nazar)."""
     ids = [p.pk for p in people]
-    if viewer.role == User.Role.TEACHER:
-        rooms = ChatRoom.objects.filter(kind=ChatRoom.Kind.DIRECT, teacher=viewer, student_id__in=ids)
-        return {r.student_id: r for r in rooms}
-    rooms = ChatRoom.objects.filter(kind=ChatRoom.Kind.DIRECT, student=viewer, teacher_id__in=ids)
-    return {r.teacher_id: r for r in rooms}
+    if not ids:
+        return {}
+    rooms = ChatRoom.objects.filter(
+        Q(teacher=viewer, student_id__in=ids) | Q(student=viewer, teacher_id__in=ids), kind=ChatRoom.Kind.DIRECT,
+    )
+    return {(r.student_id if r.teacher_id == viewer.pk else r.teacher_id): r for r in rooms}
 
 
 def people_row(person: User, room: ChatRoom | None, can: str) -> dict:
@@ -106,34 +107,54 @@ def people_row(person: User, room: ChatRoom | None, can: str) -> dict:
     }
 
 
-def people_search(viewer: User, q: str) -> list:
-    """Odamlar qidiruvi (o'quvchi/ota-ona/o'qituvchi uchun).
+PEOPLE_LIMIT = 20
 
-    - O'qituvchi: o'z guruhlaridagi o'quvchilar (kutayotganlari ham) va ularning ota-onalari — ism, @username yoki telefon.
-    - O'quvchi: HAMMANI topadi (o'qituvchilar, o'quvchilar, ota-onalar), lekin yoza oladigani faqat o'qituvchi (so'rov bilan).
-    - Ota-ona: kamida farzandining o'qituvchilari.
+
+def _username_matches(viewer: User, term: str):
+    """`@username`: butun platformadan, avval aniq mos, keyin boshlanishi, keyin ichida bo'lganlar."""
+    from django.db.models import Case, IntegerField, Value, When
+
+    qs = (
+        User.objects.filter(is_active=True, username__icontains=term,
+                            role__in=(User.Role.TEACHER, User.Role.STUDENT, User.Role.PARENT))
+        .exclude(pk=viewer.pk).exclude(role=User.Role.TEACHER, is_approved=False)
+        .annotate(rank=Case(
+            When(username__iexact=term, then=Value(0)), When(username__istartswith=term, then=Value(1)),
+            default=Value(2), output_field=IntegerField(),
+        ))
+    )
+    return list(qs.order_by('rank', 'username')[:PEOPLE_LIMIT])
+
+
+def _partner_name_matches(viewer: User, term: str):
+    """Ism (`first_name`/`last_name`, "Ali Valiyev" ham): faqat so'rovchi bilan 1:1 xonasi (ochiq yoki kutilayotgan) bor odamlar."""
+    rooms = ChatRoom.objects.filter(
+        Q(teacher=viewer) | Q(student=viewer), kind=ChatRoom.Kind.DIRECT,
+        direct_status__in=(ChatRoom.DirectStatus.ACTIVE, ChatRoom.DirectStatus.PENDING),
+    ).values_list('teacher_id', 'student_id')
+    partner_ids = {other for pair in rooms for other in pair if other and other != viewer.pk}
+    if not partner_ids:
+        return []
+    qs = User.objects.filter(pk__in=partner_ids, is_active=True)
+    for word in term.split():
+        qs = qs.filter(Q(first_name__icontains=word) | Q(last_name__icontains=word))
+    return list(qs.order_by('first_name', 'last_name', 'username')[:PEOPLE_LIMIT])
+
+
+def people_search(viewer: User, q: str) -> list:
+    """Odamlar qidiruvi (hamma rollar uchun bir xil qoida, 2026-12-05):
+
+    - `@` bilan boshlansa — butun platformadan USERNAME bo'yicha (faol, tasdiqlangan o'qituvchilar; o'zini chiqarmaydi).
+    - Aks holda — faqat so'rovchi bilan 1:1 suhbati bor odamlar orasidan ISM bo'yicha.
+    Kim kimga yoza olishi (`can_message`) bu qoidadan mustaqil: masalan o'quvchi boshqa o'quvchini topadi, lekin `none`.
     Har natijada `role`, `room_id`, `direct_status`, `can_message`.
     """
-    from apps.core.text import search_term
-
-    q = search_term(q)
-    if not q:
-        return []
-    if viewer.role == User.Role.TEACHER:
-        from apps.accounts.selectors import teacher_people_search
-
-        found = teacher_people_search(viewer, q)
-        people = {str(u.pk): u for u in User.objects.filter(pk__in=[row['id'] for row in found])}
-        ordered = [people[row['id']] for row in found if row['id'] in people]
+    raw = (q or '').strip()
+    if raw.startswith('@'):
+        term = raw.lstrip('@').strip()
+        ordered = _username_matches(viewer, term) if term else []
     else:
-        match = Q(username__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q)
-        qs = User.objects.filter(is_active=True).exclude(pk=viewer.pk).filter(match)
-        if viewer.role == User.Role.PARENT:
-            qs = qs.filter(role=User.Role.TEACHER, pk__in=children_teacher_ids(viewer))
-        else:
-            qs = qs.filter(role__in=(User.Role.TEACHER, User.Role.STUDENT, User.Role.PARENT))
-            qs = qs.exclude(role=User.Role.TEACHER, is_approved=False)
-        ordered = list(qs.order_by('first_name', 'last_name', 'username')[:20])
+        ordered = _partner_name_matches(viewer, raw) if raw else []
     rooms = _rooms_for_people(viewer, ordered)
     ctx = _context(viewer)
     return [people_row(p, rooms.get(p.pk), _policy(viewer, p, rooms.get(p.pk), ctx)) for p in ordered]

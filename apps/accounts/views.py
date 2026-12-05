@@ -776,8 +776,7 @@ class UserSearchView(APIView):
 
     def get_permissions(self):
         if getattr(self.request.user, 'role', None) in ('teacher', 'student', 'parent'):
-            # o'qituvchi — o'z guruhlaridagi odamlar; o'quvchi — hamma (faqat ism/username/avatar/rol); ota-ona — farzandining
-            # o'qituvchilari (apps.chat.contacts.people_search)
+            # `@username` — butun platformadan, ism — faqat 1:1 suhbati borlar orasidan (apps.chat.contacts.people_search)
             return [IsAuthenticated()]
         return [RequirePerm('user.manage')()]
 
@@ -788,13 +787,15 @@ class UserSearchView(APIView):
 
         from apps.core.text import search_term
 
-        q = search_term(request.query_params.get('q'))
+        raw = (request.query_params.get('q') or '').strip()
+        q = search_term(raw)
         if len(q) < 2:
             return Response([])
         if request.user.role in ('teacher', 'student', 'parent'):
             from apps.chat import contacts
 
-            return Response(contacts.people_search(request.user, q))
+            # `@` saqlanadi: `@ali` — butun platformadan username bo'yicha, `ali` — faqat suhbati borlar orasidan ism bo'yicha
+            return Response(contacts.people_search(request.user, raw))
         users = User.objects.filter(
             Q(username__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q)
         ).exclude(pk=request.user.pk).order_by('username')[:10]

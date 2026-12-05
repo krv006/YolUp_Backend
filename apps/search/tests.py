@@ -3,7 +3,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.chat import services as chat_services
-from apps.chat.models import Message
+from apps.chat.models import ChatRoom, Message
 from apps.lessons.models import Course, Enrollment, Lesson
 from apps.quizzes.models import Quiz
 from django.utils import timezone
@@ -45,19 +45,22 @@ class SearchTests(TestCase):
         data = self.search(self.outsider, q='present')
         self.assertEqual(data['results'], [])
 
-    def test_groups_and_people(self):
+    def test_groups_and_people_by_name_only_among_direct_partners(self):
         self.assertEqual([r['title'] for r in self.search(q='ingliz', type='groups')['results']], ['Ingliz tili A1'])
-        people = self.search(q='aziza', type='people')['results']
-        self.assertEqual(people[0]['subtitle'], '@se_t')
+        self.assertEqual(self.search(q='aziza', type='people')['results'], [])  # 1:1 suhbat yo'q — ism bo'yicha topilmaydi
+        ChatRoom.objects.create(kind=ChatRoom.Kind.DIRECT, teacher=self.teacher, student=self.student,
+                                direct_status=ChatRoom.DirectStatus.PENDING)
+        self.assertEqual([p['subtitle'] for p in self.search(q='aziza', type='people')['results']], ['@se_t'])
         teacher_people = self.search(self.teacher, q='bobur', type='people')['results']
-        self.assertEqual([p['subtitle'] for p in teacher_people], ['@se_s'])  # faqat o'z guruhidagi Bobur
+        self.assertEqual([p['subtitle'] for p in teacher_people], ['@se_s'])  # suhbatdosh Bobur; begona Bobur emas
 
-    def test_a_leading_at_sign_still_finds_people_by_username(self):
-        for query in ('@se_t', '@ se_t', 'se_t', '@SE_T'):
+    def test_a_leading_at_sign_searches_usernames_platform_wide(self):
+        for query in ('@se_t', '@ se_t', '@SE_T'):
             people = self.search(q=query, type='people')['results']
             self.assertEqual([p['subtitle'] for p in people], ['@se_t'], query)
-        teacher_people = self.search(self.teacher, q='@se_s', type='people')['results']
-        self.assertEqual([p['subtitle'] for p in teacher_people], ['@se_s'])
+        self.assertEqual(self.search(q='se_t', type='people')['results'], [])  # `@` siz — bu ism qidiruvi
+        teacher_people = self.search(self.teacher, q='@se_', type='people')['results']
+        self.assertEqual([p['subtitle'] for p in teacher_people], ['@se_o', '@se_s'])  # begona ham, o'zi emas
         self.assertEqual([p['type'] for p in self.search(q='@se_t')['results']], ['people'])  # type=all ham
 
     def test_only_an_at_sign_finds_nobody(self):

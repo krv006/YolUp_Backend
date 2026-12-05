@@ -97,54 +97,70 @@ class DirectRulesTests(BaseChatRules):
 
 
 class PeopleSearchRulesTests(BaseChatRules):
+    """2026-12-05 qoidasi: `@` — butun platformadan username; aks holda faqat 1:1 suhbatdoshlar orasidan ism."""
+
     def search(self, user, q):
         r = self.api(user).get('/api/v1/auth/users/search/', {'q': q})
         self.assertEqual(r.status_code, 200, r.content)
         return r.json()
 
-    def test_student_finds_teachers_students_and_parents_with_can_message(self):
-        by_name = {row['username']: row for row in self.search(self.student, 'c_')}
+    def direct(self, teacher, other, status=ChatRoom.DirectStatus.ACTIVE):
+        return ChatRoom.objects.create(kind=ChatRoom.Kind.DIRECT, teacher=teacher, student=other, direct_status=status)
+
+    def test_at_search_is_platform_wide_and_keeps_can_message(self):
+        by_name = {row['username']: row for row in self.search(self.student, '@c_')}
+        self.assertEqual(set(by_name), {'c_t', 'c_t2', 'c_s2', 'c_p', 'c_p2'})  # adminsiz, o'zisiz
         self.assertEqual(by_name['c_t']['can_message'], 'request')
-        self.assertEqual(by_name['c_t2']['can_message'], 'request')  # begona o'qituvchi ham
+        self.assertEqual(by_name['c_t2']['can_message'], 'request')
         self.assertEqual(by_name['c_s2']['can_message'], 'none')
         self.assertEqual(by_name['c_p']['can_message'], 'none')
-        self.assertNotIn('c_admin', by_name)
-        self.assertNotIn('c_s', by_name)  # o'zi chiqmaydi
-        self.assertEqual({row['role'] for row in by_name.values()}, {'teacher', 'student', 'parent'})
+        # o'qituvchi ham begona ota-onani `@` bilan topadi (yoza olmaydi)
+        rows = {r['username']: r for r in self.search(self.teacher, '@c_p')}
+        self.assertEqual(set(rows), {'c_p', 'c_p2'})
+        self.assertEqual(rows['c_p2']['can_message'], 'none')
+
+    def test_at_search_order_exact_then_prefix_then_contains(self):
+        make('xc_t', User.Role.STUDENT)
+        User.objects.filter(pk=make('c_t3', User.Role.TEACHER).pk).update(is_approved=False)
+        make('c_tz', User.Role.STUDENT, is_active=False)
+        names = [row['username'] for row in self.search(self.student, '@C_T')]
+        self.assertEqual(names, ['c_t', 'c_t2', 'xc_t'])  # tasdiqlanmagan o'qituvchi va nofaol akkaunt yo'q
+
+    def test_at_search_is_limited_to_twenty(self):
+        for i in range(25):
+            make(f'c_many{i:02}', User.Role.STUDENT)
+        self.assertEqual(len(self.search(self.student, '@c_many')), 20)
+
+    def test_name_search_only_finds_direct_partners(self):
+        self.assertEqual(self.search(self.student, 'Ustoz'), [])  # suhbat yo'q
+        self.assertEqual(self.search(self.student, 'c_t'), [])  # `@` siz username qidirilmaydi
+        room = self.direct(self.teacher, self.student)
+        row = self.search(self.student, 'Ustoz')[0]
+        self.assertEqual((row['username'], row['room_id'], row['direct_status'], row['can_message']),
+                         ('c_t', str(room.id), 'active', 'write'))
+        ChatRoom.objects.filter(pk=room.pk).update(direct_status=ChatRoom.DirectStatus.PENDING)
+        row = self.search(self.student, 'ustoz')[0]
+        self.assertEqual((row['direct_status'], row['can_message']), ('pending', 'request'))
+        ChatRoom.objects.filter(pk=room.pk).update(direct_status=ChatRoom.DirectStatus.BLOCKED)
+        self.assertEqual(self.search(self.student, 'Ustoz'), [])
+
+    def test_teacher_name_search_covers_parent_rooms(self):
+        room = self.direct(self.teacher, self.parent)
+        rows = self.search(self.teacher, 'Ota')
+        self.assertEqual([(r['username'], r['room_id']) for r in rows], [('c_p', str(room.id))])
+        self.assertEqual(self.search(self.teacher, 'Begona'), [])
+        self.assertEqual(self.search(self.teacher, 'Aziz'), [])  # o'z o'quvchisi, lekin 1:1 suhbat yo'q
 
     def test_strangers_expose_only_name_username_avatar_role(self):
-        row = next(r for r in self.search(self.classmate, 'Aziz') if r['username'] == 'c_s')
+        row = next(r for r in self.search(self.classmate, '@c_s') if r['username'] == 'c_s')
         self.assertEqual(set(row), {'id', 'name', 'username', 'role', 'avatar', 'room_id', 'direct_status', 'can_message'})
         self.assertNotIn('phone', row)
-        # telefon bo'yicha begona topilmaydi
+        # telefon bo'yicha topilmaydi
         self.assertEqual(self.search(self.classmate, '901112233'), [])
-
-    def test_room_id_and_status_follow_the_room(self):
-        room = ChatRoom.objects.create(
-            kind=ChatRoom.Kind.DIRECT, teacher=self.teacher, student=self.student, direct_status=ChatRoom.DirectStatus.ACTIVE,
-        )
-        row = next(r for r in self.search(self.student, 'c_t') if r['username'] == 'c_t')
-        self.assertEqual((row['room_id'], row['direct_status'], row['can_message']), (str(room.id), 'active', 'write'))
-        ChatRoom.objects.filter(pk=room.pk).update(direct_status=ChatRoom.DirectStatus.PENDING)
-        row = next(r for r in self.search(self.student, 'c_t') if r['username'] == 'c_t')
-        self.assertEqual((row['direct_status'], row['can_message']), ('pending', 'request'))
-
-    def test_teacher_sees_own_people_with_write_and_parent_rows_with_room(self):
-        room = ChatRoom.objects.create(
-            kind=ChatRoom.Kind.DIRECT, teacher=self.teacher, student=self.parent, direct_status=ChatRoom.DirectStatus.ACTIVE,
-        )
-        rows = {r['username']: r for r in self.search(self.teacher, 'c_')}
-        self.assertEqual(set(rows), {'c_s', 'c_s2', 'c_p'})  # begona ota-ona va o'qituvchilar ko'rinmaydi
-        self.assertEqual(rows['c_s']['can_message'], 'write')
-        self.assertEqual(rows['c_p']['room_id'], str(room.id))  # ota-onada ham room_id
-
-    def test_parent_search_is_limited_to_childs_teachers(self):
-        rows = self.search(self.parent, 'c_')
-        self.assertEqual([r['username'] for r in rows], ['c_t'])
-        self.assertEqual(rows[0]['can_message'], 'request')
+        self.assertEqual(self.search(self.classmate, '@901112233'), [])
 
     def test_global_search_people_carries_the_same_fields(self):
-        r = self.api(self.student).get('/api/v1/search/', {'q': 'c_t', 'type': 'people'}).json()
+        r = self.api(self.student).get('/api/v1/search/', {'q': '@c_t', 'type': 'people'}).json()
         row = next(x for x in r['results'] if x['id'] == str(self.teacher.id))
         self.assertEqual((row['role'], row['can_message'], row['direct_status']), ('teacher', 'request', None))
 
