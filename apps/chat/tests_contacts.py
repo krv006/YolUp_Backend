@@ -97,7 +97,7 @@ class DirectRulesTests(BaseChatRules):
 
 
 class PeopleSearchRulesTests(BaseChatRules):
-    """2026-12-05 qoidasi: `@` — butun platformadan username; aks holda faqat 1:1 suhbatdoshlar orasidan ism."""
+    """2026-12-05 qoidasi: username — butun platformadan; ism — faqat 1:1 suhbatdoshlar orasidan; `@` ixtiyoriy."""
 
     def search(self, user, q):
         r = self.api(user).get('/api/v1/auth/users/search/', {'q': q})
@@ -126,6 +126,14 @@ class PeopleSearchRulesTests(BaseChatRules):
         names = [row['username'] for row in self.search(self.student, '@C_T')]
         self.assertEqual(names, ['c_t', 'c_t2', 'xc_t'])  # tasdiqlanmagan o'qituvchi va nofaol akkaunt yo'q
 
+    def test_exact_username_then_partner_names_then_other_usernames(self):
+        partner = make('zz_p', User.Role.STUDENT, first_name='c_t ism')  # ismida "c_t" bor suhbatdosh
+        self.direct(self.teacher, partner)
+        names = [row['username'] for row in self.search(self.teacher, 'c_t')]
+        self.assertEqual(names[0], 'zz_p')  # o'qituvchi o'zi chiqmaydi, aniq mos yo'q: avval suhbatdosh
+        self.assertLess(names.index('zz_p'), names.index('c_t2'))  # aniq mos bo'lmagan username'dan oldin
+        self.assertEqual(self.search(self.student, 'C_T')[0]['username'], 'c_t')  # aniq mos username eng tepada
+
     def test_at_search_is_limited_to_twenty(self):
         for i in range(25):
             make(f'c_many{i:02}', User.Role.STUDENT)
@@ -133,7 +141,8 @@ class PeopleSearchRulesTests(BaseChatRules):
 
     def test_name_search_only_finds_direct_partners(self):
         self.assertEqual(self.search(self.student, 'Ustoz'), [])  # suhbat yo'q
-        self.assertEqual(self.search(self.student, 'c_t'), [])  # `@` siz username qidirilmaydi
+        self.assertEqual([r['username'] for r in self.search(self.student, 'c_t')],
+                         [r['username'] for r in self.search(self.student, '@c_t')])  # `@` ixtiyoriy
         room = self.direct(self.teacher, self.student)
         row = self.search(self.student, 'Ustoz')[0]
         self.assertEqual((row['username'], row['room_id'], row['direct_status'], row['can_message']),

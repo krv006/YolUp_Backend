@@ -110,8 +110,8 @@ class NotificationTests(APITestCase):
     def test_user_search_admin_sees_everyone_teacher_only_own_groups(self):
         self.auth(self.teacher_token)
         resp = self.client.get('/api/v1/auth/users/search/?q=p1')
-        # O'qituvchi faqat o'z guruhlaridagi odamlarni topadi — p1 uning guruhida emas
-        self.assertEqual((resp.status_code, resp.json()), (200, []))
+        # 2026-12-05: username butun platformadan (`@` ixtiyoriy) — p1 guruhda bo'lmasa ham topiladi
+        self.assertEqual([r['username'] for r in resp.json()], ['p1'])
 
         self.auth(self.admin_token)
         resp = self.client.get('/api/v1/auth/users/search/?q=p1')

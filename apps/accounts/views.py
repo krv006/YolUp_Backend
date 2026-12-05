@@ -787,15 +787,14 @@ class UserSearchView(APIView):
 
         from apps.core.text import search_term
 
-        raw = (request.query_params.get('q') or '').strip()
-        q = search_term(raw)
+        q = search_term(request.query_params.get('q'))
         if len(q) < 2:
             return Response([])
         if request.user.role in ('teacher', 'student', 'parent'):
             from apps.chat import contacts
 
-            # `@` saqlanadi: `@ali` — butun platformadan username bo'yicha, `ali` — faqat suhbati borlar orasidan ism bo'yicha
-            return Response(contacts.people_search(request.user, raw))
+            # username — butun platformadan, ism — faqat 1:1 suhbati borlar orasidan; `@` ixtiyoriy
+            return Response(contacts.people_search(request.user, q))
         users = User.objects.filter(
             Q(username__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q)
         ).exclude(pk=request.user.pk).order_by('username')[:10]

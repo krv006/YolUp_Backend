@@ -58,7 +58,7 @@ class SearchTests(TestCase):
         for query in ('@se_t', '@ se_t', '@SE_T'):
             people = self.search(q=query, type='people')['results']
             self.assertEqual([p['subtitle'] for p in people], ['@se_t'], query)
-        self.assertEqual(self.search(q='se_t', type='people')['results'], [])  # `@` siz — bu ism qidiruvi
+        self.assertEqual([p['subtitle'] for p in self.search(q='se_t', type='people')['results']], ['@se_t'])  # `@` ixtiyoriy
         teacher_people = self.search(self.teacher, q='@se_', type='people')['results']
         self.assertEqual([p['subtitle'] for p in teacher_people], ['@se_o', '@se_s'])  # begona ham, o'zi emas
         self.assertEqual([p['type'] for p in self.search(q='@se_t')['results']], ['people'])  # type=all ham

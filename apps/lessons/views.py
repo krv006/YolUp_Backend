@@ -239,8 +239,11 @@ class CourseViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, url_path='search-students')
     def search_students(self, request, pk=None):
-        """Jonli qidiruv (EduTech.docx: username orqali bazadan search) —
-        o'qituvchi yozgan matnga mos o'quvchilar, kursdagi holati bilan."""
+        """Guruhga qo'shish uchun o'quvchi qidirish, kursdagi holati bilan (2026-12-05 qoidasi):
+
+        - username (yoki taklif kodi) — butun platformadan;
+        - ism/familiya — faqat o'qituvchiga 1:1 yozgan (suhbati ochiq yoki kutilayotgan) o'quvchilar orasidan.
+        Boshidagi `@` ixtiyoriy: `@ali` va `ali` bir xil."""
         course = self.get_object()
         if course.teacher_id != request.user.id and request.user.role not in ('admin', 'super_admin'):
             self.permission_denied(request, message="Faqat kurs o'qituvchisi qidiradi.")
@@ -249,12 +252,7 @@ class CourseViewSet(viewsets.ModelViewSet):
         q = search_term(request.query_params.get('q'))
         if len(q) < 2:
             return Response([])
-        students = User.objects.filter(role=User.Role.STUDENT).filter(
-            Q(username__icontains=q)
-            | Q(first_name__icontains=q)
-            | Q(last_name__icontains=q)
-            | Q(invite_code__iexact=q)
-        ).order_by('username')[:10]
+        students = _invite_candidates(course.teacher, q)
         statuses = dict(
             course.enrollments.filter(student__in=students).values_list('student_id', 'status')
         )
@@ -274,6 +272,34 @@ class CourseViewSet(viewsets.ModelViewSet):
         qs = course.enrollments.select_related('student').order_by('student__first_name')
         page = self.paginate_queryset(qs)
         return self.get_paginated_response(EnrollmentSerializer(page, many=True).data)
+
+
+INVITE_SEARCH_LIMIT = 10
+
+
+def _invite_candidates(teacher, q: str) -> list:
+    """`search-students` natijasi: username/taklif kodi bo'yicha butun platformadan, ism bo'yicha faqat 1:1 suhbatdoshlar."""
+    from django.db.models import Case, IntegerField, Value, When
+
+    from apps.chat.contacts import merge_people
+    from apps.chat.models import ChatRoom
+
+    students = User.objects.filter(role=User.Role.STUDENT, is_active=True)
+    by_username = list(
+        students.filter(Q(username__icontains=q) | Q(invite_code__iexact=q))
+        .annotate(rank=Case(When(username__iexact=q, then=Value(0)), When(username__istartswith=q, then=Value(1)),
+                            default=Value(2), output_field=IntegerField()))
+        .order_by('rank', 'username')[:INVITE_SEARCH_LIMIT]
+    )
+    partners = ChatRoom.objects.filter(
+        kind=ChatRoom.Kind.DIRECT, teacher=teacher,
+        direct_status__in=(ChatRoom.DirectStatus.ACTIVE, ChatRoom.DirectStatus.PENDING),
+    ).values('student_id')
+    named = students.filter(pk__in=partners)
+    for word in q.split():
+        named = named.filter(Q(first_name__icontains=word) | Q(last_name__icontains=word))
+    by_name = list(named.order_by('first_name', 'last_name', 'username')[:INVITE_SEARCH_LIMIT])
+    return merge_people(by_username, by_name, q, INVITE_SEARCH_LIMIT)
 
 
 def _students_with_presence_rows(request, course) -> list:

@@ -141,20 +141,26 @@ def _partner_name_matches(viewer: User, term: str):
     return list(qs.order_by('first_name', 'last_name', 'username')[:PEOPLE_LIMIT])
 
 
+def merge_people(username_hits: list, name_hits: list, term: str, limit: int = PEOPLE_LIMIT) -> list:
+    """Username aniq mos kelganlar birinchi, keyin ism bo'yicha topilgan suhbatdoshlar, keyin qolgan username mosliklari."""
+    exact = [p for p in username_hits if p.username.lower() == term.lower()]
+    merged = list({p.pk: p for p in exact + name_hits + username_hits}.values())
+    return merged[:limit]
+
+
 def people_search(viewer: User, q: str) -> list:
     """Odamlar qidiruvi (hamma rollar uchun bir xil qoida, 2026-12-05):
 
-    - `@` bilan boshlansa — butun platformadan USERNAME bo'yicha (faol, tasdiqlangan o'qituvchilar; o'zini chiqarmaydi).
-    - Aks holda — faqat so'rovchi bilan 1:1 suhbati bor odamlar orasidan ISM bo'yicha.
+    - USERNAME bo'yicha — butun platformadan (faol, tasdiqlangan o'qituvchilar; o'zini chiqarmaydi).
+    - ISM bo'yicha — faqat so'rovchi bilan 1:1 suhbati (ochiq yoki kutilayotgan) bor odamlar orasidan.
+    Boshidagi `@` ixtiyoriy: `@krv006` va `krv006` bir xil natija beradi.
     Kim kimga yoza olishi (`can_message`) bu qoidadan mustaqil: masalan o'quvchi boshqa o'quvchini topadi, lekin `none`.
     Har natijada `role`, `room_id`, `direct_status`, `can_message`.
     """
-    raw = (q or '').strip()
-    if raw.startswith('@'):
-        term = raw.lstrip('@').strip()
-        ordered = _username_matches(viewer, term) if term else []
-    else:
-        ordered = _partner_name_matches(viewer, raw) if raw else []
+    from apps.core.text import search_term
+
+    term = search_term(q)
+    ordered = merge_people(_username_matches(viewer, term), _partner_name_matches(viewer, term), term) if term else []
     rooms = _rooms_for_people(viewer, ordered)
     ctx = _context(viewer)
     return [people_row(p, rooms.get(p.pk), _policy(viewer, p, rooms.get(p.pk), ctx)) for p in ordered]
