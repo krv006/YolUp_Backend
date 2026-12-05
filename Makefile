@@ -10,8 +10,8 @@ help:  ## Buyruqlar ro'yxati
 deploy:  ## To'liq deploy: nginx stop, .env, build, up (serverda ishlatiladi)
 	bash scripts/deploy.sh
 
-update:  ## Serverda HAMMASINI bitta buyruqda yangilash: pull + build + migrate + caddy reload + tekshiruv
-	bash scripts/update.sh
+update:  ## Serverda bitta buyruqda yangilash (APP/MEDIA/bitta serverni o'zi aniqlaydi; aniq: SERVER=app|media|single)
+	SERVER=$(SERVER) bash scripts/update.sh
 
 remote:  ## Lokal kompyuterdan serverga deploy (ssh: pull + build + up)
 	bash scripts/deploy-remote.sh
