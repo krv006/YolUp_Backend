@@ -14,9 +14,7 @@ APP_DIR="${APP_DIR:-/var/www/edu_platform}"
 echo ">> Deploy: $SERVER -> $APP_DIR"
 ssh "$SERVER" "set -e
   cd '$APP_DIR'
-  git pull
-  docker compose -f docker-compose.prod.yml up -d --build
-  docker compose -f docker-compose.prod.yml ps
+  bash scripts/update.sh
 "
 echo
 echo ">> Tayyor: https://edu.thesofmebel.uz"
