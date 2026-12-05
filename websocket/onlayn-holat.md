@@ -8,6 +8,9 @@ Foydalanuvchi qachon "onlayn" va qachon "oxirgi marta ... da" ko'rinishi. Holat 
 - Mijoz ulanish orqali `{"type": "presence", "state": "away"}` yuborsa, shu ulanish hisobdan chiqadi; `"active"` yuborsa qaytadi.
 - Foydalanuvchining birorta ham faol ulanishi qolmasa (hammasi `away` yoki yopiq), u **oflayn** bo'ladi: `last_seen_at` shu daqiqaga yoziladi va 1:1 suhbatdoshlarga `presence` hodisasi boradi.
 - Boshqa tab yoki boshqa qurilmada faol ulanish bo'lsa, foydalanuvchi onlayn qoladi.
+- Ulanish yopilish xabarisiz uzilsa (tarmoq uzildi, telefon ilovani to'xtatdi, server ulanishni qayta o'rnatdi), u ko'pi bilan **75 soniyada** hisobdan o'z-o'zidan chiqadi. Foydalanuvchi soatlab "onlayn" qolib ketmaydi.
+- Faol ulanish davomida `last_seen_at` taxminan 2 daqiqada bir yangilanadi. Ulanish uzilib qolsa ham "oxirgi faollik" haqiqiy vaqtga yaqin bo'ladi.
+- Mijoz hech qanday "ping" yuborishi shart emas: ulanish ochiq va `away` yuborilmagan bo'lsa, server uni o'zi faol deb uzaytiradi.
 
 ## Mijozdan serverga
 
@@ -50,6 +53,12 @@ Ilova holati (`AppState` / lifecycle) fonga o'tganda `away` yuboring yoki ulanis
 ## REST'dagi qiymatlar
 
 Xona va a'zolar ro'yxatidagi `other_user.is_online`, `other_user.last_seen_at`, a'zolardagi `is_online`, `last_seen_at` shu qoida bo'yicha hisoblanadi. Sahifa ochilganda REST'dan oling, keyin `presence` hodisasi bilan yangilang.
+
+Sarlavha qoidasi:
+
+- `is_online: true` bo'lsa "Hozir onlayn" (yoki "onlayn").
+- `is_online: false` bo'lsa `last_seen_at` dan: "hozirgina", "5 daqiqa oldin", "bugun 14:03", "kecha 21:10", "3-dek, 18:40". `null` bo'lsa "yaqinda faol edi".
+- WebSocket qayta ulanganda (masalan uzilishdan keyin) ochiq suhbat xonasini REST'dan qayta oling: uzilish paytida kelgan `presence` hodisalari o'tkazib yuborilgan bo'lishi mumkin.
 
 ## Bog'liq hujjatlar
 
