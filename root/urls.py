@@ -14,6 +14,7 @@ urlpatterns = [
     path('api/health/', HealthView.as_view(), name='health'),
     path('api/copy-code/', copy_code_page, name='copy-code'),  # email: "Nusxalash" tugmasi
     path('api/v1/batch/', BatchView.as_view(), name='batch'),  # bir nechta GET bitta so'rovda
+    path('api/admin/v1/batch', BatchView.as_view(), name='admin-batch'),  # admin panel: bir nechta GET bitta so'rovda
     path('api/admin/v1/', include('apps.adminpanel.urls')),  # admin panel (stats-yolup)
     path('api/v1/auth/', include('apps.accounts.urls')),
     path('api/v1/admin/', include('apps.accounts.admin_urls')),

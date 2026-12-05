@@ -3,7 +3,8 @@
 Sahifa ochilganda frontend bir vaqtda 5-15 ta GET yuboradi (profil, ro'yxat, sanoqlar, ...). Har biri alohida HTTP
 ulanish, token tekshiruvi va navbat demak. Batch'da ular bitta so'rovda, bir worker ichida ketma-ket bajariladi.
 
-- Faqat GET va faqat `/api/v1/` ostidagi yo'llar (batch'ning o'zi emas). 20 tagacha.
+- Faqat GET va faqat `/api/v1/` yoki `/api/admin/v1/` (admin panel, 2026-12-05) ostidagi yo'llar, batch'ning o'zi emas.
+  20 tagacha. Admin panel uchun xuddi shu endpoint `/api/admin/v1/batch` manzilida ham bor (panel shartnomasi uslubida).
 - Har ichki so'rov oddiy so'rov kabi: o'sha `Authorization` bilan autentifikatsiya, ruxsat, throttle, xato konverti.
 - Javob: `{"results": [{"id", "status", "body"}]}` — tartib so'rovdagidek. Bittasining xatosi qolganlariga ta'sir qilmaydi.
 - JSON bo'lmagan javob (fayl, PDF) qaytarilmaydi: `status: 400`, `error.code: "not_json"` — bunday manzilni to'g'ridan-to'g'ri oling.
@@ -24,8 +25,8 @@ from rest_framework.views import APIView
 logger = logging.getLogger('apps.access')
 
 MAX_REQUESTS = 20
-PREFIX = '/api/v1/'
-SELF = '/api/v1/batch/'
+PREFIXES = ('/api/v1/', '/api/admin/v1/')
+SELF = ('/api/v1/batch/', '/api/admin/v1/batch')
 
 
 class BatchItemSerializer(serializers.Serializer):
@@ -34,8 +35,10 @@ class BatchItemSerializer(serializers.Serializer):
 
     def validate_path(self, value):
         parts = urlsplit(value)
-        if parts.scheme or parts.netloc or not parts.path.startswith(PREFIX) or parts.path.startswith(SELF):
-            raise serializers.ValidationError(_("Faqat /api/v1/ ostidagi yo'l (to'liq URL emas, batch'ning o'zi emas)."))
+        if parts.scheme or parts.netloc or not parts.path.startswith(PREFIXES) or parts.path.startswith(SELF):
+            raise serializers.ValidationError(
+                _("Faqat /api/v1/ yoki /api/admin/v1/ ostidagi yo'l (to'liq URL emas, batch'ning o'zi emas)."),
+            )
         return value
 
 

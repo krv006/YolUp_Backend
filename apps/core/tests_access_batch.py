@@ -94,3 +94,35 @@ class BatchTests(TestCase):
     def test_non_json_response_is_refused(self):
         r = self.batch({'id': 'docs', 'path': '/api/v1/chat/files/00000000-0000-0000-0000-000000000000/'})
         self.assertEqual(r.json()['results'][0]['status'], 404)  # fayl yo'q — oddiy xato konverti
+
+
+class AdminBatchTests(TestCase):
+    """Admin panel (stats-yolup): `/api/admin/v1/...` yo'llari ham batch'da (2026-12-05)."""
+
+    def setUp(self):
+        self.admin = make('ab_admin', User.Role.ADMIN)
+        self.student = make('ab_s', User.Role.STUDENT)
+
+    def batch(self, user, url, *paths):
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return client.post(url, {'requests': [{'id': p, 'path': p} for p in paths]}, format='json')
+
+    def test_panel_load_in_one_request(self):
+        paths = ('/api/admin/v1/me', '/api/admin/v1/teachers/roster', '/api/admin/v1/support/tickets',
+                 '/api/admin/v1/complaints', '/api/admin/v1/notifications', '/api/admin/v1/plans/overview')
+        for url in ('/api/admin/v1/batch', '/api/v1/batch/'):
+            r = self.batch(self.admin, url, *paths)
+            self.assertEqual(r.status_code, 200, r.content)
+            results = r.json()['results']
+            self.assertEqual([x['id'] for x in results], list(paths))
+            self.assertEqual([x['status'] for x in results], [200] * len(paths), [(x['id'], x['body']) for x in results])
+
+    def test_inner_admin_endpoints_keep_their_own_permission(self):
+        r = self.batch(self.student, '/api/admin/v1/batch', '/api/admin/v1/me')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['results'][0]['status'], 403)
+
+    def test_batch_cannot_call_itself(self):
+        for url in ('/api/admin/v1/batch', '/api/v1/batch/'):
+            self.assertEqual(self.batch(self.admin, url, '/api/admin/v1/batch').status_code, 400)

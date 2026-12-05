@@ -61,7 +61,7 @@ SECTIONS = [
     ("Monitoring", "Server holati, mijoz salomatligi, bir nechta GET bitta so'rovda (batch)", ['v1/monitoring', 'health', 'v1/batch']),
     ("Admin: foydalanuvchilar", "Platforma admini: foydalanuvchilar, sertifikatlar, shikoyatlar", ['v1/admin']),
     ("Admin panel: umumiy", "Admin panel (stats): men, dashboard, bildirishnomalar, nishonlar",
-     ['admin/v1/me', 'admin/v1/auth', 'admin/v1/dashboard', 'admin/v1/notifications', 'admin/v1/badges']),
+     ['admin/v1/me', 'admin/v1/auth', 'admin/v1/dashboard', 'admin/v1/notifications', 'admin/v1/badges', 'admin/v1/batch']),
     ("Admin panel: tariflar va o'qituvchilar", "Tariflar, obunalar, o'qituvchi arizalari, demo o'qituvchilar",
      ['admin/v1/plans', 'admin/v1/teachers', 'admin/v1/teacher-applicants', 'admin/v1/demo-teachers']),
     ("Admin panel: murojaatlar va e'lonlar", "Murojaatlar, shikoyatlar, e'lonlar",
