@@ -14,8 +14,45 @@ Xona tokeni olish, chiqish va xonadagilar.
 
 Video aloqa LiveKit orqali: backend token va server manzilini beradi, mijoz LiveKit SDK bilan ulanadi.
 
+- Darsni faqat o'qituvchi boshlaydi: o'qituvchi `token` olgan zahoti dars `live` bo'ladi. Rejalashtirilgan soatdan oldin kirsa ham (masalan 16:00 dagi darsga 15:40 da), dars shu payt boshlanadi. Avtomatik yakunlash vaqti ham haqiqiy boshlangan vaqtdan hisoblanadi.
 - O'quvchi darsga faqat o'qituvchi boshlagandan keyin kira oladi.
+- Dars boshlanganda guruhning tasdiqlangan o'quvchilariga bildirishnoma va push keladi (pastda).
 - `join_delay_ms > 0` bo'lsa ulanishdan oldin shuncha kuting va foydalanuvchiga "Navbatda" holatini ko'rsating.
+
+## Dars boshlandi bildirishnomasi
+
+O'qituvchi darsga birinchi marta kirganda (dars `live` ga o'tganda) guruhning tasdiqlangan o'quvchilariga:
+
+```json
+{
+  "kind": "lesson.started",
+  "description": "Malika Karimova darsga kirdi. «Present Perfect» darsiga qo'shiling!",
+  "link_type": "lesson",
+  "link_id": "<lesson_id>",
+  "data": {"lesson_id": "...", "course_id": "...", "teacher_id": "..."}
+}
+```
+
+- `ws/notifications/` orqali real vaqtda, web push va mobil push bilan keladi.
+- O'qituvchi chiqib qayta kirsa qayta yuborilmaydi. Foydalanuvchi `lesson.started` ni `muted_kinds` ga qo'shsa, unga kelmaydi.
+- Frontend: bildirishnoma bosilganda (yoki toast'dagi "Qo'shilish" tugmasi) `link_id` darsiga kirish oynasini oching.
+
+## Darsdan chiqishni tasdiqlash (frontend)
+
+Darsdan tasodifan chiqib ketmaslik uchun "orqaga" tugmasi, brauzer/telefonning "back" tugmasi, Android back gesture va "Chiqish" tugmasi darsni darhol yopmaydi. Avval tasdiqlash oynasi chiqadi:
+
+- **O'qituvchi:** "Darsni yakunlaysizmi?"
+  - "Darsni yakunlash" -> `POST /api/v1/lessons/<id>/finish/` va xonadan chiqish (dars hamma uchun tugaydi).
+  - "Shunchaki chiqish" -> `POST /api/v1/live/leave/` va xonadan chiqish (dars davom etadi, o'qituvchi qayta kira oladi).
+  - "Bekor qilish" -> darsda qoladi.
+- **O'quvchi:** "Darsdan rostdan ham chiqmoqchimisiz?"
+  - "Chiqish" -> `POST /api/v1/live/leave/` va xonadan chiqish.
+  - "Bekor qilish" -> darsda qoladi.
+
+Texnik eslatma:
+- Veb: dars sahifasida `history.pushState` bilan bitta yozuv qo'shing va `popstate` da oynani ko'rsating; sahifani yopish/yangilashda `beforeunload` brauzerning standart ogohlantirishini chiqaradi.
+- Mobil: Android `onBackPressed` / `PopScope` (Flutter) yoki `BackHandler` (React Native), iOS'da swipe-back o'chiriladi va o'rniga oyna chiqadi.
+- Dars server tomondan tugaganda (`lesson_ended` hodisasi) oyna chiqmaydi, to'g'ridan-to'g'ri chiqiladi.
 
 ## Xatolar
 
