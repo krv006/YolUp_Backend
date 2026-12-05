@@ -22,6 +22,10 @@ Admin panel shartnomasi: maydonlar camelCase, URL oxirida `/` yo'q ([umumiy qoid
 | 404 | Murojaat topilmadi |
 | 409 | `conflict`: yopilgan murojaat |
 
+## Real vaqt
+
+Panel `ws/notifications/` ga ulansa, har bir murojaat o'zgarishi `{"type": "supportTicket", "reason", "ticket"}` bo'lib keladi (`ticket` — shu ro'yxat elementi bilan bir xil). Batafsil: [Murojaatlar real vaqtda](../support/real-vaqt.md).
+
 ## Bog'liq hujjatlar
 
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)

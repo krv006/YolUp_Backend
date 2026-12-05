@@ -11,6 +11,8 @@ Manzil: `wss://<API_DOMENI>/ws/notifications/?token=<access>`. Yo'nalish: asosan
 | `chat_room` | `reason, room` | Shaxsiy chat paydo bo'ldi yoki holati o'zgardi. `reason`: `direct_request`, `direct_open`, `direct_accept`, `direct_block`. `room` — `GET /api/v1/chat/rooms/<id>/` bilan bir xil obyekt, qabul qiluvchining o'z ko'rinishida |
 | `chat_typing` | `room, user_id, name, kind` | Ochilmagan xonada "yozmoqda"; juda katta guruhlarda yuborilmaydi |
 | `presence` | `user_id, is_online, last_seen_at` | 1:1 suhbatdoshingiz onlayn yoki oflayn bo'ldi ([onlayn-holat.md](onlayn-holat.md)) |
+| `support_ticket` | `reason, ticket` | O'z murojaatingiz o'zgardi ([murojaatlar real vaqtda](../api/support/real-vaqt.md)) |
+| `supportTicket` | `reason, ticket` | Faqat support xodimlariga (admin panel): istalgan murojaat o'zgardi, `ticket` camelCase ([panel](../api/admin-panel/support.md)) |
 | `session_revoked` | `session_id` | Biror seans yopildi. `session_id` o'z tokeningizdagi `sid` ga teng bo'lsa — tokenlarni o'chirib kirish sahifasiga o'ting; aks holda faol seanslar ro'yxatini yangilang. Yopilgan seansning ulanishlari keyin `4401` bilan yopiladi |
 
 ## Bog'liq hujjatlar
