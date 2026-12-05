@@ -276,7 +276,13 @@ class ChatRoomSerializer(serializers.ModelSerializer):
             return None
         user = self.context['request'].user
         other = obj.teacher if user.id == obj.student_id else obj.student
-        return UserSerializer(other).data if other else None
+        if other is None:
+            return None
+        data = UserSerializer(other).data
+        # Sarlavhadagi "Hozir onlayn" / "Bugun 14:32 da faol edi" — alohida `members/` so'rovisiz
+        data['is_online'] = bool(presence.online_ids([other.id]))
+        data['last_seen_at'] = serializers.DateTimeField().to_representation(other.last_seen_at) if other.last_seen_at else None
+        return data
 
     def get_last_message(self, obj):
         # view'da prefetch qilingan bo'lsa ro'yxatdan olamiz (N+1 oldini olish)

@@ -30,6 +30,8 @@ Server -> client:
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
+from .ws_auth import SessionBoundMixin
+
 TYPING_KINDS = ('text', 'voice')
 TYPING_FANOUT_SECONDS = 2        # bir kishining "yozmoqda"si chat ro'yxatiga shuncha soniyada bir marta uzatiladi
 TYPING_FANOUT_MAX_MEMBERS = 100  # undan katta guruhlarda ro'yxatga uzatilmaydi
@@ -45,7 +47,7 @@ def user_group_name(user_id) -> str:
     return f'chat_user_{user_id}'
 
 
-class ChatConsumer(AsyncJsonWebsocketConsumer):
+class ChatConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
     async def connect(self):
         user = self.scope['user']
         room_id = self.scope['url_route']['kwargs']['room_id']
@@ -69,6 +71,7 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
         self.user_group = user_group_name(user.id)
         await self.channel_layer.group_add(self.group, self.channel_name)
         await self.channel_layer.group_add(self.user_group, self.channel_name)
+        await self.join_session_group()
         await self.accept()
         # Ulanish paytida kurs darsi allaqachon LIVE bo'lsa — darhol xabar
         # beramiz. lesson_live signali BIR MARTA (dars boshlanganda) yuboriladi;
@@ -88,6 +91,7 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
             await self.channel_layer.group_discard(self.group, self.channel_name)
             await self.channel_layer.group_discard(self.user_group, self.channel_name)
             await self._presence(self.scope['user'], online=False)
+        await self.leave_session_group()
 
     async def receive_json(self, content, **kwargs):
         kind = content.get('type')
@@ -251,13 +255,18 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
 
     @database_sync_to_async
     def _presence(self, user, online: bool):
+        from django.utils import timezone
+
         from . import presence
 
         if online:
-            presence.mark_online(user.id)
+            if presence.mark_online(user.id):
+                presence.broadcast_presence(user.id, True, user.last_seen_at)
         else:
-            presence.mark_offline(user.id)
+            went_offline = presence.mark_offline(user.id)
             presence.touch_last_seen(user.id, force=True)
+            if went_offline:
+                presence.broadcast_presence(user.id, False, timezone.now())
 
     @database_sync_to_async
     def _send_message(self, user, text, reply_to_id=None, client_message_id=''):

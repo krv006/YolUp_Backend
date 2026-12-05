@@ -1186,8 +1186,12 @@ def login_devices(*, viewer: User, student_id=None, request=None, date_from=None
         str(pk): last for pk, last in UserSession.objects.filter(user=target, pk__in=list(all_ids)).values_list('pk', 'last_active')
     } if all_ids else {}
     for item in devices.values():
-        stamps = [seen[sid] for sid in item.pop('_session_ids') if sid in seen]
+        session_ids = item.pop('_session_ids')
+        stamps = [seen[sid] for sid in session_ids if sid in seen]
         item['last_seen_at'] = max([item['last_login_at'], *stamps])
+        # Shu qurilmaning (eng oxirgi ishlatilgan) FAOL seansi — tarixdan ham "Chiqarish" (`DELETE /auth/sessions/<id>/`) uchun
+        live = [sid for sid in session_ids if sid in active]
+        item['session_id'] = max(live, key=lambda sid: seen.get(sid) or item['last_login_at']) if live else None
     return sorted(devices.values(), key=lambda item: item['last_seen_at'], reverse=True)  # oxirgi faol qurilma birinchi
 
 

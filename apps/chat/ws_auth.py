@@ -31,6 +31,16 @@ def _user_from_token(raw_token: str):
         return AnonymousUser()
 
 
+def _sid_from_token(raw_token: str) -> str:
+    """Tokendagi seans (`sid`) — yaroqsiz yoki eski (sid'siz) tokenda bo'sh."""
+    from rest_framework_simplejwt.tokens import AccessToken
+
+    try:
+        return str(AccessToken(raw_token).get('sid') or '')
+    except Exception:  # noqa: BLE001
+        return ''
+
+
 class JWTAuthMiddleware:
     def __init__(self, inner):
         self.inner = inner
@@ -41,4 +51,26 @@ class JWTAuthMiddleware:
         params = parse_qs(scope.get('query_string', b'').decode())
         raw = (params.get('token') or [''])[0]
         scope['user'] = await _user_from_token(raw) if raw else AnonymousUser()
+        scope['session_id'] = _sid_from_token(raw) if raw and scope['user'].is_authenticated else ''
         return await self.inner(scope, receive, send)
+
+
+class SessionBoundMixin:
+    """WS consumer'lar uchun: ulanish o'z seansi guruhiga qo'shiladi va seans yopilganda (`sessions.revoke`) server uni
+    4401 kodi bilan yopadi — chiqarilgan qurilma keyingi API so'rovini kutmasdan darhol chiqadi."""
+
+    async def join_session_group(self):
+        sid = self.scope.get('session_id')
+        if sid:
+            from apps.accounts.sessions import ws_group_name
+
+            self._session_group = ws_group_name(sid)
+            await self.channel_layer.group_add(self._session_group, self.channel_name)
+
+    async def leave_session_group(self):
+        group = getattr(self, '_session_group', None)
+        if group:
+            await self.channel_layer.group_discard(group, self.channel_name)
+
+    async def session_close(self, event):
+        await self.close(code=4401)

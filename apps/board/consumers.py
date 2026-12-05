@@ -22,8 +22,10 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from .realtime import group_name, user_group_name
 
+from apps.chat.ws_auth import SessionBoundMixin
 
-class BoardConsumer(AsyncJsonWebsocketConsumer):
+
+class BoardConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
     async def connect(self):
         user = self.scope['user']
         lesson_id = self.scope['url_route']['kwargs']['lesson_id']
@@ -48,6 +50,7 @@ class BoardConsumer(AsyncJsonWebsocketConsumer):
         await self.channel_layer.group_add(self.user_group, self.channel_name)
         await self.accept()
 
+        await self.join_session_group()
     async def disconnect(self, code):
         if hasattr(self, 'group'):
             await self.channel_layer.group_discard(self.group, self.channel_name)
@@ -55,6 +58,7 @@ class BoardConsumer(AsyncJsonWebsocketConsumer):
             await self.channel_layer.group_discard(self.user_group, self.channel_name)
 
     async def receive_json(self, content, **kwargs):
+        await self.leave_session_group()
         if content.get('type') == 'update':
             error = await self._update_stroke(
                 self.scope['user'], content.get('sheet', 0), content.get('stroke_id'),

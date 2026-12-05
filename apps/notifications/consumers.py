@@ -9,13 +9,19 @@ Server -> client:
         — chat xonasida yangi xabar (xona ochiq bo'lmasa ham; yuboruvchining o'ziga ham — boshqa qurilmalari uchun)
     {"type": "chat_typing", "room": "...", "user_id": "...", "name": "...", "kind": "text"|"voice"}
         — kimdir shu xonada yozmoqda (yozayotganning o'ziga kelmaydi; saqlanmaydi, 2 soniyada ko'pi bilan bir marta)
+    {"type": "session_revoked", "session_id": "..."} — foydalanuvchining biror seansi yopildi (qurilma chiqarildi, parol
+        almashtirildi, chiqish). `session_id` o'z tokeningizdagi `sid` ga teng bo'lsa — tokenlarni o'chirib login sahifasiga;
+        aks holda faqat "Faol qurilmalar" ro'yxatini yangilang. Yopilgan seansning o'z ulanishi keyin 4401 bilan yopiladi.
+    {"type": "presence", "user_id": "...", "is_online": true|false, "last_seen_at": "..."} — 1:1 suhbatdoshingiz onlayn/oflayn bo'ldi
 """
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
+
+from apps.chat.ws_auth import SessionBoundMixin
 
 from .realtime import group_name
 
 
-class NotificationConsumer(AsyncJsonWebsocketConsumer):
+class NotificationConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
     async def connect(self):
         user = self.scope['user']
         if not getattr(user, 'is_authenticated', False):
@@ -30,11 +36,13 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
             return
         self.group = group_name(user.id)
         await self.channel_layer.group_add(self.group, self.channel_name)
+        await self.join_session_group()
         await self.accept()
 
     async def disconnect(self, code):
         if hasattr(self, 'group'):
             await self.channel_layer.group_discard(self.group, self.channel_name)
+        await self.leave_session_group()
 
     async def notification_new(self, event):
         await self.send_json({'type': 'notification', 'notification': event['notification']})

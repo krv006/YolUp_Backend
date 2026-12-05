@@ -13,24 +13,66 @@ def _key(user_id) -> str:
     return f'chat:online:{user_id}'
 
 
-def mark_online(user_id) -> None:
+def mark_online(user_id) -> bool:
+    """+1 ulanish. `True` — foydalanuvchi hozirgina onlayn bo'ldi (birinchi ochiq ulanish)."""
     key = _key(user_id)
     cache.add(key, 0, TTL)
     try:
-        cache.incr(key)
+        count = cache.incr(key)
     except ValueError:  # kalit shu orada o'chib ketgan
         cache.set(key, 1, TTL)
+        count = 1
     cache.touch(key, TTL)
+    return count == 1
 
 
-def mark_offline(user_id) -> None:
+def mark_offline(user_id) -> bool:
+    """-1 ulanish. `True` — oxirgi ulanish yopildi (foydalanuvchi oflayn bo'ldi)."""
     key = _key(user_id)
     try:
         left = cache.decr(key)
     except ValueError:
-        return
+        return False
     if left <= 0:
         cache.delete(key)
+        return True
+    return False
+
+
+def direct_partner_ids(user_id) -> list:
+    """Shu foydalanuvchi bilan ochiq yoki kutilayotgan 1:1 suhbati bor odamlar (bloklangan/spam emas)."""
+    from django.db.models import Q
+
+    from .models import ChatRoom
+
+    rows = ChatRoom.objects.filter(
+        Q(teacher_id=user_id) | Q(student_id=user_id), kind=ChatRoom.Kind.DIRECT,
+        direct_status__in=[ChatRoom.DirectStatus.ACTIVE, ChatRoom.DirectStatus.PENDING],
+    ).values_list('teacher_id', 'student_id')
+    return list({str(other) for pair in rows for other in pair if other and str(other) != str(user_id)})
+
+
+def broadcast_presence(user_id, online: bool, last_seen_at=None) -> None:
+    """1:1 suhbatdoshlarga `{"type": "presence", ...}` (bildirishnoma WS orqali) — sarlavhadagi "oxirgi faollik" darhol yangilanadi."""
+    try:
+        from asgiref.sync import async_to_sync
+        from channels.layers import get_channel_layer
+        from rest_framework.fields import DateTimeField
+
+        from apps.notifications.realtime import group_name
+
+        layer = get_channel_layer()
+        partners = direct_partner_ids(user_id) if layer is not None else []
+        if not partners:
+            return
+        event = {
+            'type': 'presence', 'user_id': str(user_id), 'is_online': online,
+            'last_seen_at': DateTimeField().to_representation(last_seen_at) if last_seen_at else None,
+        }
+        for partner in partners:
+            async_to_sync(layer.group_send)(group_name(partner), {'type': 'chat.signal', 'event': event})
+    except Exception:  # noqa: BLE001 — onlayn belgisi ulanishni buzmasin
+        pass
 
 
 def online_ids(user_ids) -> set:

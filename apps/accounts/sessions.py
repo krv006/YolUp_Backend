@@ -178,11 +178,38 @@ def issue_refresh(user, request) -> RefreshToken:
     return refresh
 
 
+def ws_group_name(sid) -> str:
+    """Shu seans (`sid`) tokeni bilan ochilgan barcha WebSocket ulanishlari (bildirishnoma, chat, doska)."""
+    return f'ws_session_{sid}'
+
+
+def _broadcast_revoked(session: UserSession) -> None:
+    """Foydalanuvchining hamma qurilmalariga `session_revoked` (frontend o'z `sid` i bilan solishtiradi), so'ng shu seansning
+    ochiq WS ulanishlarini 4401 bilan yopadi. Channel layer ishlamasa — jim (seans baribir bazada yopilgan)."""
+    try:
+        from asgiref.sync import async_to_sync
+        from channels.layers import get_channel_layer
+
+        from apps.notifications.realtime import group_name
+
+        layer = get_channel_layer()
+        if layer is None:
+            return
+        event = {'type': 'session_revoked', 'session_id': str(session.id)}
+        async_to_sync(layer.group_send)(group_name(session.user_id), {'type': 'chat.signal', 'event': event})
+        async_to_sync(layer.group_send)(ws_group_name(session.id), {'type': 'session.close', 'session_id': str(session.id)})
+    except Exception:  # noqa: BLE001 — real-vaqt xabari seansni yopishni to'xtatmasin
+        pass
+
+
 def revoke(session: UserSession) -> None:
-    if session.revoked_at is None:
+    newly = session.revoked_at is None
+    if newly:
         session.revoked_at = timezone.now()
         session.save(update_fields=['revoked_at', 'updated_at'])
     _mark_revoked(session.id)
+    if newly:
+        _broadcast_revoked(session)
 
 
 def revoke_by_token(refresh_token: str) -> None:
