@@ -112,21 +112,28 @@ def mark_offline(user_id, conn: str | None = None) -> bool:
     return not (set(live) - {conn})
 
 
-def direct_partner_ids(user_id) -> list:
-    """Shu foydalanuvchi bilan ochiq yoki kutilayotgan 1:1 suhbati bor odamlar (bloklangan/spam emas)."""
+def _direct_rooms(user_id) -> list:
+    """[(xona_id, teacher_id, student_id)] — ochiq yoki kutilayotgan 1:1 suhbatlar (bloklangan/spam emas)."""
     from django.db.models import Q
 
     from .models import ChatRoom
 
-    rows = ChatRoom.objects.filter(
+    return list(ChatRoom.objects.filter(
         Q(teacher_id=user_id) | Q(student_id=user_id), kind=ChatRoom.Kind.DIRECT,
         direct_status__in=[ChatRoom.DirectStatus.ACTIVE, ChatRoom.DirectStatus.PENDING],
-    ).values_list('teacher_id', 'student_id')
-    return list({str(other) for pair in rows for other in pair if other and str(other) != str(user_id)})
+    ).values_list('id', 'teacher_id', 'student_id'))
+
+
+def direct_partner_ids(user_id) -> list:
+    """Shu foydalanuvchi bilan ochiq yoki kutilayotgan 1:1 suhbati bor odamlar (bloklangan/spam emas)."""
+    rows = _direct_rooms(user_id)
+    return list({str(other) for _room, *pair in rows for other in pair if other and str(other) != str(user_id)})
 
 
 def broadcast_presence(user_id, online: bool, last_seen_at=None) -> None:
-    """1:1 suhbatdoshlarga `{"type": "presence", ...}` (bildirishnoma WS orqali) — sarlavhadagi "oxirgi faollik" darhol yangilanadi."""
+    """1:1 suhbatdoshlarga `{"type": "presence", ...}` — sarlavhadagi "onlayn" / "oxirgi faollik" darhol yangilanadi.
+    Ikki yo'l bilan: suhbatdoshning `ws/notifications/` ulanishiga va o'sha 1:1 xonaning `ws/chat/<room_id>/` ulanishiga
+    (2026-12-05: chat sahifasi faqat xona ulanishini tinglasa ham sarlavha yangilansin)."""
     try:
         from asgiref.sync import async_to_sync
         from channels.layers import get_channel_layer
@@ -134,16 +141,21 @@ def broadcast_presence(user_id, online: bool, last_seen_at=None) -> None:
 
         from apps.notifications.realtime import group_name
 
+        from .consumers import group_name as room_group_name
+
         layer = get_channel_layer()
-        partners = direct_partner_ids(user_id) if layer is not None else []
-        if not partners:
+        rooms = _direct_rooms(user_id) if layer is not None else []
+        if not rooms:
             return
+        partners = {str(other) for _room, *pair in rooms for other in pair if other and str(other) != str(user_id)}
         event = {
             'type': 'presence', 'user_id': str(user_id), 'is_online': online,
             'last_seen_at': DateTimeField().to_representation(last_seen_at) if last_seen_at else None,
         }
         for partner in partners:
             async_to_sync(layer.group_send)(group_name(partner), {'type': 'chat.signal', 'event': event})
+        for room_id, *_pair in rooms:
+            async_to_sync(layer.group_send)(room_group_name(room_id), {'type': 'chat.event', 'event': event})
     except Exception:  # noqa: BLE001 — onlayn belgisi ulanishni buzmasin
         logging.getLogger('apps').warning('presence xabari yuborilmadi (user %s)', user_id, exc_info=True)
 

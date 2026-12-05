@@ -152,3 +152,41 @@ class PresenceHeartbeatOverWebSocketTests(TransactionTestCase):
             self.assertEqual(len(beats), count)  # `away` dan keyin yangilanmaydi
             self.assertEqual(await database_sync_to_async(presence.online_ids)([user.id]), set())
             await ws.disconnect()
+
+
+class PresenceInRoomSocketTests(TransactionTestCase):
+    async def test_open_chat_page_gets_presence_on_the_room_socket(self):
+        """Chat sahifasi faqat `ws/chat/<room_id>/` ni tinglasa ham sarlavha yangilanadi (2026-12-05)."""
+        from channels.db import database_sync_to_async
+        from channels.testing import WebsocketCommunicator
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        from apps.chat.models import ChatRoom
+        from root.asgi import application
+
+        cache.clear()
+        teacher = await database_sync_to_async(User.objects.create)(username='pr_t', role=User.Role.TEACHER, is_approved=True)
+        student = await database_sync_to_async(User.objects.create)(username='pr_s', role=User.Role.STUDENT)
+        room = await database_sync_to_async(ChatRoom.objects.create)(
+            kind=ChatRoom.Kind.DIRECT, teacher=teacher, student=student, direct_status=ChatRoom.DirectStatus.ACTIVE,
+        )
+
+        async def until_presence(ws, online):
+            for _ in range(10):
+                event = await ws.receive_json_from(timeout=3)
+                if event.get('type') == 'presence' and event.get('user_id') == str(student.id):
+                    if event['is_online'] == online:
+                        return event
+            self.fail('presence hodisasi kelmadi')
+
+        page = WebsocketCommunicator(application, f'/ws/chat/{room.id}/?token={AccessToken.for_user(teacher)}')
+        self.assertTrue((await page.connect())[0])
+        app = WebsocketCommunicator(application, f'/ws/notifications/?token={AccessToken.for_user(student)}')
+        self.assertTrue((await app.connect())[0])
+        await until_presence(page, True)  # o'quvchi ilovani ochdi — "onlayn"
+
+        await app.send_json_to({'type': 'presence', 'state': 'away'})
+        event = await until_presence(page, False)  # fonga o'tdi — "oxirgi faollik"
+        self.assertIsNotNone(event['last_seen_at'])
+        await app.disconnect()
+        await page.disconnect()
