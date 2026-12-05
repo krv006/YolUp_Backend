@@ -9,7 +9,15 @@ O'quvchini yozish va chiqarish, ro'yxat va qidiruv.
 | POST | `/api/v1/courses/<id>/enroll/` | `course.enroll` | `{student_id?}` (yoki `student`) -> `201` yoki `200` |
 | POST | `/api/v1/courses/<id>/unenroll/` | `course.enroll` | `{student_id?}` -> `{removed}` |
 | GET | `/api/v1/courses/<id>/students/` | guruh o'qituvchisi yoki admin | `?with_presence=1` -> `[{id, name, username, avatar, is_online, last_seen}]` |
-| GET | `/api/v1/courses/<id>/search-students/?q=` | guruh o'qituvchisi yoki admin | Qo'shish uchun o'quvchi qidirish |
+| GET | `/api/v1/courses/<id>/search-students/?q=` | guruh o'qituvchisi yoki admin | Qo'shish uchun o'quvchi qidirish (pastga qarang) -> `[{...user, enroll_status}]`, 10 tagacha |
+
+## Guruhga qo'shish uchun qidiruv (`search-students`)
+
+- **Login** yoki **taklif kodi** bo'yicha: butun platformadagi o'quvchilar.
+- **Ism va familiya** bo'yicha: faqat guruh o'qituvchisiga 1:1 yozgan o'quvchilar (suhbati ochiq yoki so'rovi kutilayotgan). Bloklangan suhbat sanalmaydi.
+- Boshidagi `@` ixtiyoriy: `@krv006` va `krv006` bir xil.
+- Kamida 2 belgi. Tartib: login aniq mos kelgan birinchi, keyin ism bo'yicha topilganlar, keyin qolgan login mosliklari.
+- `enroll_status`: o'quvchining shu guruhdagi holati (`approved`, `pending`, ...) yoki `null`.
 
 ## Xatolar
 

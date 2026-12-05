@@ -10,8 +10,10 @@ Login yoki ism bo'yicha odam qidirish.
 
 ## Qidiruv qoidasi (o'qituvchi, o'quvchi, ota-ona)
 
-- `q` `@` bilan boshlansa — butun platformadan **login** bo'yicha (avval aniq mos, keyin boshlanishi, keyin ichida), 20 tagacha.
-- Aks holda — faqat ochiq yoki kutilayotgan 1:1 suhbati bor odamlar orasidan **ism va familiya** bo'yicha.
+- **Login** bo'yicha: butun platformadan.
+- **Ism va familiya** bo'yicha: faqat siz bilan ochiq yoki kutilayotgan 1:1 suhbati bor odamlar orasidan.
+- Boshidagi `@` ixtiyoriy: `@krv006` va `krv006` bir xil natija beradi.
+- Tartib: login aniq mos kelgan odam birinchi, keyin ism bo'yicha topilgan suhbatdoshlar, keyin qolgan login mosliklari (avval boshlanishi, keyin ichida). 20 tagacha.
 - Kimga yozish mumkinligi `can_message` da qaytadi.
 
 ## Xatolar

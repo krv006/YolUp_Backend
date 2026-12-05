@@ -10,7 +10,7 @@ Guruh, dars, test, xabar va odamlar bo'yicha qidiruv.
 
 ## Eslatma
 
-Odam qidiruvida `@login` butun platformadan, `@` siz so'rov esa faqat 1:1 suhbatdoshlar orasidan ism bo'yicha qidiradi ([batafsil](../auth/foydalanuvchi-qidirish.md)).
+Odam qidiruvida login butun platformadan, ism esa faqat 1:1 suhbatdoshlar orasidan qidiriladi. Boshidagi `@` ixtiyoriy ([batafsil](../auth/foydalanuvchi-qidirish.md)).
 
 ## Xatolar
 
