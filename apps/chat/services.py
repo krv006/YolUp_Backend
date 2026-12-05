@@ -779,6 +779,37 @@ def search_messages(*, user: User, room_id, q: str, limit=None, cursor=None) -> 
     }
 
 
+DIRECT_NOTICES = {
+    # reason -> (bildirishnoma turi, kimga: 'teacher' | 'student', matn)
+    'direct_request': ('chat.direct_request', 'teacher', _("{name} sizga shaxsiy chatda yozish uchun so'rov yubordi.")),
+    'direct_open': ('chat.direct_open', 'student', _("{name} siz bilan shaxsiy chat ochdi.")),
+    'direct_accept': ('chat.direct_accept', 'student', _("{name} yozish so'rovingizni qabul qildi. Endi yozishingiz mumkin.")),
+}
+
+
+def _notify_direct(room: ChatRoom, reason: str, actor: User, request=None) -> None:
+    """Shaxsiy chat hodisasi bildirishnomalar ro'yxatiga ham yoziladi (web push, mobil push bilan). `block` uchun yo'q:
+    bloklangan odamga xabar berilmaydi. Xato asosiy amalni buzmaydi."""
+    notice = DIRECT_NOTICES.get(reason)
+    if notice is None:
+        return
+    kind, side, text = notice
+    recipient = room.teacher if side == 'teacher' else room.student
+    if recipient is None or recipient.pk == actor.pk:
+        return
+    from apps.notifications.services import send_event
+
+    try:
+        send_event(
+            sender=actor, recipients=[recipient], kind=kind,
+            description=str(text).format(name=actor.get_full_name() or actor.username),
+            link_type='chat_room', link_id=str(room.id), request=request,
+            data={'room_id': str(room.id), 'reason': reason, 'user_id': str(actor.id)},
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception('chat: %s bildirishnomasi yuborilmadi (room=%s)', reason, room.id)
+
+
 @transaction.atomic
 def request_direct(*, student: User, teacher_ref: str, request=None) -> ChatRoom:
     """O'quvchi YOKI ota-ona o'qituvchiga direct so'rov yuboradi (parametr nomi `student` — eski mijozlar uchun).
@@ -812,6 +843,7 @@ def request_direct(*, student: User, teacher_ref: str, request=None) -> ChatRoom
     audit.record(action='chat.direct_request', actor=requester, target=room, request=request)
     if changed:  # o'qituvchi yangi so'rovni sahifani yangilamasdan ko'rsin
         transaction.on_commit(lambda: realtime.broadcast_direct_room(room, 'direct_request', request))
+        _notify_direct(room, 'direct_request', requester, request)
     return room
 
 
@@ -841,6 +873,7 @@ def open_direct(*, teacher: User, user_id, request=None) -> ChatRoom:
     audit.record(action='chat.direct_open', actor=teacher, target=room, request=request)
     if changed:
         transaction.on_commit(lambda: realtime.broadcast_direct_room(room, 'direct_open', request))
+        _notify_direct(room, 'direct_open', teacher, request)
     return room
 
 
@@ -863,6 +896,7 @@ def respond_direct(*, teacher: User, room_id, action: str, request=None) -> Chat
         raise PermissionDenied(_("Bu so'rov sizga tegishli emas."))
     if room.direct_status == ChatRoom.DirectStatus.SPAM:
         raise PermissionDenied(_("Bu chat spam sifatida bloklangan. Uni faqat administrator ochishi mumkin."))
+    was_active = room.direct_status == ChatRoom.DirectStatus.ACTIVE
     if action == 'accept':
         room.direct_status = ChatRoom.DirectStatus.ACTIVE
     elif action == 'block':
@@ -872,4 +906,6 @@ def respond_direct(*, teacher: User, room_id, action: str, request=None) -> Chat
     room.save(update_fields=['direct_status', 'updated_at'])
     audit.record(action=f'chat.direct_{action}', actor=teacher, target=room, request=request)
     transaction.on_commit(lambda: realtime.broadcast_direct_room(room, f'direct_{action}', request))
+    if action == 'accept' and not was_active:
+        _notify_direct(room, 'direct_accept', teacher, request)
     return room

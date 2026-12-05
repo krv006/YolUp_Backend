@@ -861,7 +861,20 @@ class TeacherStatsDetailView(APIView):
         return Response(selectors.teacher_detail_stats(teacher))
 
 
-class TeacherRatingsListView(generics.ListAPIView):
+class _RatingsWithSummaryMixin:
+    """Sahifalangan baholar ro'yxatiga `summary` (BARCHA baholar bo'yicha, sahifadan mustaqil) qo'shiladi:
+    `{average, count, distribution: {"5": n, "4": n, "3": n, "2": n, "1": n}}`."""
+
+    def list(self, request, *args, **kwargs):
+        from apps.lessons import selectors as lesson_selectors
+
+        response = super().list(request, *args, **kwargs)
+        if isinstance(response.data, dict):
+            response.data['summary'] = lesson_selectors.rating_summary(self.get_queryset())
+        return response
+
+
+class TeacherRatingsListView(_RatingsWithSummaryMixin, generics.ListAPIView):
     """Admin: bitta o'qituvchining barcha darslariga qo'yilgan baholari
     (o'quvchi fikr-mulohazasi bilan) — o'quvchi tomonidan berilgan reytingni
     ko'rish uchun."""
@@ -879,7 +892,7 @@ class TeacherRatingsListView(generics.ListAPIView):
         return lesson_selectors.ratings_for_teacher(teacher)
 
 
-class MyRatingsListView(generics.ListAPIView):
+class MyRatingsListView(_RatingsWithSummaryMixin, generics.ListAPIView):
     """O'qituvchi o'ziga qo'yilgan baholarni (o'quvchi yozgan fikr bilan) ko'radi."""
 
     permission_classes = [RequirePerm('rating.view_own')]

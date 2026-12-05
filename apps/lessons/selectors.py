@@ -49,6 +49,19 @@ def ratings_for_teacher(teacher: User) -> QuerySet[LessonRating]:
     ).select_related('lesson', 'lesson__course', 'student')
 
 
+def rating_summary(ratings) -> dict:
+    """Baholar to'plami bo'yicha: o'rtacha (1 xona), jami soni va har yulduz soni. Baho bo'lmasa `average: null`."""
+    from django.db.models import Count
+
+    counts = {str(i): 0 for i in range(5, 0, -1)}
+    for row in ratings.order_by().values('stars').annotate(n=Count('id')):
+        if str(row['stars']) in counts:
+            counts[str(row['stars'])] = row['n']
+    total = sum(counts.values())
+    average = round(sum(int(k) * v for k, v in counts.items()) / total, 1) if total else None
+    return {'average': average, 'count': total, 'distribution': counts}
+
+
 def lessons_for(user: User) -> QuerySet[Lesson]:
     qs = Lesson.objects.select_related('course')
     if user.role == User.Role.TEACHER:

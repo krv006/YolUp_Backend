@@ -184,7 +184,7 @@ class DirectRoomRealtimeTests(TestCase):
     def rooms(self):
         from apps.notifications.realtime import group_name
         names = {group_name(self.teacher.id): 'teacher', group_name(self.student.id): 'student'}
-        return {names[g]: e['event'] for g, e in self.sent if e['event'].get('type') == 'chat_room'}
+        return {names[g]: e['event'] for g, e in self.sent if (e.get('event') or {}).get('type') == 'chat_room'}
 
     def test_request_reaches_the_teacher_and_the_answer_reaches_the_student(self):
         r = self.post(self.student, 'direct/request', {'teacher': str(self.teacher.id)})
