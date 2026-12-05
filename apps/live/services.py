@@ -1,5 +1,6 @@
 """Live service layer — LiveKit token berish, davomat, diqqat tekshiruvi, share ruxsati."""
 import asyncio
+import logging
 import os
 import uuid
 import random
@@ -183,6 +184,7 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
         except Exception:  # noqa: BLE001
             import logging
             logging.getLogger('apps').exception('lesson_live broadcast failed')
+        _notify_lesson_started(lesson, user, request)
     elif is_teacher and lesson.status == Lesson.Status.LIVE:
         # 2026-09-04 tuzatildi: `live_started_at` avval FAQAT birinchi marta
         # LIVE'ga o'tganda yozilardi. O'qituvchi darsni tark etib (masalan
@@ -210,6 +212,30 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
         'open_mic': lesson.open_mic,
         'open_camera': lesson.open_camera,
     }
+
+
+def _notify_lesson_started(lesson: Lesson, teacher: User, request=None) -> None:
+    """Dars boshlandi (o'qituvchi kirdi) — guruhning tasdiqlangan o'quvchilariga bildirishnoma + push (2026-12-05):
+    "<O'qituvchi> darsga kirdi. Darsga qo'shiling!". Faqat SCHEDULED -> LIVE o'tishida (o'qituvchi qayta kirsa takrorlanmaydi);
+    rejalashtirilgan soatdan oldin kirsa ham. Xato darsga kirishni to'xtatmaydi."""
+    try:
+        from apps.notifications.services import send_event
+
+        students = [e.student for e in lesson.course.enrollments.filter(
+            status=Enrollment.Status.APPROVED, student__is_active=True,
+        ).select_related('student')]
+        if not students:
+            return
+        name = teacher.get_full_name() or teacher.username
+        title = lesson.title or lesson.course.title
+        send_event(
+            sender=teacher, recipients=students, kind='lesson.started',
+            description=_("{name} darsga kirdi. «{title}» darsiga qo'shiling!").format(name=name, title=title),
+            data={'lesson_id': str(lesson.id), 'course_id': str(lesson.course_id), 'teacher_id': str(teacher.id)},
+            link_type='lesson', link_id=str(lesson.id), request=request,
+        )
+    except Exception:  # noqa: BLE001
+        logging.getLogger('apps').exception('lesson started notification failed (%s)', lesson.id)
 
 
 def leave_room(*, user: User, lesson_id, request=None) -> bool:
