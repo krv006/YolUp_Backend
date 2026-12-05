@@ -1,44 +1,115 @@
-"""Onlayn holati — WebSocket ulanishlarini cache'da sanaydi (har foydalanuvchi uchun ochiq ulanishlar soni).
+"""Onlayn holati (2026-12-05 qayta yozildi): har bir FAOL WebSocket ulanishi o'z "ijarasi" (lease) bilan saqlanadi.
 
-Ulanish ochilganda +1, yopilganda -1. Server kutilmaganda o'chib qolsa hisoblagich eskirib qolishi mumkin —
-shuning uchun kalit TTL bilan saqlanadi va har yangi ulanishda yangilanadi.
+Foydalanuvchi bo'yicha `{ulanish_id: muddati}` (Redis'da hash, boshqa cache'da lug'at). Faol ulanish ijarasini
+`HEARTBEAT` soniyada bir uzaytiradi; `away` yoki yopilganda o'chiradi. Onlayn = muddati o'tmagan kamida bitta ijara.
+
+Avval oddiy hisoblagich (+1 / -1) edi: ulanish yopilish xabarisiz o'lsa (deploy'da server qayta ishga tushdi, tarmoq
+uzildi) hisob kamaymay qolib, foydalanuvchi 6 soatgacha "Hozir onlayn" ko'rinardi. Endi o'lik ulanish ko'pi bilan
+`LEASE` soniyada o'z-o'zidan yo'qoladi va eskirgan hisob degan narsa yo'q: qolgan ulanishlar yopilganda foydalanuvchi
+darhol oflayn bo'ladi va suhbatdoshlarga `presence` hodisasi boradi.
 """
 import logging
+import time
+import uuid
 
-from django.core.cache import cache
+from django.core.cache import cache, caches
 from django.utils import timezone
 
-TTL = 6 * 60 * 60
+LEASE = 75  # soniya: shu vaqt ichida uzaytirilmagan ijara — ulanish o'lgan
+HEARTBEAT = 25  # soniya: faol ulanish ijarani shuncha vaqtda bir uzaytiradi
+KEY_TTL = LEASE * 2
 
 
 def _key(user_id) -> str:
-    return f'chat:online:{user_id}'
+    return f'chat:conns:{user_id}'
 
 
-def mark_online(user_id) -> bool:
-    """+1 ulanish. `True` — foydalanuvchi hozirgina onlayn bo'ldi (birinchi ochiq ulanish)."""
-    key = _key(user_id)
-    cache.add(key, 0, TTL)
-    try:
-        count = cache.incr(key)
-    except ValueError:  # kalit shu orada o'chib ketgan
-        cache.set(key, 1, TTL)
-        count = 1
-    cache.touch(key, TTL)
-    return count == 1
+def _redis():
+    """Redis cache bo'lsa (production) — xom klient (atomar hash amallari uchun), aks holda `None`."""
+    from django.core.cache.backends.redis import RedisCache
+
+    backend = caches['default']
+    if isinstance(backend, RedisCache):
+        return backend, backend._cache.get_client(write=True)
+    return None, None
 
 
-def mark_offline(user_id) -> bool:
-    """-1 ulanish. `True` — oxirgi ulanish yopildi (foydalanuvchi oflayn bo'ldi)."""
-    key = _key(user_id)
-    try:
-        left = cache.decr(key)
-    except ValueError:
+def _read(user_id) -> dict:
+    backend, client = _redis()
+    if client is not None:
+        raw = client.hgetall(backend.make_and_validate_key(_key(user_id)))
+        return {k.decode() if isinstance(k, bytes) else k: float(v) for k, v in raw.items()}
+    return dict(cache.get(_key(user_id)) or {})
+
+
+def _put(user_id, conn: str, until: float) -> None:
+    backend, client = _redis()
+    if client is not None:
+        key = backend.make_and_validate_key(_key(user_id))
+        client.hset(key, conn, until)
+        client.expire(key, KEY_TTL)
+        return
+    data = _read(user_id)
+    data[conn] = until
+    cache.set(_key(user_id), data, KEY_TTL)
+
+
+def _drop(user_id, conns) -> None:
+    conns = list(conns)
+    if not conns:
+        return
+    backend, client = _redis()
+    if client is not None:
+        client.hdel(backend.make_and_validate_key(_key(user_id)), *conns)
+        return
+    data = _read(user_id)
+    for conn in conns:
+        data.pop(conn, None)
+    if data:
+        cache.set(_key(user_id), data, KEY_TTL)
+    else:
+        cache.delete(_key(user_id))
+
+
+def _live(user_id, now=None) -> dict:
+    """Muddati o'tmagan ijaralar; o'tganlari shu yerda tozalanadi."""
+    now = now or time.time()
+    data = _read(user_id)
+    dead = [conn for conn, until in data.items() if until <= now]
+    _drop(user_id, dead)
+    return {conn: until for conn, until in data.items() if until > now}
+
+
+def mark_online(user_id, conn: str | None = None) -> bool:
+    """Ulanish faol (ochildi, `active` yoki ijara uzaytirildi). `True` — foydalanuvchi shu bilan onlayn bo'ldi
+    (boshqa tirik ulanishi yo'q edi). `conn` berilmasa — yangi alohida ulanish sifatida yoziladi."""
+    conn = conn or uuid.uuid4().hex
+    was_online = bool(_live(user_id))
+    _put(user_id, conn, time.time() + LEASE)
+    return not was_online
+
+
+def heartbeat(user_id, conn: str) -> bool:
+    """Faol ulanish tirik: ijara uzayadi, `last_seen_at` (cheklangan) yangilanadi. `True` — ulanishning ijarasi
+    allaqachon o'chib ketgan va foydalanuvchi shu bilan qayta onlayn bo'ldi."""
+    revived = not _live(user_id)
+    _put(user_id, conn, time.time() + LEASE)
+    touch_last_seen(user_id)
+    return revived
+
+
+def mark_offline(user_id, conn: str | None = None) -> bool:
+    """Ulanish faol emas (yopildi yoki `away`). `True` — boshqa tirik ulanish qolmadi (foydalanuvchi oflayn bo'ldi).
+    `conn` berilmasa — istalgan bitta ulanish olib tashlanadi."""
+    live = _live(user_id)
+    if conn is None:
+        if not live:
+            return False
+        conn = next(iter(live))
+    elif conn not in live:
         return False
-    if left <= 0:
-        cache.delete(key)
-        return True
-    return False
+    _drop(user_id, [conn])
+    return not (set(live) - {conn})
 
 
 def direct_partner_ids(user_id) -> list:
@@ -78,9 +149,18 @@ def broadcast_presence(user_id, online: bool, last_seen_at=None) -> None:
 
 
 def online_ids(user_ids) -> set:
+    """Kamida bitta muddati o'tmagan ijarasi bor foydalanuvchilar."""
     ids = [str(i) for i in user_ids]
+    now = time.time()
+    backend, client = _redis()
+    if client is not None:
+        pipe = client.pipeline()
+        for i in ids:
+            pipe.hvals(backend.make_and_validate_key(_key(i)))
+        rows = pipe.execute()
+        return {i for i, values in zip(ids, rows) if any(float(v) > now for v in values)}
     found = cache.get_many([_key(i) for i in ids])
-    return {i for i in ids if (found.get(_key(i)) or 0) > 0}
+    return {i for i in ids if any(until > now for until in (found.get(_key(i)) or {}).values())}
 
 
 SEEN_THROTTLE = 120  # soniya: oxirgi faollik bazaga ko'pi bilan 2 daqiqada bir yoziladi
@@ -108,6 +188,7 @@ class PresenceMixin:
     1:1 suhbatdoshlarga `presence` hodisasi. Boshqa tab yoki qurilma faol bo'lsa onlayn qoladi."""
 
     presence_active = False
+    _presence_task = None
 
     async def presence_enter(self):
         await self._presence_switch(True)
@@ -130,18 +211,50 @@ class PresenceMixin:
         if active == self.presence_active:
             return
         self.presence_active = active
-        await database_sync_to_async(_apply_presence)(self.scope['user'].id, active)
+        self._presence_beat(active)
+        await database_sync_to_async(_apply_presence)(self.scope['user'].id, active, self.channel_name)
+
+    def _presence_beat(self, active: bool):
+        """Faol ulanish ijarasini davriy uzaytiradi; `away` yoki yopilishda to'xtaydi."""
+        import asyncio
+
+        if self._presence_task is not None:
+            self._presence_task.cancel()
+            self._presence_task = None
+        if active:
+            self._presence_task = asyncio.ensure_future(self._presence_loop())
+
+    async def _presence_loop(self):
+        import asyncio
+
+        from channels.db import database_sync_to_async
+
+        user_id = self.scope['user'].id
+        while True:
+            await asyncio.sleep(HEARTBEAT)
+            try:
+                if await database_sync_to_async(heartbeat)(user_id, self.channel_name):
+                    await database_sync_to_async(_announce_online)(user_id)
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 — ijara xatosi ulanishni buzmasin
+                logging.getLogger('apps').warning('presence heartbeat xatosi (user %s)', user_id, exc_info=True)
 
 
-def _apply_presence(user_id, active: bool) -> None:
+def _announce_online(user_id) -> None:
     from apps.accounts.models import User
 
+    seen = User.objects.filter(pk=user_id).values_list('last_seen_at', flat=True).first()
+    broadcast_presence(user_id, True, seen)
+
+
+def _apply_presence(user_id, active: bool, conn: str | None = None) -> None:
     if active:
-        if mark_online(user_id):
-            seen = User.objects.filter(pk=user_id).values_list('last_seen_at', flat=True).first()
-            broadcast_presence(user_id, True, seen)
+        if mark_online(user_id, conn):
+            _announce_online(user_id)
+        touch_last_seen(user_id)
         return
-    went_offline = mark_offline(user_id)
+    went_offline = mark_offline(user_id, conn)
     touch_last_seen(user_id, force=True)
     if went_offline:
         broadcast_presence(user_id, False, timezone.now())
