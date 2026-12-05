@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from apps.accounts.serializers import UserSerializer
 
-from . import presence, selectors
+from . import presence, preview, selectors
 from .models import ChatRoom, Message, RoomRead
 
 
@@ -113,7 +113,8 @@ class MessageSerializer(serializers.ModelSerializer):
         return data
 
     def get_attachments(self, obj) -> list:
-        """Hamma biriktirmalar: `[{id, type, name, mime_type, size, url, thumbnail_url, page_count, (ovoz: duration_ms, waveform)}]`.
+        """Hamma biriktirmalar: `[{id, type, name, mime_type, size, url, thumbnail_url, page_count, preview_url, (ovoz: duration_ms, waveform)}]`.
+        `preview_url` — CSV/XLSX/TXT/DOCX uchun platforma ichida ko'rish (JSON), boshqalarda `null`.
         Eski bitta-fayl xabarlari ham shu shaklda (bitta element) chiqadi."""
         rows = list(obj.files.all())
         if not rows:
@@ -132,6 +133,7 @@ class MessageSerializer(serializers.ModelSerializer):
             data = {
                 'id': ident, 'type': kind, 'name': name, 'mime_type': mime, 'size': size, 'url': url,
                 'thumbnail_url': f'{url}?thumb=1' if kind == 'image' else None, 'page_count': pages,
+                'preview_url': f'{url}preview/' if kind == 'file' and preview.kind_for(mime) else None,
             }
             if kind == 'voice' and index == 0:
                 data['duration_ms'] = (obj.duration or 0) * 1000

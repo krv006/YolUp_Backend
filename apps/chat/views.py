@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 from apps.core.permissions import RequirePerm
 from apps.lessons.models import Lesson
 
-from . import attachments, channel_service, contacts, selectors, services, spam
+from . import attachments, channel_service, contacts, preview, selectors, services, spam
 from .models import ChatRoom, Message, MessageAttachment, PinnedMessage, RoomRead
 from .serializers import ChatRoomSerializer, MessageSerializer
 
@@ -612,6 +612,7 @@ def _attachment_row(row) -> dict:
     return {
         'id': str(row.id), 'message_id': str(message.id), 'name': row.name, 'mime_type': row.mime, 'mime': row.mime, 'size': row.size,
         'url': url, 'thumbnail_url': f'{url}?thumb=1' if is_image else None, 'page_count': row.page_count,
+        'preview_url': f'{url}preview/' if preview.kind_for(row.mime) else None,
         'created_at': message.created_at,
         'sender': {'id': str(message.sender_id), 'name': message.sender.get_full_name() or message.sender.username},
     }
@@ -657,12 +658,25 @@ def _ranged(request, field_file, content_type):
     return response
 
 
-def _serve(request, message, field_file, content_type, name):
-    """Faylni himoyalangan holda beradi (audio uchun Range, rasm uchun `?thumb=1` eskiz)."""
+def _check_file_access(request, message, field_file) -> None:
     if not selectors.can_read(request.user, message.room):
         raise PermissionDenied(_('Ruxsat yo\'q.'))
     if not field_file or message.deleted_at is not None or message.hides.filter(user=request.user).exists():
         raise NotFound(_('Fayl yo\'q.'))
+
+
+def _preview(request, message, field_file, content_type, name):
+    """CSV/XLSX jadval, TXT/DOCX matn sifatida (JSON) — platforma ichida ko'rish uchun."""
+    _check_file_access(request, message, field_file)
+    data = preview.build(field_file, content_type)
+    response = Response({'name': name, 'mime_type': content_type, **data})
+    response['Cache-Control'] = 'no-store'
+    return response
+
+
+def _serve(request, message, field_file, content_type, name):
+    """Faylni himoyalangan holda beradi (audio uchun Range, rasm uchun `?thumb=1` eskiz)."""
+    _check_file_access(request, message, field_file)
     if request.query_params.get('thumb') and content_type.startswith('image/'):
         try:
             response = HttpResponse(_thumbnail(field_file), content_type='image/jpeg')
@@ -707,3 +721,29 @@ class ChatAttachmentView(APIView):
         except (MessageAttachment.DoesNotExist, *services.BAD_ID):
             raise NotFound(_('Fayl topilmadi.'))
         return _serve(request, row.message, row.file, row.mime or 'application/octet-stream', row.name or row.file.name.split('/')[-1])
+
+
+class ChatAttachmentPreviewView(APIView):
+    """`GET attachments/{id}/preview/` — CSV/XLSX jadval, TXT/DOCX matn (JSON). Boshqa turlarda `400 preview_unavailable`."""
+
+    permission_classes = [RequirePerm('chat.use')]
+
+    def get(self, request, attachment_id):
+        try:
+            row = MessageAttachment.objects.select_related('message', 'message__room').get(pk=attachment_id)
+        except (MessageAttachment.DoesNotExist, *services.BAD_ID):
+            raise NotFound(_('Fayl topilmadi.'))
+        return _preview(request, row.message, row.file, row.mime or '', row.name or row.file.name.split('/')[-1])
+
+
+class ChatFilePreviewView(APIView):
+    """`GET files/{message_id}/preview/` — eski bitta-fayl xabarlari uchun xuddi shu ko'rinish."""
+
+    permission_classes = [RequirePerm('chat.use')]
+
+    def get(self, request, message_id):
+        try:
+            msg = Message.objects.select_related('room').get(pk=message_id)
+        except (Message.DoesNotExist, *services.BAD_ID):
+            raise NotFound(_('Xabar topilmadi.'))
+        return _preview(request, msg, msg.file, msg.file_type or 'application/pdf', msg.file_name or msg.file.name.split('/')[-1])
