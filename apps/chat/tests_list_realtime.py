@@ -148,7 +148,10 @@ class ChatListRealtimeTests(TransactionTestCase):
         other = await self.notice_socket(self.other)
         await database_sync_to_async(services.send_message)(user=self.student, room_id=direct.id, text='Salom, ustoz')
         for comm in (teacher, student):
-            self.assertEqual((await comm.receive_json_from(timeout=3))['room'], str(direct.id))
+            event = await comm.receive_json_from(timeout=3)
+            while event['type'] == 'presence':  # ulanish suhbatdoshga "onlayn" belgisini ham yuboradi
+                event = await comm.receive_json_from(timeout=3)
+            self.assertEqual(event['room'], str(direct.id))
         self.assertTrue(await other.receive_nothing(timeout=0.4))
         for comm in (teacher, student, other):
             await comm.disconnect()

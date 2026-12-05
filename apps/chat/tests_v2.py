@@ -684,6 +684,69 @@ class ChatEventsOverWebSocketTests(TransactionTestCase):
         await teacher.disconnect()
         self.assertEqual(presence.online_ids([self.student.id, self.teacher.id]), set())
 
+    async def test_away_signal_sets_last_seen_and_another_active_tab_keeps_the_user_online(self):
+        """Web: tab yashirildi -> `away`; mobil: ilova fonga o'tdi -> `away` (2026-12-05). Umumiy `ws/notifications/` ham sanaladi."""
+        from channels.db import database_sync_to_async
+        from channels.testing import WebsocketCommunicator
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        from apps.chat.models import ChatRoom
+        from root.asgi import application
+
+        await database_sync_to_async(ChatRoom.objects.create)(
+            kind=ChatRoom.Kind.DIRECT, teacher=self.teacher, student=self.student, direct_status=ChatRoom.DirectStatus.ACTIVE,
+        )
+        watcher = WebsocketCommunicator(application, f'/ws/notifications/?token={AccessToken.for_user(self.teacher)}')
+        self.assertTrue((await watcher.connect())[0])
+
+        async def ping(comm):  # xabar qayta ishlanganini kutish (`typing` guruhga qaytadi)
+            await comm.send_json_to({'type': 'typing'})
+            await comm.receive_json_from(timeout=3)
+
+        async def next_presence():  # kuzatuvchiga `chat_typing` ham keladi — faqat `presence` olinadi
+            while True:
+                event = await watcher.receive_json_from(timeout=3)
+                if event['type'] == 'presence':
+                    return event
+
+        async def no_presence():
+            found = []
+            while not await watcher.receive_nothing(timeout=0.3):
+                found.append((await watcher.receive_json_from())['type'])
+            self.assertNotIn('presence', found)
+
+        app = WebsocketCommunicator(application, f'/ws/notifications/?token={AccessToken.for_user(self.student)}')
+        self.assertTrue((await app.connect())[0])
+        event = await next_presence()
+        self.assertEqual((event['type'], event['user_id'], event['is_online']), ('presence', str(self.student.id), True))
+        chat = await self._connect(self.student)
+        await ping(chat)
+
+        await chat.send_json_to({'type': 'presence', 'state': 'away'})
+        await app.send_json_to({'type': 'presence', 'state': 'away'})
+        event = await next_presence()
+        self.assertEqual((event['type'], event['is_online']), ('presence', False))
+        self.assertIsNotNone(event['last_seen_at'])
+        seen = await database_sync_to_async(lambda: User.objects.get(pk=self.student.pk).last_seen_at)()
+        self.assertIsNotNone(seen)
+        self.assertEqual(presence.online_ids([self.student.id]), set())
+
+        await app.send_json_to({'type': 'presence', 'state': 'active'})  # ilovaga qaytdi
+        self.assertTrue((await next_presence())['is_online'])
+        await chat.send_json_to({'type': 'presence', 'state': 'active'})  # ikkinchi faol tab: yana "online" signali yo'q
+        await ping(chat)
+        await app.send_json_to({'type': 'presence', 'state': 'away'})  # bitta tab yashirildi, chat tabi faol
+        await ping(chat)
+        self.assertEqual(presence.online_ids([self.student.id]), {str(self.student.id)})
+        await no_presence()
+
+        await chat.disconnect()  # endi hech qaysi ulanish faol emas
+        self.assertFalse((await next_presence())['is_online'])
+        await app.disconnect()  # "away" ulanishning yopilishi hisobni buzmaydi
+        self.assertEqual(presence.online_ids([self.student.id]), set())
+        await no_presence()
+        await watcher.disconnect()
+
     async def test_reply_and_idempotency_over_the_socket(self):
         from channels.db import database_sync_to_async
 

@@ -13,15 +13,20 @@ Server -> client:
         almashtirildi, chiqish). `session_id` o'z tokeningizdagi `sid` ga teng bo'lsa — tokenlarni o'chirib login sahifasiga;
         aks holda faqat "Faol qurilmalar" ro'yxatini yangilang. Yopilgan seansning o'z ulanishi keyin 4401 bilan yopiladi.
     {"type": "presence", "user_id": "...", "is_online": true|false, "last_seen_at": "..."} — 1:1 suhbatdoshingiz onlayn/oflayn bo'ldi
+
+Client -> server:
+    {"type": "presence", "state": "away"|"active"} — web: tab yashirildi/ochildi (`visibilitychange`), mobil: ilova fonga
+        o'tdi/qaytdi. Ochiq ulanish onlayn sanaladi; hamma ulanishlar "away" yoki yopiq bo'lsa — oflayn (`last_seen_at`).
 """
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
+from apps.chat.presence import PresenceMixin
 from apps.chat.ws_auth import SessionBoundMixin
 
 from .realtime import group_name
 
 
-class NotificationConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
+class NotificationConsumer(PresenceMixin, SessionBoundMixin, AsyncJsonWebsocketConsumer):
     async def connect(self):
         user = self.scope['user']
         if not getattr(user, 'is_authenticated', False):
@@ -38,11 +43,16 @@ class NotificationConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
         await self.channel_layer.group_add(self.group, self.channel_name)
         await self.join_session_group()
         await self.accept()
+        await self.presence_enter()  # ilova ochiq — onlayn (tab yashirilsa mijoz "away" yuboradi)
 
     async def disconnect(self, code):
         if hasattr(self, 'group'):
             await self.channel_layer.group_discard(self.group, self.channel_name)
+            await self.presence_leave()
         await self.leave_session_group()
+
+    async def receive_json(self, content, **kwargs):
+        await self.presence_receive(content)
 
     async def notification_new(self, event):
         await self.send_json({'type': 'notification', 'notification': event['notification']})

@@ -7,6 +7,7 @@ Client -> server:
     {"type": "message", "text": "...", "reply_to_id": "...", "client_message_id": "..."}
         — xabar yuborish (REST POST bilan teng; fayl/ovoz faqat REST orqali)
     {"type": "typing", "kind": "text"|"voice"} — "yozmoqda..." signali (`kind` standart `text`: matn yoki ovozli xabar yozilmoqda)
+    {"type": "presence", "state": "away"|"active"} — tab yashirildi / ilova fonga o'tdi va qaytdi (ws/notifications/ bilan bir xil)
 
 Server -> client:
     {"type": "message", "message": {...}} — yangi xabar (MessageSerializer sxemasi);
@@ -32,6 +33,7 @@ import logging
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
+from .presence import PresenceMixin
 from .ws_auth import SessionBoundMixin
 
 TYPING_KINDS = ('text', 'voice')
@@ -49,7 +51,7 @@ def user_group_name(user_id) -> str:
     return f'chat_user_{user_id}'
 
 
-class ChatConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
+class ChatConsumer(PresenceMixin, SessionBoundMixin, AsyncJsonWebsocketConsumer):
     async def connect(self):
         user = self.scope['user']
         room_id = self.scope['url_route']['kwargs']['room_id']
@@ -84,7 +86,7 @@ class ChatConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
             await self.send_json({'type': 'lesson_live', 'lesson': live_lesson})
         # onlayn belgisi eng oxirida: bu qo'shimcha kutish ulanishni sekinlashtirib, yuqoridagi
         # "LIVE dars" tekshiruvi bilan guruh signali orasida poyga hosil qilmasin
-        await self._presence(user, online=True)
+        await self.presence_enter()
         if self.is_direct:
             await self._deliver_backlog(user)  # oflayn paytda kelgan xabarlar endi "yetib bordi"
 
@@ -92,10 +94,12 @@ class ChatConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
         if hasattr(self, 'group'):
             await self.channel_layer.group_discard(self.group, self.channel_name)
             await self.channel_layer.group_discard(self.user_group, self.channel_name)
-            await self._presence(self.scope['user'], online=False)
+            await self.presence_leave()
         await self.leave_session_group()
 
     async def receive_json(self, content, **kwargs):
+        if await self.presence_receive(content):  # {"type":"presence","state":"away"|"active"}
+            return
         kind = content.get('type')
         user = self.scope['user']
 
@@ -254,21 +258,6 @@ class ChatConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
             services.deliver_room(user=user, room_id=self.room_id)
         except Exception:  # noqa: BLE001 — belgi ulanishni buzmasin
             logging.getLogger('apps').exception('delivered backlog yozilmadi: room %s', self.room_id)
-
-    @database_sync_to_async
-    def _presence(self, user, online: bool):
-        from django.utils import timezone
-
-        from . import presence
-
-        if online:
-            if presence.mark_online(user.id):
-                presence.broadcast_presence(user.id, True, user.last_seen_at)
-        else:
-            went_offline = presence.mark_offline(user.id)
-            presence.touch_last_seen(user.id, force=True)
-            if went_offline:
-                presence.broadcast_presence(user.id, False, timezone.now())
 
     @database_sync_to_async
     def _send_message(self, user, text, reply_to_id=None, client_message_id=''):

@@ -96,3 +96,52 @@ def touch_last_seen(user_id, force: bool = False) -> None:
         return
     if fresh or force:
         User.objects.filter(pk=user_id).update(last_seen_at=timezone.now())
+
+
+PRESENCE_STATES = ('active', 'away')
+
+
+class PresenceMixin:
+    """WebSocket ulanishining onlayn hisobi (2026-12-05). Ochiq ulanish "faol" sanaladi; mijoz
+    `{"type": "presence", "state": "away"}` yuborsa (web: tab yashirildi, mobil: ilova fonga o'tdi) shu ulanish
+    hisobdan chiqadi, `"active"` — qaytadi. Foydalanuvchining oxirgi faol ulanishi chiqsa — oflayn, `last_seen_at` = hozir,
+    1:1 suhbatdoshlarga `presence` hodisasi. Boshqa tab yoki qurilma faol bo'lsa onlayn qoladi."""
+
+    presence_active = False
+
+    async def presence_enter(self):
+        await self._presence_switch(True)
+
+    async def presence_leave(self):
+        await self._presence_switch(False)
+
+    async def presence_receive(self, content) -> bool:
+        """`presence` xabari bo'lsa qayta ishlaydi va `True` qaytaradi."""
+        if content.get('type') != 'presence':
+            return False
+        state = content.get('state')
+        if state in PRESENCE_STATES:
+            await self._presence_switch(state == 'active')
+        return True
+
+    async def _presence_switch(self, active: bool):
+        from channels.db import database_sync_to_async
+
+        if active == self.presence_active:
+            return
+        self.presence_active = active
+        await database_sync_to_async(_apply_presence)(self.scope['user'].id, active)
+
+
+def _apply_presence(user_id, active: bool) -> None:
+    from apps.accounts.models import User
+
+    if active:
+        if mark_online(user_id):
+            seen = User.objects.filter(pk=user_id).values_list('last_seen_at', flat=True).first()
+            broadcast_presence(user_id, True, seen)
+        return
+    went_offline = mark_offline(user_id)
+    touch_last_seen(user_id, force=True)
+    if went_offline:
+        broadcast_presence(user_id, False, timezone.now())
