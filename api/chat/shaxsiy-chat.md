@@ -11,6 +11,23 @@ O'qituvchilar ro'yxati, so'rov yuborish, chat ochish va so'rovga javob.
 | POST | `/api/v1/chat/rooms/direct/open/` | o'qituvchi | `{user_id}`: o'z o'quvchisi yoki uning ota-onasi |
 | POST | `/api/v1/chat/rooms/direct/respond/` | shu chat o'qituvchisi | `{room_id, action: accept \| block}` |
 
+## Real vaqtda
+
+So'rov yuborilganda, o'qituvchi chat ochganda va so'rovga javob berganda ikkala tomonning `ws/notifications/` ulanishiga `chat_room` hodisasi keladi:
+
+```json
+{"type": "chat_room", "reason": "direct_request", "room": {"id": "...", "kind": "direct", "direct_status": "pending", "other_user": {...}}}
+```
+
+| `reason` | Qachon | Kim nima qiladi |
+|---|---|---|
+| `direct_request` | O'quvchi yoki ota-ona yangi so'rov yubordi (yoki bloklangan chatga qayta yubordi) | O'qituvchi ro'yxatiga xonani qo'shadi, so'rovlar sonini oshiradi |
+| `direct_open` | O'qituvchi yangi chat ochdi yoki yopiq chatni ochdi | O'quvchi yoki ota-ona ro'yxatiga xonani qo'shadi |
+| `direct_accept` | O'qituvchi so'rovni qabul qildi | O'quvchi tomonda yozish maydoni ochiladi |
+| `direct_block` | O'qituvchi chatni blokladi | Yozish maydoni yopiladi |
+
+Xona ro'yxatda bo'lsa `id` bo'yicha almashtiriladi, bo'lmasa qo'shiladi. Takroriy so'rov (holat o'zgarmagan) hodisa yubormaydi.
+
 ## Ruxsat
 
 Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik va amal huquqi tekshiriladi. Ota-ona kurs guruhlari chatini ko'rmaydi: unga shaxsiy chat va farzandi orqali a'zo bo'lgan kanallar ochiq. Nima mumkinligini xona va xabardagi `capabilities` dan o'qing, rolga qarab taxmin qilmang.
