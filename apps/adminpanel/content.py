@@ -20,6 +20,7 @@ from apps.monitoring import client_health, selectors as monitoring
 from apps.monitoring.models import ClientHealthReport
 from apps.notifications.models import Notification, NotificationRecipient
 from apps.notifications.services import send_notification, strip_html
+from apps.support import realtime as support_realtime
 from apps.quizzes.models import Quiz, QuizAttempt
 from apps.support.models import SupportMessage, SupportTicket
 from apps.support.views import attachment_dict
@@ -483,6 +484,7 @@ def reply_ticket(*, admin: User, pk, text, files=None) -> dict:
     ticket.save(update_fields=['status', 'updated_at'])
     _notify(sender=admin, recipients=[ticket.user], text=(text or _('Fayl biriktirildi'))[:200], ticket=ticket, kind='support_reply',
             title=_('Murojaat #%(n)s ga javob keldi') % {'n': ticket.number})
+    support_realtime.broadcast_ticket(ticket, 'message')
     return _ticket_dict(_get_ticket(pk))
 
 
@@ -490,6 +492,7 @@ def close_ticket(*, pk) -> dict:
     ticket = _get_ticket(pk)
     ticket.status = SupportTicket.Status.CLOSED
     ticket.save(update_fields=['status', 'updated_at'])
+    support_realtime.broadcast_ticket(ticket, 'closed')
     return _ticket_dict(_get_ticket(pk))
 
 

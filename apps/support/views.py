@@ -18,6 +18,7 @@ from apps.accounts.models import User
 from apps.notifications.models import Notification
 from apps.notifications.services import send_notification
 
+from . import realtime
 from .models import (
     RATING_TAGS, FaqItem, HelpArticleFeedback, HelpConfig, HelpVideo, SupportAttachment, SupportMessage, SupportTicket,
 )
@@ -217,6 +218,7 @@ class TicketListCreateView(APIView):
         device_info = _clean_device_info(request.data.get('device_info'))
         files = _validate_attachments(request.FILES.getlist('attachments'))
         ticket = self._create(request.user, subject, category, device_info, message, files)
+        realtime.broadcast_ticket(ticket, 'created')
         _notify(
             sender=request.user, recipients=User.objects.filter(role__in=STAFF, is_active=True),
             text=_('Yangi murojaat #%(n)s: %(subject)s') % {'n': ticket.number, 'subject': ticket.subject}, ticket=ticket, kind='support_new',
@@ -285,6 +287,7 @@ class TicketReplyView(APIView):
             _notify(sender=request.user, recipients=User.objects.filter(role__in=STAFF, is_active=True),
                     text=_('Murojaat #%(n)s ga yangi xabar: %(subject)s') % {'n': ticket.number, 'subject': ticket.subject},
                     ticket=ticket, kind='support_new')
+        realtime.broadcast_ticket(ticket, 'message')
         return Response(_render(ticket, request.user, with_messages=True))
 
 
@@ -295,6 +298,7 @@ class TicketCloseView(APIView):
         ticket = _get_ticket(request.user, pk)
         ticket.status = SupportTicket.Status.CLOSED
         ticket.save(update_fields=['status', 'updated_at'])
+        realtime.broadcast_ticket(ticket, 'closed')
         return Response(_render(ticket, request.user))
 
 
@@ -322,6 +326,7 @@ class TicketRateView(APIView):
             raise ValidationError({'comment': _('500 belgidan oshmasin.')})
         ticket.rating_stars, ticket.rating_tags, ticket.rating_comment = stars, list(dict.fromkeys(tags)), comment
         ticket.save(update_fields=['rating_stars', 'rating_tags', 'rating_comment', 'updated_at'])
+        realtime.broadcast_ticket(ticket, 'rated')
         return Response(_render(ticket, request.user))
 
 
