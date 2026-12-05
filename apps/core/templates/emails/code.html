@@ -16,9 +16,7 @@
     .body { padding: 22px 16px 20px !important; }
     .title { font-size: 21px !important; line-height: 27px !important; }
     .lead { font-size: 13px !important; }
-    .digit { width: 40px !important; height: 48px !important; font-size: 22px !important; line-height: 48px !important; }
-    .gap { width: 6px !important; }
-    .btn { font-size: 14px !important; padding: 14px 12px !important; }
+    .code { font-size: 28px !important; letter-spacing: 9px !important; padding: 12px 16px 12px 25px !important; }
     .foot-left, .foot-right { display: block !important; width: 100% !important; text-align: center !important; padding: 4px 0 !important; }
   }
 </style>
@@ -52,15 +50,16 @@
         <!-- Kod -->
         <tr>
           <td class="body" align="center" style="padding:28px 32px 24px;">
+            {% comment %}Emailda JavaScript ishlamaydi, shuning uchun xatning ichida "bosilsa buferga tushadigan" tugma qilib bo'lmaydi.
+                 Kod bitta matn (raqamlar alohida katakda emas): ikki marta bosilsa / telefonda bosib turilsa butunlay belgilanadi
+                 va "Nusxalash" chiqadi. Gmail/iPhone mavzudagi koddan o'zining "Kodni nusxalash" tugmasini ham chiqaradi.{% endcomment %}
             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
               <tr>
-                {% for digit in digits %}
-                  {% if not forloop.first %}<td class="gap" style="width:8px;font-size:0;line-height:0;">&nbsp;</td>{% endif %}
-                  <td class="digit" align="center" valign="middle"
-                      style="width:52px;height:58px;border:1.5px solid #c9d2ff;border-radius:12px;background:#eef1ff;font-size:26px;line-height:58px;font-weight:800;color:#3f51e0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">{{ digit }}</td>
-                {% endfor %}
+                <td class="code" align="center" valign="middle"
+                    style="padding:14px 22px 14px 34px;border:1.5px dashed #9fb0ff;border-radius:14px;background:#eef1ff;font-size:34px;line-height:42px;font-weight:800;letter-spacing:12px;color:#3f51e0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-user-select:all;-moz-user-select:all;user-select:all;">{{ code }}</td>
               </tr>
             </table>
+            <p style="margin:10px 0 0;font-size:12px;line-height:17px;color:#8a8fa6;">&#10697;&nbsp; Nusxalash: kodni ikki marta bosing (telefonda bosib turing)</p>
 
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:18px auto 0;">
               <tr>
@@ -70,24 +69,6 @@
               </tr>
             </table>
 
-            {% comment %}Nusxalash: emailda JavaScript yo'q. Tugma /api/copy-code/#<kod> sahifasini ochadi va u kodni buferga o'zi
-                 nusxalaydi. Havola bo'lmasa (PUBLIC_BASE_URL/DOMAIN yo'q) — kod bir bosishda belgilanadigan matn bo'lib qoladi.{% endcomment %}
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;">
-              <tr>
-                <td align="center" style="border-radius:999px;background:#4f63f5;box-shadow:0 8px 20px rgba(79,99,245,0.35);">
-                  {% if copy_url %}
-                  <a class="btn" href="{{ copy_url }}" target="_blank"
-                     style="display:block;padding:15px 20px;font-size:15px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">&#10697;&nbsp; {{ button }}</a>
-                  {% else %}
-                  <div class="btn" style="padding:13px 20px;font-size:15px;line-height:22px;font-weight:700;color:#ffffff;">
-                    &#10697;&nbsp; {{ button }}:&nbsp;
-                    <span style="-webkit-user-select:all;-moz-user-select:all;user-select:all;font-size:18px;letter-spacing:3px;font-family:'SFMono-Regular',Consolas,'Courier New',monospace;color:#ffffff;">{{ code }}</span>
-                  </div>
-                  {% endif %}
-                </td>
-              </tr>
-            </table>
-            {% if not copy_url %}<p style="margin:10px 0 0;font-size:12px;line-height:17px;color:#8a8fa6;">Kodni bosing (telefonda bosib turing) va nusxalang.</p>{% endif %}
 
             <p style="margin:22px 0 0;font-size:12px;line-height:18px;color:#5b6078;">
               Bu so'rovni siz yubormagan bo'lsangiz, xabarni e'tiborsiz qoldiring va kodni hech kimga bermang.

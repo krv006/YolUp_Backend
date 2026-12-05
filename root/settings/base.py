@@ -350,9 +350,6 @@ INVITE_BASE_URL = os.getenv('INVITE_BASE_URL', 'https://yolup.uz')
 # Email xatlari: "Yordam markazi" havolasi (veb-ilova asosida) va logo rasmi (bo'sh — logo o'rniga "Y" belgisi)
 WEB_APP_URL = (os.getenv('WEB_APP_URL') or INVITE_BASE_URL).rstrip('/')
 HELP_CENTER_URL = os.getenv('HELP_CENTER_URL') or f'{WEB_APP_URL}/help'
-# Backend'ning ochiq manzili (email'dagi "Kodni nusxalash" havolasi uchun). Bo'sh bo'lsa `.env` dagi DOMAIN dan olinadi;
-# ikkalasi ham bo'lmasa tugma havolasiz bo'ladi (kodni xatning o'zidan belgilab nusxalanadi).
-PUBLIC_BASE_URL = (os.getenv('PUBLIC_BASE_URL') or (f"https://{os.getenv('DOMAIN')}" if os.getenv('DOMAIN') else '')).rstrip('/')
 EMAIL_LOGO_URL = os.getenv('EMAIL_LOGO_URL', '')
 OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4o-mini')
 # Uy vazifasini AI bilan oldindan baholash uchun alohida (kuchliroq) model; bo'sh bo'lsa OPENAI_MODEL ishlatiladi.

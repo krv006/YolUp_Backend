@@ -56,8 +56,7 @@ _DEFAULT_COPY = ('Darsga qaytishingizdan xursandmiz!', "YolUp hisobingizga kiris
 
 def code_email(code: str, *, purpose: str = '', minutes: int = 2) -> tuple:
     """(mavzu, oddiy matn, HTML) — tasdiqlash kodi xati (hamma email kodlari shu orqali). `purpose` — OTP `scope`.
-    Kod mavzuning boshida: Gmail/iPhone undan o'zining "Kodni nusxalash" tugmasini chiqaradi. Xatdagi tugma `/api/copy-code/#<kod>`
-    sahifasini ochadi — sahifa kodni buferga o'zi nusxalaydi (`#` qismi serverga yuborilmaydi)."""
+    Kod mavzuning boshida: Gmail/iPhone undan o'zining "Kodni nusxalash" tugmasini chiqaradi; xatda kod bitta belgilanadigan matn."""
     from django.template.loader import render_to_string
     from django.utils import timezone
 
@@ -66,9 +65,8 @@ def code_email(code: str, *, purpose: str = '', minutes: int = 2) -> tuple:
     subject = f'{code} — YolUp tasdiqlash kodi'
     text = f'{title}\n\n{lead}\n\nTasdiqlash kodingiz: {code}\n\nKod {minutes} daqiqa amal qiladi. Uni hech kimga bermang.\n\n— YolUp'
     html = render_to_string('emails/code.html', {
-        'subject': subject, 'title': title, 'lead': lead, 'button': 'Kodni nusxalash', 'code': code, 'digits': list(code),
+        'subject': subject, 'title': title, 'lead': lead, 'code': code,
         'minutes': minutes, 'preheader': f'Tasdiqlash kodingiz: {code}', 'year': timezone.now().year,
         'help_url': getattr(settings, 'HELP_CENTER_URL', ''), 'logo_url': getattr(settings, 'EMAIL_LOGO_URL', ''),
-        'copy_url': f'{base}/api/copy-code/#{code}' if (base := getattr(settings, 'PUBLIC_BASE_URL', '')) else '',
     })
     return subject, text, html
