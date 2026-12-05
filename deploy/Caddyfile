@@ -35,6 +35,9 @@
 	handle /media/support_files/* {
 		respond 404
 	}
+	handle /media/chat_files/* {
+		respond 404
+	}
 
 	# Media fayllar (upload) — backend bilan umumiy volume
 	handle /media/* {

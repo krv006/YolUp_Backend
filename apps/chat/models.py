@@ -30,6 +30,7 @@ from django.db.models import (
 )
 
 from apps.core.models import TimeStampedUUIDModel
+from apps.core.uploads import chat_file_path
 
 
 class ChatRoom(TimeStampedUUIDModel):
@@ -170,7 +171,7 @@ class Message(TimeStampedUUIDModel):
     room = ForeignKey('chat.ChatRoom', CASCADE, related_name='messages')
     sender = ForeignKey('accounts.User', CASCADE, related_name='chat_messages')
     text = TextField()
-    file = FileField(upload_to='chat_files/', blank=True)
+    file = FileField(upload_to=chat_file_path, blank=True)
     # Tizim tomonidan avtomatik yoziladigan xabarlar (masalan "video yozuvi
     # tayyor") uchun: `text` hamon bitta (hozircha o'zbekcha) render sifatida
     # to'ldiriladi (eski client/bildirishnoma preview'lari uchun fallback),
@@ -292,7 +293,7 @@ class MessageAttachment(TimeStampedUUIDModel):
     uchun BIRINCHI biriktirmani aks ettirishda davom etadi."""
 
     message = ForeignKey('chat.Message', CASCADE, related_name='files')
-    file = FileField(upload_to='chat_files/')
+    file = FileField(upload_to=chat_file_path)
     name = CharField(max_length=255, blank=True, default='')
     mime = CharField(max_length=100, blank=True, default='')
     size = BigIntegerField(default=0)

@@ -38,3 +38,8 @@ def ai_quiz_source_path(instance, filename: str) -> str:
 
 def material_path(instance, filename: str) -> str:
     return _dated('materials', filename)
+
+
+def chat_file_path(instance, filename: str) -> str:
+    # Asl nom `Message.file_name` / `MessageAttachment.name` da saqlanadi; diskdagi nom taxmin qilinmasin
+    return _dated('chat_files', filename)

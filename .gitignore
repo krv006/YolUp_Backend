@@ -296,3 +296,6 @@ recordings/
 .env.old
 .env.bak
 *.dump
+
+# macOS
+.DS_Store

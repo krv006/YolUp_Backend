@@ -26,7 +26,7 @@ def _user_from_token(raw_token: str):
         token = AccessToken(raw_token)
         if token.get('sid') and sessions.is_revoked(token['sid']):
             return AnonymousUser()  # chiqarib yuborilgan seans
-        return User.objects.get(pk=token['user_id'])
+        return User.objects.get(pk=token['user_id'], is_active=True)  # bloklangan akkaunt ulanolmasin (HTTP bilan bir xil)
     except Exception:  # yaroqsiz token / user yo'q
         return AnonymousUser()
 

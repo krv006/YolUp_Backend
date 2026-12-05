@@ -35,6 +35,9 @@
 	handle /media/support_files/* {
 		respond 404
 	}
+	handle /media/chat_files/* {
+		respond 404
+	}
 
 	# Qolgan yuklamalar (rasm, avatar) — backend bilan umumiy volume
 	handle /media/* {

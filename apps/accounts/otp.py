@@ -45,8 +45,9 @@ def _issue(*, scope: str, norm: str, payload, deliver) -> dict:
     cache.set(cool_key, now, RETRY_AFTER)
     cache.set(
         f'otp:code:{scope}:{norm}',
-        {'hash': _digest(scope, code), 'attempts': 0, 'payload': payload or {}, 'exp': now + CODE_TTL}, CODE_TTL,
+        {'hash': _digest(scope, code), 'payload': payload or {}, 'exp': now + CODE_TTL}, CODE_TTL,
     )
+    cache.delete(f'otp:code:{scope}:{norm}:n')  # yangi kod — urinishlar hisobi noldan
     return {'sent': True, 'expires_in': CODE_TTL, 'retry_after': RETRY_AFTER}
 
 
@@ -86,14 +87,24 @@ def _check(*, scope: str, norm: str, code: str) -> dict:
     bad = ValidationError({'detail': _("Kod noto'g'ri yoki muddati o'tgan")})
     if not entry:
         raise bad
-    if not hmac.compare_digest(entry['hash'], _digest(scope, str(code or '').strip())):
-        entry['attempts'] += 1
-        if entry['attempts'] >= MAX_ATTEMPTS:
-            cache.delete(key)
-        else:
-            cache.set(key, entry, max(int(entry['exp'] - time.time()), 1))  # asl muddat saqlanadi
+    # Urinishlar alohida kalitda ATOMIK sanaladi (get -> +1 -> set emas): parallel so'rovlar chegarani aylanib o'tolmasin
+    attempts_key = f'{key}:n'
+    cache.add(attempts_key, 0, max(int(entry['exp'] - time.time()), 1))
+    try:
+        attempts = cache.incr(attempts_key)
+    except ValueError:  # hisoblagich shu orada muddati tugab o'chdi
+        attempts = MAX_ATTEMPTS + 1
+    if attempts > MAX_ATTEMPTS:
+        cache.delete_many([key, attempts_key])
         raise bad
-    cache.delete(key)
+    if not hmac.compare_digest(entry['hash'], _digest(scope, str(code or '').strip())):
+        if attempts >= MAX_ATTEMPTS:
+            cache.delete_many([key, attempts_key])
+        raise bad
+    # Bir martalik: bir vaqtda kelgan ikki to'g'ri so'rovdan faqat bittasi o'tadi
+    if not cache.delete(key):
+        raise bad
+    cache.delete(attempts_key)
     return entry['payload']
 
 

@@ -1179,7 +1179,7 @@ def recording_info(*, user: User, lesson: Lesson) -> dict:
     if file_ready and not converting:
         # Imzolangan, muddatli havola — <video src> uchun (headerlarsiz),
         # 3 soatdan keyin yaroqsiz. Foydalanuvchi tekshiruvi SHU yerda bo'ldi.
-        token = signing.TimestampSigner().sign(str(lesson.id))
+        token = signing.TimestampSigner(salt='recording-stream').sign(str(lesson.id))
         data['stream_url'] = f'/api/v1/lessons/{lesson.id}/recording/stream/?t={token}'
     return data
 
@@ -1191,7 +1191,7 @@ def recording_stream_path(*, lesson: Lesson, token: str):
     from .models import LessonRecording
 
     try:
-        value = signing.TimestampSigner().unsign(token, max_age=RECORDING_STREAM_MAX_AGE)
+        value = signing.TimestampSigner(salt='recording-stream').unsign(token, max_age=RECORDING_STREAM_MAX_AGE)
     except signing.BadSignature:
         raise PermissionDenied(_('Havola yaroqsiz yoki muddati tugagan.'))
     if value != str(lesson.id):
