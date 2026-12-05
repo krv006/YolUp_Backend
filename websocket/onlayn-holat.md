@@ -42,7 +42,11 @@ Ilova holati (`AppState` / lifecycle) fonga o'tganda `away` yuboring yoki ulanis
 
 ## Serverdan mijozga
 
-`ws/notifications/` orqali, faqat 1:1 suhbatdoshlarga (ochiq yoki kutilayotgan shaxsiy chat):
+Faqat 1:1 suhbatdoshlarga (ochiq yoki kutilayotgan shaxsiy chat), ikki kanal orqali bir xil hodisa keladi:
+
+- `ws/notifications/`: ilova bo'ylab (chat ro'yxati, kontaktlar);
+- shu 1:1 xonaning `ws/chat/<room_id>/` ulanishi: chat sahifasi ochiq bo'lsa (2026-12-05 dan).
+
 
 ```json
 { "type": "presence", "user_id": "...", "is_online": false, "last_seen_at": "2026-12-05T14:03:11+05:00" }
@@ -53,6 +57,8 @@ Ilova holati (`AppState` / lifecycle) fonga o'tganda `away` yuboring yoki ulanis
 ## REST'dagi qiymatlar
 
 Xona va a'zolar ro'yxatidagi `other_user.is_online`, `other_user.last_seen_at`, a'zolardagi `is_online`, `last_seen_at` shu qoida bo'yicha hisoblanadi. Sahifa ochilganda REST'dan oling, keyin `presence` hodisasi bilan yangilang.
+
+**Chat sarlavhasi sahifani yangilamasdan o'zgarishi kerak.** Sarlavha REST'dagi `other_user` ni faqat boshlang'ich qiymat sifatida ishlatadi. Keyin `presence` hodisasidagi `user_id` sarlavhadagi odamga teng bo'lsa, `is_online` va `last_seen_at` darhol almashtiriladi. Hodisa ikkala kanaldan ham kelishi mumkin, ikkinchisi shunchaki shu qiymatni qayta yozadi. "5 daqiqa oldin" kabi matn taymer bilan (masalan har 30 soniyada) qayta hisoblanadi.
 
 Sarlavha qoidasi:
 
