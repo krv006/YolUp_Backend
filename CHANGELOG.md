@@ -6,9 +6,10 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
-| 2026-12-05 | Chetlatish natijasi, demo SMS holati, doska va AI test qoidalari | hali main'da emas | [ochish](changelog/2026-12-05-chetlatish-sms-doska-ai-test.md) |
+| 2026-12-05 | Chat fayllari filtrida `?type=`, email tasdiqlash kodi xati | main | [ochish](changelog/2026-12-05-fayl-filtri-email-kod-xati.md) |
+| 2026-12-05 | Chetlatish natijasi, demo SMS holati, doska va AI test qoidalari | main | [ochish](changelog/2026-12-05-chetlatish-sms-doska-ai-test.md) |
 | 2026-12-05 | Qisman o'chirish, bitta o'quvchini ovozsiz qilish, odamlar qidiruvi (buzuvchi) | main | [ochish](changelog/2026-12-05-qisman-ochirish-ovozsiz-qilish-qidiruv.md) |
-| 2026-12-05 | Uy vazifasida AI ogohlantirishlari, dars yozuvi e'loni | hali main'da emas | [ochish](changelog/2026-12-05-uy-vazifasi-ai-ogohlantirishlari.md) |
+| 2026-12-05 | Uy vazifasida AI ogohlantirishlari, dars yozuvi e'loni | main | [ochish](changelog/2026-12-05-uy-vazifasi-ai-ogohlantirishlari.md) |
 | 2026-12-04 | 5 ballik baho, AI tekshiruv, qidiruvda `@`, "Umumiy" papka, email bandligi, admin panel qo'shimchalari | main | [ochish](changelog/2026-12-04-besh-ballik-baho-qidiruv-materiallar-email-admin-panel.md) |
 | 2026-12-02 | Yangi admin panel API, matnli javob chegarasi, test qoralamasi | main | [ochish](changelog/2026-12-02-admin-panel-api-uy-vazifasi-testlar.md) |
 | 2026-12-01 | Google Form'ni to'g'ri javoblar bilan import, AI oylik chegarasi | main | [ochish](changelog/2026-12-01-google-forms-import-ai-oylik-chegara.md) |

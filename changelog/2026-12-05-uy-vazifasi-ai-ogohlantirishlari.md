@@ -1,6 +1,6 @@
 # 2026-12-05: uy vazifasida AI ogohlantirishlari, dars yozuvi e'loni
 
-**Holat: hali main branchga commit qilinmagan va deploy qilinmagan.**
+**Holat: main.**
 
 ## 1. Topshiriqning `error` maydonida ikki yangi tushuntirish matni
 

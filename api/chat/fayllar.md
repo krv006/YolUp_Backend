@@ -6,7 +6,7 @@ Xonadagi fayl va media ro'yxati, faylni olish.
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| GET | `/api/v1/chat/rooms/<id>/attachments/?kind=file\|media` | `chat.use`, xona a'zosi | `&page=` yoki `&limit=&cursor=` -> `{count, results, next_cursor}` |
+| GET | `/api/v1/chat/rooms/<id>/attachments/?kind=file\|media` | `chat.use`, xona a'zosi | `&page=` yoki `&limit=&cursor=` -> `{count, results, next_cursor}`. `type` — `kind` ning muqobili (eski mijozlar uchun) |
 | GET | `/api/v1/chat/files/<message_id>/` | `chat.use`, xona a'zosi | Xabar fayli |
 | GET | `/api/v1/chat/attachments/<attachment_id>/?thumb=1` | `chat.use`, xona a'zosi | Biriktirma; `Range` qo'llab-quvvatlanadi |
 
