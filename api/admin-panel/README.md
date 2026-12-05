@@ -23,5 +23,6 @@ Kirish asosiy API orqali (`POST /api/v1/auth/login/`), `Authorization: Bearer <a
 | [support.md](support.md) | Panel: support murojaatlari. Murojaatlar, javob va yopish. |
 | [shikoyatlar.md](shikoyatlar.md) | Panel: shikoyatlar. Shikoyatlar va qaror. |
 | [elonlar.md](elonlar.md) | E'lonlar. E'lon yuborish, qabul qiluvchi qidirish va o'qiganlar. |
+| [batch.md](batch.md) | Panel: bir nechta GET bitta so'rovda (`POST /api/admin/v1/batch`). |
 
 Umumiy shartnoma: [../../umumiy/README.md](../../umumiy/README.md). O'zgarishlar: [../../CHANGELOG.md](../../CHANGELOG.md).

@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-05 | Admin panel uchun batch: `POST /api/admin/v1/batch` (panel so'rovlari bitta so'rovda) | main | [ochish](changelog/2026-12-05-admin-panel-batch.md) |
 | 2026-12-05 | Chat sarlavhasidagi "onlayn" / "oxirgi faollik" real vaqtda: `presence` xona ulanishiga ham keladi | main | [ochish](changelog/2026-12-05-chat-sarlavhasi-onlayn-real-vaqtda.md) |
 | 2026-12-05 | O'qituvchi darsga kirsa o'quvchilarga `lesson.started` ("darsga kirdi, qo'shiling"); darsdan chiqishni tasdiqlash oynasi | main | [ochish](changelog/2026-12-05-dars-boshlandi-bildirishnomasi.md) |
 | 2026-12-05 | O'qituvchi guruhiga qo'shilgan har qanday o'quvchiga yozadi (tasdiq kutayotgan ham); yozsa kutayotgan chat ochiladi | main | [ochish](changelog/2026-12-05-oqituvchi-guruhdagi-oquvchiga-yozadi.md) |

@@ -23,7 +23,7 @@ So'rov:
 ```
 
 - `requests`: 1 tadan 20 tagacha element.
-- `path`: `/api/v1/` bilan boshlanadigan yo'l, query bilan birga (`?page=2&limit=20`). To'liq URL (`https://...`) va `/api/v1/batch/` ning o'zi qabul qilinmaydi.
+- `path`: `/api/v1/` yoki `/api/admin/v1/` (admin panel) bilan boshlanadigan yo'l, query bilan birga (`?page=2&limit=20`). To'liq URL (`https://...`) va batch manzilining o'zi qabul qilinmaydi. Admin panel uchun xuddi shu endpoint `/api/admin/v1/batch` da ham bor: [Panel batch](../admin-panel/batch.md).
 - `id` (ixtiyoriy, 64 belgigacha): javobni topish uchun o'z belgingiz. Berilmasa, element tartib raqami (`"0"`, `"1"`, ...) qo'yiladi.
 - Faqat GET. Yozuvchi so'rovlar (`POST`, `PATCH`, `DELETE`) batch'ga kirmaydi.
 
