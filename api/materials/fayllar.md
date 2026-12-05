@@ -1,0 +1,36 @@
+# Material fayllari
+
+Ro'yxat, yuklash, yuklab olish va o'chirish.
+
+## Endpointlar
+
+| Method | Yo'l | Kim | So'rov va javob |
+|---|---|---|---|
+| GET | `/api/v1/materials/?course=&lesson=<id>\|general&kind=pdf\|doc\|audio\|video\|image\|other&search=` | kirgan (o'ziga ko'rinadigan guruhlar) | Fayllar, chatga yuborilganlari ham (`source: upload \| chat`) |
+| POST | `/api/v1/materials/` | guruh o'qituvchisi | multipart `course, file, title, lesson?` |
+| DELETE | `/api/v1/materials/<id>/` | guruh o'qituvchisi yoki admin | |
+| GET | `/api/v1/materials/<id>/file/?inline=1` | guruhni ko'ra oladigan | |
+
+## Material maydonlari
+
+Material maydonlari: `id, course_id, course_title, lesson_id, title, name, size, kind, mime, url, source, uploaded_by, created_at`.
+
+## "Umumiy" papka
+
+**"Umumiy" papka** (darssiz fayllar va chatga yuborilgan fayllar) faqat o'qituvchi va adminga ochiq. O'quvchi va ota-onada `general.available: false`; tugmani yashiring.
+
+## Xatolar
+
+| HTTP | Qachon |
+|---|---|
+| 400 | Fayl yo'q, turi yoki hajmi mos emas; dars bu guruhda yo'q |
+| 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
+| 403 | Yuklash va o'chirish faqat guruh o'qituvchisi (o'chirish admin ham); ko'rish huquqi yo'q |
+| 404 | Guruh yoki material topilmadi |
+
+## Bog'liq hujjatlar
+
+- [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
+- [Xato formati](../../umumiy/xato-formati.md)
+- [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
+- [Modul indeksi](README.md)

@@ -1,0 +1,25 @@
+# Guruhlar, darslar, jadval, davomat, klublar
+
+Guruh (kurs) va dars bilan bog'liq hamma funksiyalar.
+
+| Fayl | Nimani qamraydi |
+|---|---|
+| [jadval.md](jadval.md) | Jadval. Darslar va guruhga berilgan testlar bitta jadvalda. |
+| [guruhlar.md](guruhlar.md) | Guruhlar (kurslar). Guruh ro'yxati, yaratish, tahrirlash, o'chirish va fanlar. |
+| [guruhga-qoshilish.md](guruhga-qoshilish.md) | Guruhga qo'shilish va taklif havolasi. Katalog, kod bilan qo'shilish, so'rovlarni tasdiqlash, taklif havolasi. |
+| [guruh-oquvchilari.md](guruh-oquvchilari.md) | Guruh o'quvchilari. O'quvchini yozish va chiqarish, ro'yxat va qidiruv. |
+| [oquv-natijalari.md](oquv-natijalari.md) | Guruh va o'quvchi natijalari. O'qituvchi uchun guruh bo'yicha va bitta o'quvchi bo'yicha ko'rsatkichlar. |
+| [tolovlar.md](tolovlar.md) | Oylik to'lov belgilari. O'qituvchi o'quvchining oylik to'lovini belgilaydi yoki belgini olib tashlaydi. |
+| [darslar.md](darslar.md) | Darslar. Dars ro'yxati, yaratish, ko'rish, tahrirlash va o'chirish. |
+| [dars-rejalashtirish.md](dars-rejalashtirish.md) | Darslarni ommaviy rejalashtirish. Takroriy jadval, bir nechta darsni birdan qo'shish va vaqt to'qnashuvini tekshirish. |
+| [darsni-yakunlash-va-bekor-qilish.md](darsni-yakunlash-va-bekor-qilish.md) | Darsni yakunlash va bekor qilish. O'qituvchi darsni tugatadi yoki bekor qiladi. |
+| [dars-baholash.md](dars-baholash.md) | Darsni baholash. O'quvchi tugagan darsga baho qo'yadi. |
+| [kutish-zali.md](kutish-zali.md) | Darsga kirish oldidan kutish ekrani. Hozir darsni kutayotganlar soni. |
+| [dars-eslatmasi.md](dars-eslatmasi.md) | Dars eslatmasi. Foydalanuvchi o'zi uchun dars oldidan eslatma qo'yadi. |
+| [dars-doskasi-korish.md](dars-doskasi-korish.md) | Darsdan keyin doskani ko'rish. Dars doskasi sahifalari, PDF va sahifa rasmi. |
+| [yozuv-yuklash.md](yozuv-yuklash.md) | Dars yozuvini yuklash. O'qituvchi brauzeri video va audioni bo'lak-bo'lak yuklaydi va yozuvni chatga yuborish tanlovini saqlaydi. |
+| [yozuvni-korish.md](yozuvni-korish.md) | Dars yozuvini ko'rish, o'chirish va ulashish. Yozuv holati, video oqimi, o'chirish va chatga yuborish. |
+| [davomat.md](davomat.md) | Davomat. Davomat yozuvlari, o'qituvchi izohi va guruh bo'yicha xulosa. |
+| [klublar.md](klublar.md) | Klublar (speaking club). O'qituvchi klub ochadi va a'zolarni boshqaradi. |
+
+Umumiy shartnoma: [../../umumiy/README.md](../../umumiy/README.md). O'zgarishlar: [../../CHANGELOG.md](../../CHANGELOG.md).

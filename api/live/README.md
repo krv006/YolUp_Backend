@@ -1,0 +1,16 @@
+# Jonli dars
+
+Video aloqa LiveKit orqali: backend token va server manzilini beradi, mijoz LiveKit SDK bilan ulanadi.
+
+| Fayl | Nimani qamraydi |
+|---|---|
+| [darsga-ulanish.md](darsga-ulanish.md) | Jonli darsga ulanish. Xona tokeni olish, chiqish va xonadagilar. |
+| [diqqat-nazorati.md](diqqat-nazorati.md) | Diqqat nazorati. Diqqat tekshiruvi, oynadan chiqish hodisalari va o'qituvchi signallari. |
+| [media-sorovlari.md](media-sorovlari.md) | Mikrofon, kamera va ekran ruxsati. O'quvchi so'rov yuboradi, o'qituvchi ruxsat beradi yoki rad etadi. |
+| [ommaviy-media-boshqaruvi.md](ommaviy-media-boshqaruvi.md) | Hammaning mikrofoni va kamerasini boshqarish. O'qituvchi uchun xona rejimi va ommaviy o'chirish. |
+| [taklif-va-chetlatish.md](taklif-va-chetlatish.md) | Darsga taklif va chetlatish. O'quvchini darsga chaqirish, chetlatish va qaytarish. |
+| [qurilma-holati.md](qurilma-holati.md) | Qurilma holati hisoboti. Mijoz dars davomida qurilma va video sifati ko'rsatkichlarini yuboradi. |
+
+Ovozli xonalar: [../voice-rooms/README.md](../voice-rooms/README.md). Doska: [../board/README.md](../board/README.md).
+
+Umumiy shartnoma: [../../umumiy/README.md](../../umumiy/README.md). O'zgarishlar: [../../CHANGELOG.md](../../CHANGELOG.md).

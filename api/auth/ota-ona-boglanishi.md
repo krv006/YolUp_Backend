@@ -1,0 +1,40 @@
+# Ota-ona va farzand bog'lanishi
+
+So'rov yuborish, javob berish, bekor qilish, eslatish va uzish.
+
+## Endpointlar
+
+| Method | Yo'l | Kim | So'rov va javob |
+|---|---|---|---|
+| GET | `/api/v1/auth/links/` | kirgan | Bog'lanishlar ro'yxati |
+| POST | `/api/v1/auth/links/request/` | `link.request` | `{username}` yoki `{invite_code}` -> `201` yoki `200` |
+| POST | `/api/v1/auth/links/<id>/respond/` | `link.respond` | O'quvchi: `{action: approve \| decline}` |
+| POST | `/api/v1/auth/links/<id>/cancel/` | `link.request` | So'rovni bekor qilish |
+| POST | `/api/v1/auth/links/<id>/remind/` | `link.request` | Eslatma, sutkasiga bir marta (`429`) |
+| POST, DELETE | `/api/v1/auth/links/<id>/unlink/` | `link.request` | Bog'lanishni uzish |
+| POST, DELETE | `/api/v1/auth/links/<id>/` | `link.request` | Yuqoridagi bilan bir xil |
+
+## Maydonlar
+
+Bog'lanish maydonlari: `id, parent, student, status, created_at, responded_at, grade, courses_count, last_seen_at, is_online, expires_at, reminded_at`.
+
+## Qoida
+
+Ota-ona faqat bog'lanishi **tasdiqlangan** farzandining ma'lumotlarini ko'radi.
+
+## Xatolar
+
+| HTTP | Qachon |
+|---|---|
+| 400 | Amal so'rov holatiga mos emas (bekor qilish va eslatma faqat kutilayotgan so'rovga, uzish faqat tasdiqlanganiga) |
+| 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
+| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q) |
+| 404 | O'quvchi, taklif kodi yoki so'rov topilmadi |
+| 429 | Eslatma sutkasiga bir marta |
+
+## Bog'liq hujjatlar
+
+- [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
+- [Xato formati](../../umumiy/xato-formati.md)
+- [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
+- [Modul indeksi](README.md)

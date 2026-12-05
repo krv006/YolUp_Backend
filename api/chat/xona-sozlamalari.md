@@ -1,0 +1,33 @@
+# Xona sozlamalari
+
+E'lon rejimi, xona rasmi, ovozsiz qilish va ro'yxatda qadash.
+
+## Endpointlar
+
+| Method | Yo'l | Kim | So'rov va javob |
+|---|---|---|---|
+| PATCH | `/api/v1/chat/rooms/<id>/` | guruh o'qituvchisi | `{announcement_mode \| announcement_only}` |
+| POST, DELETE | `/api/v1/chat/rooms/<id>/image/` | guruh o'qituvchisi yoki kanal egasi | multipart `image` |
+| POST, DELETE | `/api/v1/chat/rooms/<id>/mute/` | `chat.use`, xona a'zosi | POST `{until}` |
+| POST, DELETE | `/api/v1/chat/rooms/<id>/pin-room/` | `chat.use`, xona a'zosi | Xonani ro'yxat tepasiga qadash |
+
+## Ruxsat
+
+Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik va amal huquqi tekshiriladi. Ota-ona kurs guruhlari chatini ko'rmaydi: unga shaxsiy chat va farzandi orqali a'zo bo'lgan kanallar ochiq. Nima mumkinligini xona va xabardagi `capabilities` dan o'qing, rolga qarab taxmin qilmang.
+
+## Xatolar
+
+| HTTP | Qachon |
+|---|---|
+| 400 | Rasm fayli yo'q; `until` noto'g'ri yoki o'tgan vaqt |
+| 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
+| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); E'lon rejimi va rasmni faqat guruh o'qituvchisi yoki kanal egasi o'zgartiradi |
+| 404 | Chat topilmadi |
+
+## Bog'liq hujjatlar
+
+- [Chat WebSocket](../../websocket/chat.md)
+- [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
+- [Xato formati](../../umumiy/xato-formati.md)
+- [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
+- [Modul indeksi](README.md)

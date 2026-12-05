@@ -1,0 +1,35 @@
+# Dars yozuvini ko'rish, o'chirish va ulashish
+
+Yozuv holati, video oqimi, o'chirish va chatga yuborish.
+
+## Endpointlar
+
+| Method | Yo'l | Kim | So'rov va javob |
+|---|---|---|---|
+| GET | `/api/v1/lessons/<id>/recording/` | dars ishtirokchilari | Yozuv holati (quyida) |
+| DELETE | `/api/v1/lessons/<id>/recording/` | dars o'qituvchisi | |
+| GET | `/api/v1/lessons/<id>/recording/stream/?t=` | imzolangan havola | Video, `Range` qo'llab-quvvatlanadi (`206`) |
+| POST | `/api/v1/lessons/<id>/recording/share/` | dars o'qituvchisi | `201 {ok, message_id}`: yozuvni chatga yuborish |
+
+## Yozuv holati
+
+Yozuv holati asosiy maydonlari: `lesson_id, title, status, ready, post_to_chat, created_at, ended_at, error, stream_url, thumbnail_url` va statistika/doska maydonlari.
+
+- `status: "converting"` bo'lsa yozuv hali tayyorlanmoqda: `stream_url` `null`.
+- `stream_url` imzolangan va muddatli (3 soat), to'g'ridan-to'g'ri `<video src>` ga qo'yiladi. Eskirsa `recording/` ni qayta so'rang.
+
+## Xatolar
+
+| HTTP | Qachon |
+|---|---|
+| 400 | Ulashishda yozuv hali tayyor emas |
+| 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
+| 403 | Ko'rish huquqi yo'q; o'chirish va ulashish faqat guruh o'qituvchisi; oqim havolasi yaroqsiz yoki eskirgan |
+| 404 | Dars yoki yozuv topilmadi; yozuv yoki fayl hali tayyor emas |
+
+## Bog'liq hujjatlar
+
+- [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
+- [Xato formati](../../umumiy/xato-formati.md)
+- [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
+- [Modul indeksi](README.md)

@@ -1,0 +1,42 @@
+# Doska WebSocket
+
+Manzil: `wss://<API_DOMENI>/ws/board/<lesson_id>/?token=<access>`. Yo'nalish: ikki tomonlama. Ulanish qoidalari: [ulanish.md](ulanish.md).
+
+Jonli darsdagi media ruxsati va diqqat hodisalari ham shu kanalda keladi.
+
+## Mijozdan serverga
+
+```json
+{ "type": "stroke", "sheet": 0, "stroke": { } }
+{ "type": "update", "sheet": 0, "stroke_id": "...", "changes": { }, "move": [0, 0] }
+```
+
+Ruxsat va tekshiruv REST (`stroke/`) bilan bir xil.
+
+## Serverdan mijozga
+
+| `type` | Maydonlar |
+|---|---|
+| `stroke` | `sheet, stroke` |
+| `stroke_updated` | `sheet, stroke` (id bo'yicha to'liq almashtiring) |
+| `erase` | `sheet, stroke_ids, by, reason` |
+| `sheet` | `index, title` (yangi sahifa) |
+| `sheet_renamed` | `index, title` |
+| `current_sheet` | `sheet` |
+| `attention` | `check {id, due_at}`; faqat shu o'quvchiga ("Siz shu yerdamisiz?") |
+| `focus` | `student_id, name, kind` |
+| `board_granted`, `board_revoked` | `student_id` |
+| `mic_request` | `student_id, name` |
+| `mic_granted`, `mic_denied`, `mic_revoked`, `mic_request_cancelled` | `student_id` |
+| `camera_request` | `student_id, name` |
+| `camera_granted`, `camera_denied`, `camera_revoked`, `camera_request_cancelled` | `student_id` |
+| `screen_revoked` | `student_id` |
+| `media_mode` | `open_mic, open_camera` |
+| `error` | `detail`; faqat yuboruvchiga |
+
+## Bog'liq hujjatlar
+
+- [Doska REST hujjatlari](../api/board/README.md)
+- [Mikrofon, kamera va ekran ruxsati](../api/live/media-sorovlari.md)
+- [Diqqat nazorati](../api/live/diqqat-nazorati.md)
+- [WebSocket indeksi](README.md)

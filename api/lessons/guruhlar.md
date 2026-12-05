@@ -1,0 +1,34 @@
+# Guruhlar (kurslar)
+
+Guruh ro'yxati, yaratish, tahrirlash, o'chirish va fanlar.
+
+## Endpointlar
+
+| Method | Yo'l | Kim | So'rov va javob |
+|---|---|---|---|
+| GET | `/api/v1/courses/` | kirgan | Sahifalangan. `?kind=` standart `group`; `club` yoki `all` |
+| POST | `/api/v1/courses/` | `course.create` | Guruh yaratish |
+| GET | `/api/v1/courses/<id>/` | kirgan | |
+| PUT, PATCH | `/api/v1/courses/<id>/` | `course.edit` | |
+| DELETE | `/api/v1/courses/<id>/` | `course.edit` | |
+| GET | `/api/v1/courses/subjects/` | kirgan | Fanlar ro'yxati |
+
+## Guruh maydonlari
+
+Guruh maydonlari: `id, teacher, title, subject, subject_label, description, is_active, student_count, my_status, is_language_subject, created_at, lessons_per_week (1-14), monthly_fee, avatar (multipart), kind, payment_day (1-28), payment_reminder_days, unpaid_count, overdue_count`.
+
+## Xatolar
+
+| HTTP | Qachon |
+|---|---|
+| 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
+| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Guruhni faqat egasi o'chira oladi |
+| 404 | Guruh topilmadi |
+
+## Bog'liq hujjatlar
+
+- [Klublar](klublar.md)
+- [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
+- [Xato formati](../../umumiy/xato-formati.md)
+- [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
+- [Modul indeksi](README.md)

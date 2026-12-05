@@ -1,0 +1,43 @@
+# Kanallar
+
+O'qituvchi kanal ochadi, a'zo va guruhlarni boshqaradi.
+
+## Endpointlar
+
+| Method | Yo'l | Kim | So'rov va javob |
+|---|---|---|---|
+| POST | `/api/v1/chat/channels/` | o'qituvchi | `{title, description?, course_ids?, student_ids?}` |
+| PATCH, DELETE | `/api/v1/chat/channels/<id>/` | kanal egasi | PATCH `{title?, description?}`; DELETE kanalni o'chiradi |
+| POST, DELETE | `/api/v1/chat/channels/<id>/image/` | kanal egasi | POST multipart `image`; DELETE rasmni olib tashlaydi |
+| GET, POST | `/api/v1/chat/channels/<id>/members/` | GET: kanal a'zosi; POST: kanal egasi | GET: a'zolar (`?query=`). POST `{course_ids?, student_ids?}` -> `{added}` |
+| DELETE | `/api/v1/chat/channels/<id>/members/<user_id>/` | kanal egasi | |
+| DELETE | `/api/v1/chat/channels/<id>/courses/<course_id>/` | kanal egasi | Guruhni uzish -> `{removed}` |
+
+## Ruxsat
+
+Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik va amal huquqi tekshiriladi. Ota-ona kurs guruhlari chatini ko'rmaydi: unga shaxsiy chat va farzandi orqali a'zo bo'lgan kanallar ochiq. Nima mumkinligini xona va xabardagi `capabilities` dan o'qing, rolga qarab taxmin qilmang.
+
+## A'zolar
+
+Tanlangan guruhlarning o'quvchilari va alohida tanlangan o'quvchilar bilan birga ularning tasdiqlangan ota-onalari ham qo'shiladi. Kanalga bog'langan guruhga yangi o'quvchi qo'shilsa, u avtomatik a'zo bo'ladi.
+
+## Post va izoh
+
+Kanalga postni faqat o'qituvchi yozadi; boshqalar izoh yozishda `thread_root_id` yuboradi (`can_comment`).
+
+## Xatolar
+
+| HTTP | Qachon |
+|---|---|
+| 400 | Nom 1-200 belgi emas; identifikatorlar ro'yxati noto'g'ri |
+| 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
+| 403 | Kanalni faqat o'qituvchi ochadi; kanal, guruh yoki o'quvchi sizniki emas |
+| 404 | A'zo yoki bog'lanish topilmadi |
+
+## Bog'liq hujjatlar
+
+- [Chat WebSocket](../../websocket/chat.md)
+- [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
+- [Xato formati](../../umumiy/xato-formati.md)
+- [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
+- [Modul indeksi](README.md)

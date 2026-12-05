@@ -1,0 +1,33 @@
+# Vazifani topshirish
+
+O'quvchi fayl, matn yoki savollarga javob yuboradi.
+
+## Endpointlar
+
+| Method | Yo'l | Kim | So'rov va javob |
+|---|---|---|---|
+| POST | `/api/v1/homework/assignments/<id>/submit/` | `homework.submit` | multipart `file` yoki `files` (5 tagacha, har biri 25 MB gacha), `comment` (10000 belgigacha), `answers: [{question_id, answer}]` -> `201` |
+
+## Qoidalar
+
+- Topshirish chegarasi: bitta vazifaga soatiga 5 marta, jami soatiga 20 marta.
+- Audio fayl faqat `speaking` ko'nikmasidagi vazifada qabul qilinadi. HEIC rasm JPEG ga o'giriladi.
+- `answers[].answer`: test savolida variant indeksi (yoki indekslar massivi), ochiq savolda matn (10000 belgigacha).
+
+## Xatolar
+
+| HTTP | Qachon |
+|---|---|
+| 400 | Muddat tugagan; fayl ham javob ham yo'q; fayllar soni, turi yoki hajmi mos emas; audio faqat Speaking vazifasida; soatlik chegara; HEIC rasm o'qilmadi; noma'lum savol yoki variant |
+| 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
+| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Guruhga yozilmagansiz |
+| 404 | Vazifa yoki guruh topilmadi |
+
+## Bog'liq hujjatlar
+
+- [Natija va maydonlar](topshiriqlar.md)
+- [Qoralama](qoralama.md)
+- [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
+- [Xato formati](../../umumiy/xato-formati.md)
+- [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
+- [Modul indeksi](README.md)

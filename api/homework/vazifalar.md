@@ -1,0 +1,49 @@
+# Vazifalar
+
+Vazifa ro'yxati, yaratish, ko'rish, tahrirlash va o'chirish.
+
+## Endpointlar
+
+| Method | Yo'l | Kim | So'rov va javob |
+|---|---|---|---|
+| GET | `/api/v1/homework/assignments/` | `homework.view` | Massiv. `?course=` (ixtiyoriy); o'qituvchi: `?status=draft\|active\|published`, `?bank=1`; ota-ona: `?student=` |
+| POST | `/api/v1/homework/assignments/` | o'qituvchi | multipart yoki JSON (quyida) -> `201` |
+| GET | `/api/v1/homework/assignments/<id>/` | `homework.view` | |
+| PATCH | `/api/v1/homework/assignments/<id>/` | guruh o'qituvchisi | Yaratishdagi maydonlar + `remove_voice` |
+| DELETE | `/api/v1/homework/assignments/<id>/` | guruh o'qituvchisi | |
+
+## Yaratish maydonlari
+
+Yaratish maydonlari: `course_id` (bo'sh bo'lsa vazifalar bankiga), `title, description, body, due_at, skill_key, lesson_id, extra_instructions, attachment, voice` (20 MB va 10 daqiqagacha), `voice_duration_ms, status (active \| draft), announce_in_chat, allow_late, ai_check, grading (five \| none), max_score, questions` (JSON, ko'pi bilan 100), `google_form_url`.
+
+- `grading`: `five` (`max_score` = 5) yoki `none` (bahosiz). Eski `hundred` qiymati yuborilsa `five` sifatida saqlanadi.
+
+## Javob maydonlari
+
+Javob maydonlari: `id, status, published, announce_in_chat, allow_late, ai_check, grading, max_score, course_id, course_title, subject, is_bank, source_id, google_form_url, title, description, body, attachment_name, attachment_size, has_attachment, voice, due_at, skill_key, lesson_id, lesson_title, lesson_starts_at, created_at`; savollar bilan: `questions, has_questions, questions_points`.
+
+- O'qituvchi ro'yxatida qo'shimcha: `submissions_count, students_count, submitted_count, pending_review_count, graded_count, student_ids`.
+- O'quvchida: `my_submission`.
+- Ota-onada: `student_id, my_submission, group_stats {average, rank, total}`.
+
+## Baholash tamoyili
+
+AI taklif qilgan bahoni o'qituvchi tasdiqlaydi (faqat test savollaridan iborat vazifa o'zi tasdiqlanadi). Baholash faqat **5 ballik** yoki **bahosiz**.
+
+## Xatolar
+
+| HTTP | Qachon |
+|---|---|
+| 400 | Nom bo'sh; muddat, ko'nikma, holat yoki `grading` noto'g'ri; fayl turi yoki hajmi mos emas; ovoz chegaradan katta; topshiriqlar bor bo'lsa savollar yoki baholash turi o'zgarmaydi; e'lon qilingan vazifa qoralamaga qaytmaydi; darsga faqat tugagan dars bog'lanadi |
+| 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
+| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Faqat guruh o'qituvchisi (o'qituvchi bo'lmaganga javob oddiy `{"detail"}`); vazifani ko'rish huquqi yo'q |
+| 404 | Vazifa yoki guruh topilmadi |
+
+## Bog'liq hujjatlar
+
+- [Fayl, ovoz va rasm](vazifa-fayllari.md)
+- [Guruhlarga berish](guruhlarga-berish.md)
+- [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
+- [Xato formati](../../umumiy/xato-formati.md)
+- [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
+- [Modul indeksi](README.md)
