@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Kodni nusxalash — YolUp</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px;
+         background: #f4f5f8; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1c1e3a; }
+  .card { width: 100%; max-width: 420px; background: #fff; border-radius: 22px; overflow: hidden; text-align: center;
+          box-shadow: 0 12px 40px rgba(37, 44, 97, 0.10); }
+  .head { padding: 30px 24px 22px; background: linear-gradient(180deg, #e4e9ff 0%, #f3f5ff 100%); }
+  .logo { width: 52px; height: 52px; margin: 0 auto; border-radius: 14px; background: #fff; color: #4f63f5; font-size: 28px;
+          font-weight: 800; line-height: 52px; box-shadow: 0 4px 14px rgba(79, 99, 245, 0.18); }
+  h1 { margin: 18px 0 6px; font-size: 21px; font-weight: 800; }
+  .lead { margin: 0; font-size: 14px; line-height: 21px; color: #5b6078; }
+  .body { padding: 24px; }
+  .code { font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #3f51e0; padding: 14px 0 14px 8px; border-radius: 14px;
+          background: #eef1ff; border: 1.5px solid #c9d2ff; font-family: 'SFMono-Regular', Consolas, 'Courier New', monospace;
+          -webkit-user-select: all; user-select: all; }
+  button { width: 100%; margin-top: 18px; padding: 15px 20px; border: 0; border-radius: 999px; background: #4f63f5; color: #fff;
+           font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px rgba(79, 99, 245, 0.35); font-family: inherit; }
+  button.done { background: #1f9d84; box-shadow: 0 8px 20px rgba(31, 157, 132, 0.30); }
+  .status { min-height: 20px; margin: 14px 0 0; font-size: 13px; line-height: 19px; color: #5b6078; }
+  .status.ok { color: #1f7a6d; font-weight: 600; }
+  .bad { display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="head">
+    <div class="logo">Y</div>
+    <h1 id="title">Kodni nusxalash</h1>
+    <p class="lead" id="lead">Kod buferga nusxalanmoqda…</p>
+  </div>
+  <div class="body">
+    <div class="code" id="code">&nbsp;</div>
+    <button type="button" id="copy">Kodni nusxalash</button>
+    <p class="status" id="status"></p>
+  </div>
+</div>
+<script>
+(function () {
+  // Kod havolaning `#` qismida keladi: u serverga yuborilmaydi va loglarda qolmaydi. Faqat raqamlar qabul qilinadi.
+  var raw = decodeURIComponent((location.hash || '').slice(1));
+  var code = /^\d{4,8}$/.test(raw) ? raw : '';
+  var codeBox = document.getElementById('code');
+  var button = document.getElementById('copy');
+  var status = document.getElementById('status');
+  if (!code) {
+    document.getElementById('title').textContent = 'Kod topilmadi';
+    document.getElementById('lead').textContent = "Havola to'liq emas. Kodni xatning o'zidan nusxalang.";
+    codeBox.className += ' bad';
+    button.className += ' bad';
+    return;
+  }
+  codeBox.textContent = code;
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}  // kod brauzer manzil qatorida qolmasin
+
+  function fallbackCopy() {
+    var area = document.createElement('textarea');
+    area.value = code;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    area.setSelectionRange(0, code.length);
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(area);
+    return ok;
+  }
+
+  function copied() {
+    button.textContent = '✓ Nusxalandi';
+    button.className = 'done';
+    document.getElementById('lead').textContent = "Kod nusxalandi. YolUp'ga qaytib, kod maydoniga joylang.";
+    status.textContent = '';
+    status.className = 'status ok';
+  }
+
+  function failed() {
+    document.getElementById('lead').textContent = 'Nusxalash uchun tugmani bosing.';
+    status.textContent = '';
+  }
+
+  function copy(fromClick) {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(code).then(copied, function () {
+        if (fallbackCopy()) { copied(); } else if (fromClick) {
+          status.textContent = 'Brauzer ruxsat bermadi — kodni bosib turing va nusxalang.';
+        } else { failed(); }
+      });
+    } else if (fallbackCopy()) {
+      copied();
+    } else if (fromClick) {
+      status.textContent = 'Brauzer ruxsat bermadi — kodni bosib turing va nusxalang.';
+    } else {
+      failed();
+    }
+  }
+
+  button.addEventListener('click', function () { copy(true); });
+  copy(false);  // ko'p brauzerlarda (Chrome, Android) sahifa ochilishi bilan nusxalanadi; Safari tugmani bosishni talab qiladi
+})();
+</script>
+</body>
+</html>

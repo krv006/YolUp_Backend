@@ -58,15 +58,20 @@
                     style="padding:14px 22px 14px 34px;border:1.5px dashed #9fb0ff;border-radius:14px;background:#eef1ff;font-size:34px;line-height:42px;font-weight:800;letter-spacing:12px;color:#3f51e0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-user-select:all;-moz-user-select:all;user-select:all;">{{ code }}</td>
               </tr>
             </table>
-            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:12px auto 0;">
+            {% comment %}Emailda JavaScript ishlamaydi: "Nusxalash" tugmasi /api/copy-code/#<kod> sahifasini ochadi va u kodni buferga
+                 o'zi nusxalaydi (kod `#` qismida — serverga yuborilmaydi). Havola bo'lmasa (PUBLIC_BASE_URL/DOMAIN yo'q) tugma chiqmaydi.{% endcomment %}
+            {% if copy_url %}
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:14px auto 0;">
               <tr>
-                <td style="padding:7px 16px;border-radius:999px;background:#4f63f5;color:#ffffff;font-size:12px;line-height:16px;font-weight:700;">
-                  &#128203;&nbsp; Nusxalash
+                <td align="center" style="border-radius:999px;background:#4f63f5;box-shadow:0 6px 16px rgba(79,99,245,0.30);">
+                  <a href="{{ copy_url }}" target="_blank"
+                     style="display:inline-block;padding:10px 26px;font-size:14px;line-height:18px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">&#128203;&nbsp; Nusxalash</a>
                 </td>
               </tr>
             </table>
+            {% endif %}
             <p style="margin:8px 0 0;font-size:12px;line-height:17px;color:#8a8fa6;">
-              Kodni nusxalash uchun ustiga ikki marta bosing, telefonda esa bosib turing va &laquo;Nusxalash&raquo; ni tanlang.
+              {% if copy_url %}Tugmani bosing yoki kodni bosib turib nusxalang.{% else %}Kodni nusxalash uchun ustiga ikki marta bosing (telefonda bosib turing).{% endif %}
             </p>
 
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:18px auto 0;">

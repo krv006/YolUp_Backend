@@ -351,6 +351,9 @@ GEOIP_CITY_DB = os.getenv('GEOIP_CITY_DB', '')
 INVITE_BASE_URL = os.getenv('INVITE_BASE_URL', 'https://yolup.uz')
 # Email xatlari: logo rasmi (bo'sh — logo o'rniga "Y" belgisi)
 EMAIL_LOGO_URL = os.getenv('EMAIL_LOGO_URL', '')
+# Backend'ning ochiq manzili (email'dagi "Nusxalash" tugmasi /api/copy-code/ ga olib boradi). Bo'sh bo'lsa `.env` dagi DOMAIN dan;
+# ikkalasi ham bo'lmasa tugma chiqmaydi (kod xatning o'zidan belgilab nusxalanadi).
+PUBLIC_BASE_URL = (os.getenv('PUBLIC_BASE_URL') or (f"https://{os.getenv('DOMAIN')}" if os.getenv('DOMAIN') else '')).rstrip('/')
 OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4o-mini')
 # Uy vazifasini AI bilan oldindan baholash uchun alohida (kuchliroq) model; bo'sh bo'lsa OPENAI_MODEL ishlatiladi.
 # Boshqa AI funksiyalar (AI test, IELTS) arzon modelda qoladi.
