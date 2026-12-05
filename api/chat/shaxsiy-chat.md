@@ -8,7 +8,7 @@ O'qituvchilar ro'yxati, so'rov yuborish, chat ochish va so'rovga javob.
 |---|---|---|---|
 | GET | `/api/v1/chat/rooms/teachers/` | `chat.use` | Yozish mumkin bo'lgan o'qituvchilar |
 | POST | `/api/v1/chat/rooms/direct/request/` | o'quvchi yoki ota-ona | `{teacher}` (id yoki login). Ota-ona faqat farzandining o'qituvchilariga yozadi |
-| POST | `/api/v1/chat/rooms/direct/open/` | o'qituvchi | `{user_id}`: o'z o'quvchisi yoki uning ota-onasi |
+| POST | `/api/v1/chat/rooms/direct/open/` | o'qituvchi | `{user_id}`: o'z o'quvchisi (guruhiga qo'shilgan yoki qo'shilish uchun tasdiq kutayotgan) yoki uning tasdiqlangan ota-onasi |
 | POST | `/api/v1/chat/rooms/direct/respond/` | shu chat o'qituvchisi | `{room_id, action: accept \| block}` |
 
 ## Real vaqtda
@@ -23,7 +23,7 @@ So'rov yuborilganda, o'qituvchi chat ochganda va so'rovga javob berganda ikkala 
 |---|---|---|
 | `direct_request` | O'quvchi yoki ota-ona yangi so'rov yubordi (yoki bloklangan chatga qayta yubordi) | O'qituvchi ro'yxatiga xonani qo'shadi, so'rovlar sonini oshiradi |
 | `direct_open` | O'qituvchi yangi chat ochdi yoki yopiq chatni ochdi | O'quvchi yoki ota-ona ro'yxatiga xonani qo'shadi |
-| `direct_accept` | O'qituvchi so'rovni qabul qildi | O'quvchi tomonda yozish maydoni ochiladi |
+| `direct_accept` | O'qituvchi so'rovni qabul qildi yoki kutayotgan/bloklangan chatga xabar yozdi | O'quvchi tomonda yozish maydoni ochiladi |
 | `direct_block` | O'qituvchi chatni blokladi | Yozish maydoni yopiladi |
 
 Xona ro'yxatda bo'lsa `id` bo'yicha almashtiriladi, bo'lmasa qo'shiladi. Takroriy so'rov (holat o'zgarmagan) hodisa yubormaydi.
@@ -41,6 +41,12 @@ Shu hodisalar bildirishnomalar ro'yxatiga ham yoziladi (web push va mobil push b
 - `link_type: "chat_room"`, `link_id` — xona id. `data`: `{room_id, reason, user_id}` (`user_id` — amalni bajargan odam).
 - Bloklash uchun bildirishnoma yo'q. Takroriy so'rov va allaqachon ochiq chatni qayta qabul qilish yangi bildirishnoma yaratmaydi.
 - Foydalanuvchi turini `muted_kinds` ga qo'shsa, unga bu bildirishnoma kelmaydi (chat baribir yaratiladi).
+
+## Kim kimga yozadi
+
+- O'qituvchi o'z o'quvchisiga so'rovsiz yozadi. "O'z o'quvchisi" — o'qituvchining guruhiga qo'shilgan har qanday o'quvchi: o'qituvchi qo'shgani, taklif havolasi orqali kirgani va havola tasdiq talab qilsa, tasdiq kutayotgani ham. Guruhdan rad etilgan o'quvchi kirmaydi.
+- O'qituvchi kutayotgan (`pending`) yoki o'zi bloklagan (`blocked`) shaxsiy chatga xabar yuborsa, chat ochiladi (`active`) va xabar yuboriladi. Alohida "qabul qilish" shart emas. Spam chat yopiqligicha qoladi.
+- O'quvchi yoki ota-ona kutayotgan chatga yoza olmaydi (`403`), o'qituvchi javob berishini kutadi.
 
 ## Ruxsat
 

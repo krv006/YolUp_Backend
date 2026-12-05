@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-05 | O'qituvchi guruhiga qo'shilgan har qanday o'quvchiga yozadi (tasdiq kutayotgan ham); yozsa kutayotgan chat ochiladi | main | [ochish](changelog/2026-12-05-oqituvchi-guruhdagi-oquvchiga-yozadi.md) |
 | 2026-12-05 | Bir nechta GET bitta so'rovda (`POST /api/v1/batch/`), `X-Client-Page` sarlavhasi | main | [ochish](changelog/2026-12-05-batch-va-client-page.md) |
 | 2026-12-05 | CSV, XLSX, TXT, DOCX chat ichida ko'rinadi (`preview_url`) | main | [ochish](changelog/2026-12-05-chat-fayl-korish.md) |
 | 2026-12-05 | "Hozir onlayn" noto'g'ri qolib ketishi tuzatildi: uzilgan ulanish 75 soniyada hisobdan chiqadi | main | [ochish](changelog/2026-12-05-onlayn-holat-ijara.md) |
