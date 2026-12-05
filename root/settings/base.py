@@ -49,6 +49,8 @@ MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'apps.core.middleware.RequestIDMiddleware',
+    # har so'rov uchun bitta qator: logs/access.log (metod, yo'l, status, ms, foydalanuvchi, request id)
+    'apps.core.access_log.AccessLogMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     # `Accept-Language` sarlavhasini o'qib, so'rov davomida faol tilni
     # (uz/ru/en) yoqadi — barcha `gettext_lazy`/`_()` bilan o'ralgan matnlar
@@ -253,7 +255,7 @@ CORS_ALLOW_CREDENTIALS = True
 # preflight bosqichida to'xtatadi (katta fayl yuklash shu domenga to'g'ridan-to'g'ri ketadi).
 from corsheaders.defaults import default_headers  # noqa: E402
 
-CORS_ALLOW_HEADERS = (*default_headers, 'x-request-id')
+CORS_ALLOW_HEADERS = (*default_headers, 'x-request-id', 'x-client-page')  # x-client-page: frontend sahifa nomi (access log)
 CORS_EXPOSE_HEADERS = ['x-request-id']
 
 CSRF_TRUSTED_ORIGINS = [
@@ -438,6 +440,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # ─── Logging — konsol + FAYLLAR (logs/ papkasi, rotatsiya bilan) ───
 #   logs/app.log     — barcha INFO+ (so'rovlar, servislar)
 #   logs/errors.log  — faqat WARNING/ERROR (tez diagnostika uchun)
+#   logs/access.log  — har bir HTTP so'rov (apps.core.access_log), sekin so'rovlar WARNING
 # Har fayl 5 MB gacha, 5 tadan zaxira (jami ~50 MB chegara).
 LOG_DIR = BASE_DIR / 'logs'
 LOG_DIR.mkdir(exist_ok=True)
@@ -458,6 +461,15 @@ LOGGING = {
             'filename': str(LOG_DIR / 'app.log'),
             'maxBytes': 5 * 1024 * 1024,
             'backupCount': 5,
+            'encoding': 'utf-8',
+            'formatter': 'app',
+            'level': 'INFO',
+        },
+        'file_access': {
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': str(LOG_DIR / 'access.log'),
+            'maxBytes': 20 * 1024 * 1024,
+            'backupCount': 10,
             'encoding': 'utf-8',
             'formatter': 'app',
             'level': 'INFO',
@@ -484,6 +496,12 @@ LOGGING = {
         },
         'apps': {
             'handlers': ['console', 'file_app', 'file_errors'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'apps.access': {
+            # konsolga emas (docker log shovqini): alohida fayl; sekin/xato so'rovlar errors.log ga ham
+            'handlers': ['file_access', 'file_errors'],
             'level': 'INFO',
             'propagate': False,
         },

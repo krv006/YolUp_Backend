@@ -57,7 +57,37 @@ class JWTAuthMiddleware:
         raw = (params.get('token') or [''])[0]
         scope['user'] = await _user_from_token(raw) if raw else AnonymousUser()
         scope['session_id'] = _sid_from_token(raw) if raw and scope['user'].is_authenticated else ''
-        return await self.inner(scope, receive, send)
+        if scope.get('type') != 'websocket':
+            return await self.inner(scope, receive, send)
+        return await _logged(self.inner, scope, receive, send)
+
+
+async def _logged(inner, scope, receive, send):
+    """WS ulanishi uchun access log (logs/access.log): ulanish tugaganda bitta qator — yo'l, foydalanuvchi, qabul
+    qilindimi, yopilish kodi va davomiyligi. Token yozilmaydi."""
+    import logging
+    import time
+
+    state = {'accepted': False, 'code': None}
+    started = time.monotonic()
+
+    async def watching_send(message):
+        kind = message.get('type')
+        if kind == 'websocket.accept':
+            state['accepted'] = True
+        elif kind == 'websocket.close':
+            state['code'] = message.get('code', 1000)
+        await send(message)
+
+    try:
+        return await inner(scope, receive, watching_send)
+    finally:
+        user = scope.get('user')
+        logging.getLogger('apps.access').info(
+            'WS %s %s %ds user=%s close=%s',
+            scope.get('path', ''), 'accepted' if state['accepted'] else 'rejected', time.monotonic() - started,
+            user.pk if user is not None and user.is_authenticated else '-', state['code'] or '-',
+        )
 
 
 class SessionBoundMixin:
