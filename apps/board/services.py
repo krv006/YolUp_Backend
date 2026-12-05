@@ -486,6 +486,56 @@ def erase_strokes(*, user: User, lesson_id, sheet_index: int, stroke_ids: list, 
     return removed
 
 
+MAX_REPLACE_PIECES = 64
+
+
+@transaction.atomic
+def replace_stroke(*, user: User, lesson_id, sheet_index, stroke_id, pieces) -> list:
+    """Qisman o'chirish (silgich chiziqning o'rtasidan o'tdi): bitta qo'lda chizilgan chiziq qolgan bo'laklariga
+    almashtiriladi — bitta tranzaksiyada va bitta `board_replace` WS hodisasi bilan (o'chirish + N ta qo'shish emas,
+    shuning uchun boshqalarda "miltillash" bo'lmaydi). Bo'laklar asl chiziqning joyiga (qatlam tartibi saqlanadi), uning
+    muallifi va shaffofligi bilan yoziladi. `pieces: []` — chiziq butunlay o'chdi. O'chirish jurnaliga (`BoardErase`)
+    yozilmaydi: bu tahrir, sababli o'chirish emas. Ruxsat — `erase` bilan bir xil."""
+    lesson = _get_lesson(lesson_id)
+    if not can_draw(user, lesson):
+        raise PermissionDenied(_("O'chirish uchun ruxsat yo'q."))
+    if not isinstance(pieces, list):
+        raise ValidationError({'pieces': _("'pieces' ro'yxat bo'lishi kerak.")})
+    if len(pieces) > MAX_REPLACE_PIECES:
+        raise ValidationError({'pieces': _("Bo'laklar juda ko'p.")})
+    try:
+        sheet = BoardSheet.objects.select_for_update().get(lesson=lesson, index=int(sheet_index or 0))
+    except (BoardSheet.DoesNotExist, TypeError, ValueError):
+        raise NotFound(_('Sheet topilmadi.'))
+    position = next((i for i, item in enumerate(sheet.strokes) if item.get('id') == stroke_id), None)
+    if position is None:
+        raise NotFound(_('Element topilmadi.'))
+    original = sheet.strokes[position]
+    if original.get('type') or 'points' not in original:
+        raise ValidationError({'stroke_id': _("Faqat qo'lda chizilgan chiziqni bo'laklash mumkin.")})
+    if len(sheet.strokes) - 1 + len(pieces) > MAX_STROKES_PER_SHEET:
+        raise ValidationError(_("Bu sheet to'ldi — yangisini oching."))
+    new = []
+    for piece in pieces:
+        if not isinstance(piece, dict):
+            raise ValidationError({'pieces': _("Har bo'lak obyekt bo'lishi kerak.")})
+        clean = _validate_stroke({
+            'color': original.get('color'), 'width': original.get('width'), 'opacity': original.get('opacity', 1),
+            **{key: piece[key] for key in ('points', 'color', 'width') if key in piece},
+        })
+        clean['id'] = uuid.uuid4().hex[:12]
+        clean['by'] = original.get('by', '')
+        if original.get('by_id'):
+            clean['by_id'] = original['by_id']
+        new.append(clean)
+    strokes = list(sheet.strokes)
+    strokes[position:position + 1] = new
+    sheet.strokes = strokes
+    sheet.save(update_fields=['strokes', 'updated_at'])
+    transaction.on_commit(lambda: realtime.broadcast_replace(lesson.id, sheet.index, stroke_id, new))
+    return new
+
+
 @transaction.atomic
 def grant_draw(*, teacher: User, lesson_id, student_id) -> bool:
     lesson = _get_lesson(lesson_id)

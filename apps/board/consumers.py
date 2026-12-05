@@ -13,6 +13,8 @@ Server -> client (barcha ishtirokchilarga):
     {"type": "stroke", "sheet": 0, "stroke": {...}}     — yangi element
     {"type": "attention", "check": {"id", "due_at"}}      — faqat shu o'quvchiga: "Siz shu yerdamisiz?" vaqti keldi
     {"type": "stroke_updated", "sheet": 0, "stroke": {...}}  — element o'zgardi (id bo'yicha to'liq almashtiriladi)
+    {"type": "board_replace", "sheet": 0, "stroke_id": "...", "pieces": [{...}, ...]}  — qisman o'chirish: `stroke_id`
+        o'rniga (shu joyga) `pieces` qo'yiladi; `pieces: []` — chiziq butunlay o'chdi
     {"type": "erase", "sheet": 0, "stroke_ids": [...], "by", "reason"}
     {"type": "sheet", "index": 2}                        — yangi sheet
     {"type": "error", "detail": "..."}                   — faqat yuboruvchiga
@@ -20,9 +22,9 @@ Server -> client (barcha ishtirokchilarga):
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
-from .realtime import group_name, user_group_name
-
 from apps.chat.ws_auth import SessionBoundMixin
+
+from .realtime import group_name, user_group_name
 
 
 class BoardConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
@@ -48,17 +50,17 @@ class BoardConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
         self.user_group = user_group_name(lesson_id, user.id)  # shaxsiy hodisalar (masalan diqqat tekshiruvi)
         await self.channel_layer.group_add(self.group, self.channel_name)
         await self.channel_layer.group_add(self.user_group, self.channel_name)
+        await self.join_session_group()
         await self.accept()
 
-        await self.join_session_group()
     async def disconnect(self, code):
         if hasattr(self, 'group'):
             await self.channel_layer.group_discard(self.group, self.channel_name)
         if hasattr(self, 'user_group'):
             await self.channel_layer.group_discard(self.user_group, self.channel_name)
+        await self.leave_session_group()
 
     async def receive_json(self, content, **kwargs):
-        await self.leave_session_group()
         if content.get('type') == 'update':
             error = await self._update_stroke(
                 self.scope['user'], content.get('sheet', 0), content.get('stroke_id'),

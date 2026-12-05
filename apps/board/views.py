@@ -98,6 +98,22 @@ class EraseView(APIView):
         return Response({'removed': removed})
 
 
+class ReplaceView(APIView):
+    """Qisman o'chirish: `{sheet, stroke_id, pieces: [{points, color, width}, ...]}` -> `{"pieces": [...]}` (yangi id'lar bilan).
+    Hamma ishtirokchilarga bitta `{"type": "board_replace", "sheet", "stroke_id", "pieces"}` WS hodisasi ketadi."""
+
+    permission_classes = [RequirePerm('room.token')]
+
+    def post(self, request, lesson_id):
+        pieces = services.replace_stroke(
+            user=request.user, lesson_id=lesson_id,
+            sheet_index=request.data.get('sheet', 0),
+            stroke_id=str(request.data.get('stroke_id') or ''),
+            pieces=request.data.get('pieces'),
+        )
+        return Response({'pieces': pieces})
+
+
 class GrantView(APIView):
     permission_classes = [RequirePerm('room.moderate')]
 

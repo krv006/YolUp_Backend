@@ -62,6 +62,11 @@ def broadcast_erase(lesson_id, sheet_index: int, stroke_ids: list, by: str, reas
     })
 
 
+def broadcast_replace(lesson_id, sheet_index: int, stroke_id: str, pieces: list) -> None:
+    """Qisman o'chirish: `stroke_id` olib tashlanadi va o'rniga `pieces` (to'liq elementlar, yangi `id` lar bilan) qo'yiladi."""
+    _send(lesson_id, {'type': 'board_replace', 'sheet': sheet_index, 'stroke_id': stroke_id, 'pieces': pieces})
+
+
 def broadcast_sheet(lesson_id, index: int, title: str = '') -> None:
     _send(lesson_id, {'type': 'sheet', 'index': index, 'title': title})
 
