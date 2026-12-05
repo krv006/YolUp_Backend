@@ -1,4 +1,6 @@
 from django.core.cache import cache
+from django.shortcuts import render
+from django.views.decorators.cache import never_cache
 from django.db import connection
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -29,3 +31,13 @@ class HealthView(APIView):
             {'status': 'ok' if status_code == 200 else 'degraded', 'db': db_ok, 'cache': cache_ok},
             status=status_code,
         )
+
+
+@never_cache
+def copy_code_page(request):
+    """GET /api/copy-code/#<kod> — tasdiqlash kodi xatidagi "Kodni nusxalash" tugmasi ochadigan sahifa: kodni buferga o'zi nusxalaydi.
+    Kod havolaning `#` qismida — u serverga umuman kelmaydi (loglarda qolmaydi), shuning uchun sahifa hech qanday ma'lumot saqlamaydi."""
+    response = render(request, 'emails/copy_code.html')
+    response['Referrer-Policy'] = 'no-referrer'
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    return response

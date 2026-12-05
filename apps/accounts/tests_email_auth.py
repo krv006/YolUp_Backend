@@ -57,6 +57,37 @@ class RegisterEmailTests(EmailCase):
         user = User.objects.get(username='ali01')
         self.assertEqual((user.email, user.email_verified), (EMAIL, True))
 
+    @override_settings(HELP_CENTER_URL='https://app.example.uz/help', PUBLIC_BASE_URL='https://api.example.uz')
+    def test_code_mail_has_a_styled_html_version_and_a_plain_text_fallback(self):
+        self.assertEqual(self.post('register/email/request', {'email': EMAIL}).status_code, 200)
+        message = mail.outbox[-1]
+        code = mailed_code()
+        html, mime = message.alternatives[0]
+        self.assertEqual(mime, 'text/html')
+        self.assertIn('YolUp&#x27;ga xush kelibsiz!', html)  # sarlavha maqsadga qarab (ro'yxatdan o'tish)
+        self.assertEqual(re.findall(r'class="digit"[^>]*>(\d)</td>', html), list(code))  # har raqam alohida katakda
+        self.assertIn('Kod 2 daqiqa davomida amal qiladi', html)
+        # "Kodni nusxalash" — kodni o'zi nusxalaydigan sahifaga; kod `#` dan keyin (serverga yuborilmaydi)
+        self.assertIn(f'href="https://api.example.uz/api/copy-code/#{code}"', html)
+        self.assertTrue(message.subject.startswith(f'{code} '))  # Gmail/iPhone "Nusxalash" tugmasi uchun
+        self.assertIn('href="https://app.example.uz/help"', html)
+        self.assertNotIn('<', message.body)  # oddiy matnli varianti HTML'siz
+
+    @override_settings(PUBLIC_BASE_URL='')
+    def test_without_a_public_url_the_code_is_selectable_in_the_mail(self):
+        self.assertEqual(self.post('register/email/request', {'email': EMAIL}).status_code, 200)
+        code = mailed_code()
+        html = mail.outbox[-1].alternatives[0][0]
+        self.assertNotIn('copy-code', html)
+        self.assertRegex(html, rf'user-select:all;[^>]*>{code}</span>')  # bir bosishda butun kod belgilanadi
+
+    def test_copy_page_is_public_and_keeps_nothing(self):
+        resp = self.client.get('/api/copy-code/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('navigator.clipboard', resp.content.decode())
+        self.assertEqual((resp['Referrer-Policy'], resp['X-Robots-Tag']), ('no-referrer', 'noindex, nofollow'))
+        self.assertIn('no-store', resp['Cache-Control'])
+
     def test_email_is_lowercased_and_trimmed(self):
         token = self.verified_token(' Ali@Example.COM ')
         resp = self.post('register', self.register_payload(email='ALI@example.com', email_token=token))

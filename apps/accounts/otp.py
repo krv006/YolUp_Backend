@@ -74,10 +74,10 @@ def issue_email(*, scope: str, email: str, payload: dict | None = None, silent: 
     elif in_background:
 
         def deliver(code):
-            background.run(mailer.send_email, address, *mailer.code_text(code))
+            background.run(mailer.send_email, address, *mailer.code_email(code, purpose=scope, minutes=CODE_TTL // 60))
     else:
         def deliver(code):
-            mailer.send_email(address, *mailer.code_text(code))
+            mailer.send_email(address, *mailer.code_email(code, purpose=scope, minutes=CODE_TTL // 60))
     return _issue(scope=scope, norm=address, payload=payload, deliver=deliver)
 
 
