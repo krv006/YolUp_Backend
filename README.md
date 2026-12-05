@@ -105,7 +105,6 @@ cp .env.example .env
 docker compose up -d          # Postgres + Redis + LiveKit
 
 # 3. Migratsiya va server
-python manage.py makemigrations
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
@@ -127,4 +126,5 @@ python scripts/smoke_test.py
   kuzatadi; bola istalgan payt uzadi (prototipdagi Tahlil oqimi).
 - **Self-hosted LiveKit:** birlik iqtisodi + data localization talabi
   (Tanqidiy Tahlil v4, 5- va 7-bo'limlar).
-- **Migratsiyalar git'da yo'q:** har muhitda `makemigrations` qilinadi.
+- **Migratsiyalar git'da saqlanadi:** model o'zgarsa `makemigrations` qilib,
+  migratsiya faylini commit qiling (CI buni tekshiradi). Serverda faqat `migrate`.

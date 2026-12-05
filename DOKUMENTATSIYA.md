@@ -102,7 +102,7 @@ loyihada rivojlantiriladi va shu API'ni chaqiradi.
 |---|---|
 | Backend | Django 6 + DRF + SimpleJWT (ASGI) |
 | Real-time (chat + doska) | Django Channels 4 + Redis channel layer (WebSocket) |
-| Video darslar | LiveKit (self-hosted, WebRTC) + Egress (dars yozuvi MP4) |
+| Video darslar | LiveKit (self-hosted, WebRTC); dars yozuvi o'qituvchi brauzerida, serverda `ffmpeg` bilan birlashtirish va MP4 |
 | DB / Cache | PostgreSQL 17 / Redis 7 (dev'da sqlite/in-memory fallback) |
 | Admin panel | Django admin + **Jazzmin** (Fokus brendi, ikonkalar) |
 | Loglar | Fayl rotatsiya: `logs/app.log`, `logs/errors.log` (`make applog/errlog`) |
@@ -118,7 +118,9 @@ Internet ──443──> Caddy (TLS avto, Let's Encrypt)
                    ├── /livekit              -> livekit:7880 (WebRTC signaling)
                    └── /                     -> 302 /api/docs/
 Internet ──7881/tcp, 7882/udp──> LiveKit (WebRTC media, UDP mux — bitta port)
-egress (konteyner) ──> darsni MP4 ga yozadi -> recordings volume -> backend auth stream
+o'qituvchi brauzeri ──> video/audio bo'laklari -> backend -> recordings volume -> imzolangan stream
+cron (konteyner) ──> run_scheduler (davriy ishlar)
+transcoder (konteyner) ──> yozuvlarni MP4 ga o'giradi (convert_recordings)
 test-admin-api.navigocrm.com ──> navigo tarmog'idagi nginx (boshqa loyiha, shu Caddy orqali)
 ```
 
@@ -135,7 +137,7 @@ Kod qatlamlari (ARCHITECTURE.md qoidasi): `views.py` yupqa → biznes-logika
 | `apps/live` | LiveKit token, avtomatik davomat (kirdi/chiqdi), "Siz shu yerdamisiz?" diqqat tekshiruvi (random, 15s), fokus jurnali (oynadan chiqib-kirish) | `/api/v1/live/*` |
 | `apps/chat` | Telegram uslubi: har kurs = guruh chat; direct faqat o'qituvchi↔o'quvchi (1 martalik so'rov → qabul/block); real-time WebSocket | `/api/v1/chat/*`, `ws /ws/chat/<room_id>/` |
 | `apps/board` | Jonli dars doskasi, **real-time WebSocket** (polling yo'q): qalam, marker (shaffof), chiziq/strelka, to'rtburchak, ellips, matn — bari saqlanadi va PDF'ga tushadi; bir nechta sheet; o'chirish SABABI majburiy (jurnal); dars tugagach PDF → kurs chatiga. **Matematik rejim FAQAT matematika kurslarida** (`math_enabled`): MathLive LaTeX bloklari + SymPy yechuvchi | `/api/v1/board/<lesson_id>/*`, `ws /ws/board/<lesson_id>/` |
-| `apps/homework` | Uy vazifasi: o'qituvchi vazifani rich-matn (sanitized HTML) yoki fayl (Word/PDF/rasm) bilan beradi, muddat qo'yadi; o'quvchi PDF/rasm/DOCX (Speaking'da audio) topshiradi; o'qituvchi ballni o'zi qo'yib tasdiqlaydi (AI tekshiruv olib tashlangan); statistika, kech topshirish belgisi | `/api/v1/homework/*` |
+| `apps/homework` | Uy vazifasi: o'qituvchi vazifani rich-matn (sanitized HTML) yoki fayl (Word/PDF/rasm) bilan beradi, muddat qo'yadi; o'quvchi fayl (PDF/rasm/DOCX, Speaking'da audio), matn yoki savollarga javob topshiradi; tashqi AI-home-checker xizmati baho taklif qiladi, o'qituvchi tasdiqlaydi (5 ballik yoki bahosiz); statistika, kech topshirish belgisi | `/api/v1/homework/*` |
 | `apps/core` | UUID+timestamp baza modellari, soft-delete, RBAC, audit log, yagona xato formati | — |
 
 #### 4. Rollar (RBAC qisqacha)
@@ -191,10 +193,11 @@ Texnik: Channels 4, JWT query-param auth (`apps/chat/ws_auth.py`), xona guruhi
 
 #### 6. Uy vazifasi oqimi
 
-1. O'qituvchi vazifa beradi (rich matn `nh3` bilan sanitize, ixtiyoriy fayl, muddat, til fanlari uchun skill: writing/reading/listening/speaking)
-2. O'quvchi fayl topshiradi → `Submission(status=pending_review)` → o'qituvchiga bildirishnoma
-3. O'qituvchi ballni (0-100) o'zi qo'yib tasdiqlaydi → `status=done`, natija o'quvchi/ota-onaga ochiladi
-4. AI (Gemini) tekshiruv loyihadan olib tashlangan (2026-10) — AI kerak bo'lsa alohida tayyor repolar ishlatiladi
+1. O'qituvchi vazifa beradi (rich matn `nh3` bilan sanitize, ixtiyoriy fayl va savollar, muddat, til fanlari uchun skill: writing/reading/listening/speaking; baholash `five` yoki `none`; `ai_check` sukut bo'yicha yoqilgan)
+2. O'quvchi fayl, matn yoki savollarga javob topshiradi. Test savollari darhol baholanadi; vazifada ochiq savol bo'lmasa natija o'zi tasdiqlanadi (`done`)
+3. AI yoqilgan va xizmat sozlangan bo'lsa: `status=checking` → natijani `sync_homework_ai` (cron) olib keladi → `pending_review`, o'qituvchiga AI taklif qilgan baho bilan. AI o'chiq, javob bermasa yoki 15 daqiqada ulgurmasa — qo'lda baholash (`pending_review`)
+4. O'qituvchi 1-5 baho qo'yib tasdiqlaydi (bahosiz vazifada faqat izoh) → `status=done`, natija o'quvchi/ota-onaga ochiladi. Qayta topshirishni so'rashi ham mumkin (`resubmit_requested`)
+5. AI baholash backend ichida emas: tashqi AI-home-checker xizmati (`apps/homework/ai_client.py`, `deploy/ai-home-checker/`)
 
 #### 7. Muhit o'zgaruvchilari (asosiylari)
 
@@ -235,7 +238,8 @@ python manage.py test apps.chat apps.board apps.homework
 Qamrov: chat (REST + 5 WS testi), doska (ruxsat/o'chirish sababi/PDF/shakllar/
 MathLive cheklovi + 4 WS testi), homework (AI mock, RBAC, fayllar, statistika),
 davomat + fokus tahlili, video yozuv (nom/chat/stream/ruxsat), login jurnali.
-AI/egress chaqiruvlari testlarda mock yoki o'chirilgan — tashqi servis kerak emas.
+AI va boshqa tashqi chaqiruvlar testlarda mock yoki o'chirilgan — tashqi servis kerak emas.
+Yozuvni birlashtirish/o'girish testlari uchun tizimda `ffmpeg` va `mkvtoolnix` kerak.
 
 Prod'ga o'xshash muhitda (DEBUG=False + manifest static) lokal tekshirish:
 `DJANGO_SETTINGS_MODULE=root.settings.stagetest python manage.py runserver`
@@ -254,14 +258,16 @@ Prod'ga o'xshash muhitda (DEBUG=False + manifest static) lokal tekshirish:
 - ⚠️ Skrinshot/screenrecord taqiqlash — brauzerda IMKONSIZ; yechim: desktop app
   (Electron `setContentProtection`) yoki mobil ilova (`FLAG_SECURE`) — reja
 - ⚠️ Qo'shimcha ekran taqiqlash — brauzerda imkonsiz; desktop app'da amaliy hal bo'ladi
-- ✅ Dars video yozuvi (LiveKit Egress): o'qituvchi darsga HAR kirganda
-  kafolatlanadi (boshlaydi yoki aktiv egress'ni topib oladi — restart/qayta
-  kirishga chidamli); holatlar: `pending → recording → completed/failed`,
-  xato matnlari o'zbekcha; e'lon chatga faqat haqiqiy yozuvda tushadi;
-  tugatishda o'qituvchi nom beradi (`finish` -> `recording_title`) va yozuv guruh
-  chatga e'lon qilinadi (`/recordings/<lesson_id>`); fayl FAQAT platformada
-  ochiladi — muddatli imzolangan stream (3 soat), inline pleer, doimiy/ochiq URL
-  yo'q, yuklab olish taklif qilinmaydi. Endpointlar:
+- ✅ Dars video yozuvi: video va audio o'qituvchi brauzerida yoziladi va
+  bo'lak-bo'lak yuklanadi (`POST .../recording/video/`, `.../recording/audio/`,
+  har biriga `.../finalize/`); server ularni `ffmpeg` bilan birlashtiradi, keyin
+  MP4 nusxa tayyorlanadi (LiveKit Egress ishlatilmaydi). Holatlar:
+  `pending → recording → merging → completed/failed`, xato matnlari o'zbekcha;
+  tugatishda o'qituvchi nom beradi (`finish` -> `recording_title`), yozuv tayyor
+  bo'lgach guruh chatga e'lon qilinadi (`/recordings/<lesson_id>`, o'qituvchi buni
+  o'chirib qo'yib, keyin `.../recording/share/` bilan yuborishi mumkin); fayl FAQAT
+  platformada ochiladi — muddatli imzolangan stream (3 soat), inline pleer,
+  doimiy/ochiq URL yo'q, yuklab olish taklif qilinmaydi. Endpointlar:
   `GET /lessons/<id>/recording/` (holat+stream_url), `.../recording/stream/?t=`,
   `DELETE /lessons/<id>/recording/` (o'qituvchi)
 - ✅ Login jurnali: har login IP + qurilma (User-Agent) bilan yoziladi,
@@ -275,8 +281,8 @@ Prod'ga o'xshash muhitda (DEBUG=False + manifest static) lokal tekshirish:
   publisher o'chiradi) — frontend Room sozlamalari, tayyor kod README'da
 - **Layout:** spiker katta / qolganlar thumbnail — grid emas (shunda yuqoridagilar
   maksimal ishlaydi)
-- **Server tomonda:** egress 720p/30 preset (CPU ~2x kam), egress konteyneriga
-  `cpus:2, mem_limit:2g` chegara, bo'sh xona 5 daqiqada yopiladi
+- **Server tomonda:** MP4 ga o'girish alohida `transcoder` konteynerida, CPU
+  chegarasi bilan (`TRANSCODER_CPUS`, standart 2); bo'sh xona 5 daqiqada yopiladi
   (`empty_timeout`), Redis `maxmemory 256mb volatile-ttl`
 
 #### 12. Keyingi qadamlar
@@ -394,16 +400,13 @@ root/settings/
 | Ehtiyoj | Qayerga qo'shiladi |
 |---|---|
 | To'lov (Click/Payme) | `apps/payments` — service qatlami tayyor naqsh |
-| OTP (Eskiz SMS) | `apps/accounts/services.py` + `auth` throttle scope bor |
-| Chat | LiveKit data channels yoki `apps/chat` (WebSocket/Channels) |
-| Fokus hodisalari | `apps/focus` — exit_log FRD moduli, Attendance naqshida |
-| Celery (hisobot, eslatma) | Redis allaqachon compose'da |
+| Yangi davriy ish (hisobot, eslatma) | management command + `run_scheduler` dagi `JOBS` (Celery ishlatilmaydi) |
 
 #### 8. Testlar
 
 ```bash
-python manage.py test          # 14 test: auth, link/consent, RBAC, davomat, soft-delete
-python scripts/smoke_test.py   # jonli e2e: 18 tekshiruv
+python manage.py test          # barcha modul testlari
+python scripts/smoke_test.py   # jonli e2e tekshiruv
 python manage.py seed_demo     # demo ma'lumot
 ```
 
@@ -6762,3 +6765,55 @@ Speaking audio endi Gemini bilan (ovozni to'g'ridan-to'g'ri eshitadi), ilgari Op
 - Baholash: `POST /homework/submissions/<id>/review/` `grade` = 1..5. Eski `overall_score` (0-100) yuborilsa 5 ballikka o'tkaziladi.
 - `overall_score` / `ai_overall_score` — ichki foiz (hisobot va tahlillar uchun) saqlanib qoldi; frontend uni ko'rsatmasligi kerak.
 - Migratsiya `0022_five_point_only`: eski `hundred` vazifalar `five` ga, ularning baholari foizdan 5 ballikka qayta hisoblanadi.
+
+---
+
+## 2026-12-05 — Jim yutiladigan xatolar tuzatildi
+
+| Muammo | Endi |
+|---|---|
+| Yozuv to'liq birlashmasa ham "tayyor" bo'lib, 7 kundan keyin xom fayllari o'chishi mumkin edi | sabab `LessonRecording.merge_warning` ga yoziladi, `prune_recordings` bunday yozuvga tegmaydi, `check_failed_recordings` adminlarga bildiradi |
+| AI o'qiy olmaydigan vazifa fayli (rasm, `.doc`, skanerlangan PDF) jimgina tashlab ketilardi | shart faqat faylda bo'lsa AI'ga yuborilmaydi (qo'lda baholash); boshqa shart matni bo'lsa yuboriladi va topshiriqning `error` maydonida ogohlantirish turadi |
+| Audit yozuvi yiqilsa butun amal jimgina bekor bo'lardi | audit alohida savepoint ichida |
+| WebSocket qatlami yiqilsa push va email ham ketmasdi | broadcast xatosi log'ga yoziladi, push va email ketadi |
+| Yozuv e'loni, watchdog / disk / CPU signallari, ota-onaga muddat eslatmasi yetmasa ham "yuborildi" bo'lardi | yetmasa qayta uriniladi (yozuv e'loni 24 soatgacha, `recover_recordings` orqali) |
+| Bekor qilingan seans belgisi cache'ga yozilmasa access token muddati tugaguncha ishlardi | cache javob bermasa baza tekshiriladi; ko'pi bilan 60 soniyada rad etiladi |
+| Bir nechta `except` xatoni logsiz yutardi; `check_disk` / `check_cpu_steal` Python 3.14 da ishga tushmasdi | log yoziladi; `help` matnidagi `%` tuzatildi |
+
+**Deploy:** migratsiya `lessons.0035_recording_merge_warning` (ikki serverli joylashtirishda MEDIA servisi yangi kodni migratsiyadan keyin ishga tushirsin). Admin panelda `merge_warning` li yozuvning xom fayllari tekshirilgach maydon tozalanadi, shundan keyin tozalash odatdagidek ishlaydi.
+
+### Ikkinchi bosqich
+
+| Muammo | Endi |
+|---|---|
+| LiveKit'ning har qanday xatosi hamma jonli ovozli xonani yopardi | xona faqat LiveKit "bo'sh" yoki "topilmadi" desa yopiladi |
+| Fayli yo'q eski yozuvlar `recover_recordings` navbatini to'ldirib, yangilariga navbat bermasdi | navbat kesilmaydi, `limit` faqat bajarilgan ishga |
+| Yakunlash boshlangandan keyin kelgan yoki oradan tushib qolgan bo'lak, o'qilmagan katta sessiya sezilmay yo'qolardi | `merge_warning` ga yoziladi, xom fayllar saqlanadi (bo'lak yuklash javobi o'zgarmagan) |
+| AI xizmati JSON bo'lmagan javob bersa yoki Writing tahlili kutilmagan xato bersa, cron navbati shu yozuvda qulardi | odatdagi xizmat xatosi / `failed`, navbat davom etadi |
+| Ikki oqim bir vaqtda birinchi push yuborsa mobil push o'chib qolardi; web push'da timeout yo'q edi | Firebase qulf ostida ishga tushadi; timeout 10 soniya |
+| `finish_lesson` dagi yordamchi qadamning yutilgan baza xatosi butun yakunlashni bekor qilishi mumkin edi | har qadam o'z savepoint'ida |
+| Seans yopilishi va onlayn belgisi xabari yuborilmasa logda iz qolmasdi | log yoziladi |
+
+**Testlar:** `manage.py test` da parol hasher'i MD5 (to'liq to'plam bir necha daqiqada yuradi). Shu tezlik oshkor qilgan `login` throttle'ining testdan testga o'tishi `apps/accounts/tests.py::login` da bartaraf etildi.
+
+### Uchinchi bosqich
+
+| Muammo | Endi |
+|---|---|
+| Chizish ruxsati bor o'quvchi `board/replace/` bilan birovning yozuvini boshqa narsaga almashtira olardi | birovning chizig'ida faqat o'chirish (bo'laklar asl chiziq ustida); har almashtirish auditda, to'liq o'chirish `BoardErase` da |
+| Oxirgi urinishda jarayon o'lsa yozuv `merging`/`recording` da qotib, hech kimga bildirilmasdi; xabar navbatini eskilar to'ldirardi | `check_failed_recordings` ularni ham bildiradi; navbat kesilmaydi |
+| Bir tomon (video yoki audio) fayli yo'qolsa yozuv "to'liq" ko'rinardi | `merge_warning` ga yoziladi |
+| 24 soatda e'lon qilib bo'lmagan yozuv va MP4 ga o'tmagan yozuv faqat logda qolardi | adminlarga bildirishnoma |
+| `prune_recordings` natija chala bo'lsa ham asl WebM va xom qismlarni o'chirardi | qoladigan fayl manbadan qisqa bo'lsa (5 s yoki 2% dan ko'p) hech narsa o'chmaydi, sabab `merge_warning` ga yoziladi |
+| Skanerlangan PDF "o'qildi" hisoblanardi; uzun topshiriqda ochiq savollar kesilib qolardi; kutilmagan xatoda o'qituvchi xabarsiz qolardi | o'qib bo'lmagan fayl deb belgilanadi; ochiq savollar saqlanadi; o'qituvchiga xabar boradi |
+| AI Listening testi audiosiz e'lon qilinishi, oxirgi qadam xatosi tayyor ishni `failed` qilishi mumkin edi | qoralama bo'lib qoladi va o'qituvchiga aytiladi |
+| Chetlatilgan o'quvchi xonada qolsa ham javob "bajarildi" edi | `/live/ban/` javobida `removed` |
+| Demo o'qituvchiga SMS ketmasa admin bilmasdi | javobda `smsSent` |
+| Ota-onaga to'lov eslatmasi ketmasa qayta urinilmasdi | `PaymentReminderLog.parents_pending` (migratsiya `lessons.0036`), keyingi soatda faqat ota-onaga |
+| Eslatma sikllarida bitta xato qolganlarni to'xtatardi yoki oldingilarga takror yuborardi | har oluvchi alohida |
+| Channel layer yiqilsa chat xabari `500` berar, push va mention ketmasdi | xato logga, qolgan ishlar davom etadi |
+| WebSocket auth'dagi baza/cache xatosi izsiz `4401` bo'lardi; email (200) va chat push (300) chegarasi jim kesardi | log yoziladi |
+| Zaxira yarmida uzilsa chala `db_*.dump` qolardi; `update.sh` migratsiya tekshiruvi yolg'on natija berishi mumkin edi | vaqtinchalik fayl orqali yoziladi; reja avval to'liq o'qiladi |
+| `docker-compose.prod.yml` da FCM fayli faqat `backend` uchun ko'rsatilgan edi | `cron` uchun ham izohli qator |
+
+**Deploy'da:** `lessons.0035`, `lessons.0036` migratsiyalari kerak.
