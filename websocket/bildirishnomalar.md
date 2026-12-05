@@ -1,6 +1,6 @@
 # Bildirishnoma WebSocket
 
-Manzil: `wss://<API_DOMENI>/ws/notifications/?token=<access>`. Yo'nalish: faqat serverdan mijozga. Ulanish qoidalari: [ulanish.md](ulanish.md).
+Manzil: `wss://<API_DOMENI>/ws/notifications/?token=<access>`. Yo'nalish: asosan serverdan mijozga; mijoz faqat `{"type": "presence", "state": "away" | "active"}` yuboradi ([onlayn-holat.md](onlayn-holat.md)). Ulanish qoidalari: [ulanish.md](ulanish.md).
 
 ## Serverdan mijozga
 
@@ -10,7 +10,7 @@ Manzil: `wss://<API_DOMENI>/ws/notifications/?token=<access>`. Yo'nalish: faqat 
 | `chat_activity` | `room, message_id, sender_id, created_at` | Chatlar ro'yxatini yangilash uchun |
 | `chat_room` | `reason, room` | Shaxsiy chat paydo bo'ldi yoki holati o'zgardi. `reason`: `direct_request`, `direct_open`, `direct_accept`, `direct_block`. `room` — `GET /api/v1/chat/rooms/<id>/` bilan bir xil obyekt, qabul qiluvchining o'z ko'rinishida |
 | `chat_typing` | `room, user_id, name, kind` | Ochilmagan xonada "yozmoqda"; juda katta guruhlarda yuborilmaydi |
-| `presence` | `user_id, is_online, last_seen_at` | 1:1 suhbatdoshingiz onlayn yoki oflayn bo'ldi |
+| `presence` | `user_id, is_online, last_seen_at` | 1:1 suhbatdoshingiz onlayn yoki oflayn bo'ldi ([onlayn-holat.md](onlayn-holat.md)) |
 | `session_revoked` | `session_id` | Biror seans yopildi. `session_id` o'z tokeningizdagi `sid` ga teng bo'lsa — tokenlarni o'chirib kirish sahifasiga o'ting; aks holda faol seanslar ro'yxatini yangilang. Yopilgan seansning ulanishlari keyin `4401` bilan yopiladi |
 
 ## Bog'liq hujjatlar

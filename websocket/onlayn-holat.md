@@ -1,0 +1,59 @@
+# Onlayn holat va oxirgi faollik
+
+Foydalanuvchi qachon "onlayn" va qachon "oxirgi marta ... da" ko'rinishi. Holat ochiq WebSocket ulanishlariga qarab hisoblanadi.
+
+## Qoida
+
+- Ochiq `ws/notifications/` yoki `ws/chat/<room_id>/` ulanishi **faol** sanaladi.
+- Mijoz ulanish orqali `{"type": "presence", "state": "away"}` yuborsa, shu ulanish hisobdan chiqadi; `"active"` yuborsa qaytadi.
+- Foydalanuvchining birorta ham faol ulanishi qolmasa (hammasi `away` yoki yopiq), u **oflayn** bo'ladi: `last_seen_at` shu daqiqaga yoziladi va 1:1 suhbatdoshlarga `presence` hodisasi boradi.
+- Boshqa tab yoki boshqa qurilmada faol ulanish bo'lsa, foydalanuvchi onlayn qoladi.
+
+## Mijozdan serverga
+
+Ikkala kanalda ham (`ws/notifications/`, `ws/chat/<room_id>/`) bir xil:
+
+```json
+{ "type": "presence", "state": "away" }
+{ "type": "presence", "state": "active" }
+```
+
+Boshqa `state` qiymatlari e'tiborsiz qoldiriladi. Xabarni o'sha paytda ochiq **har bir** ulanishga yuboring.
+
+### Web
+
+`document.visibilitychange` da: `document.hidden` bo'lsa `away`, ko'rinsa `active`. Tab yopilganda ulanish o'zi yopiladi, alohida xabar kerak emas.
+
+```js
+document.addEventListener('visibilitychange', () => {
+  const msg = JSON.stringify({ type: 'presence', state: document.hidden ? 'away' : 'active' });
+  for (const ws of openSockets) if (ws.readyState === WebSocket.OPEN) ws.send(msg);
+});
+```
+
+Qayta ulanishda: sahifa yashirin bo'lsa, ulangach darhol `away` yuboring.
+
+### Mobil
+
+Ilova holati (`AppState` / lifecycle) fonga o'tganda `away` yuboring yoki ulanishlarni yoping. Ilovaga qaytganda `active` yuboring yoki qayta ulaning. Tizim ilovani fonda to'xtatib qo'ysa, ulanish yopiladi va foydalanuvchi baribir oflayn bo'ladi, lekin bu kechikishi mumkin. Shuning uchun fonga o'tishda `away` ni darhol yuboring.
+
+## Serverdan mijozga
+
+`ws/notifications/` orqali, faqat 1:1 suhbatdoshlarga (ochiq yoki kutilayotgan shaxsiy chat):
+
+```json
+{ "type": "presence", "user_id": "...", "is_online": false, "last_seen_at": "2026-12-05T14:03:11+05:00" }
+```
+
+`is_online: true` bo'lsa `last_seen_at` oldingi qiymat (bo'lishi mumkin `null`).
+
+## REST'dagi qiymatlar
+
+Xona va a'zolar ro'yxatidagi `other_user.is_online`, `other_user.last_seen_at`, a'zolardagi `is_online`, `last_seen_at` shu qoida bo'yicha hisoblanadi. Sahifa ochilganda REST'dan oling, keyin `presence` hodisasi bilan yangilang.
+
+## Bog'liq hujjatlar
+
+- [Bildirishnoma WebSocket](bildirishnomalar.md)
+- [Chat WebSocket](chat.md)
+- [Ulanish](ulanish.md)
+- [WebSocket indeksi](README.md)

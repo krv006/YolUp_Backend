@@ -7,7 +7,10 @@ Manzil: `wss://<API_DOMENI>/ws/chat/<room_id>/?token=<access>`. Yo'nalish: ikki 
 ```json
 { "type": "message", "text": "...", "reply_to_id": "<id?>", "client_message_id": "<matn?>" }
 { "type": "typing", "kind": "text" }
+{ "type": "presence", "state": "away" }
 ```
+
+`presence`: tab yashirildi yoki ilova fonga o'tdi (`away`), qaytdi (`active`). Batafsil: [onlayn-holat.md](onlayn-holat.md).
 
 `typing.kind`: `text` (standart) yoki `voice`. Fayl va ovozli xabar faqat REST orqali yuboriladi.
 

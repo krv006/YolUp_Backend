@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-05 | Onlayn holat: tab yashirilganda va ilova fonga o'tganda oflayn, oxirgi faollik | main | [ochish](changelog/2026-12-05-onlayn-holat-va-oxirgi-faollik.md) |
 | 2026-12-05 | Shaxsiy chat so'rovi real vaqtda (`chat_room` hodisasi) | main | [ochish](changelog/2026-12-05-shaxsiy-chat-real-vaqtda.md) |
 | 2026-12-05 | Muddati o'tgan test yopiladi (buzuvchi), darslar `ordering=relevance`, email kodi xatning o'zida | main | [ochish](changelog/2026-12-05-test-muddati-darslar-tartibi-email-kod.md) |
 | 2026-12-05 | Chat fayllari filtrida `?type=`, email tasdiqlash kodi xati | main | [ochish](changelog/2026-12-05-fayl-filtri-email-kod-xati.md) |
