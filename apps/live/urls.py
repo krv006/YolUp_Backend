@@ -10,6 +10,7 @@ urlpatterns = [
     path('allow-share/', views.AllowShareView.as_view(), name='room-allow-share'),
     path('request-mic/', views.RequestMicView.as_view(), name='room-request-mic'),
     path('mute-all/', views.MuteAllView.as_view(), name='room-mute-all'),
+    path('mute/', views.MuteOneView.as_view(), name='room-mute'),
     path('camera-off-all/', views.CameraOffAllView.as_view(), name='room-camera-off-all'),
     path('release-media/', views.ReleaseMediaView.as_view(), name='room-release-media'),
     path('lesson/<uuid:lesson_id>/media-mode/', views.LessonMediaModeView.as_view(), name='lesson-media-mode'),

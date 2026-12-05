@@ -122,6 +122,21 @@ class MuteAllView(APIView):
         return Response({'muted': count} if kind == 'audio' else {'camera_off': count})
 
 
+class MuteOneView(APIView):
+    """O'qituvchi: BITTA o'quvchining mikrofonini (`kind: "video"` — kamerasini) o'chiradi va ruxsatini oladi —
+    `POST /live/mute/ {lesson_id, student_id, kind?}` -> `{muted: true|false}` (`false` — o'quvchi xonada yo'q yoki allaqachon
+    o'chiq/ruxsatsiz). `mic_revoked` (`camera_revoked`) faqat shu o'quvchiga boradi."""
+
+    permission_classes = [RequirePerm('room.moderate')]
+
+    def post(self, request):
+        muted = services.mute_one(
+            teacher=request.user, lesson_id=request.data.get('lesson_id') or request.data.get('lesson'),
+            student_id=request.data.get('student_id'), kind=request.data.get('kind') or 'audio', request=request,
+        )
+        return Response({'muted': muted})
+
+
 class CameraOffAllView(MuteAllView):
     """`POST /live/camera-off-all/ {lesson_id, except?}` — `mute-all` ning `kind: "video"` varianti."""
 

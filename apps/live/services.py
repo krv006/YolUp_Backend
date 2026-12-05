@@ -926,22 +926,39 @@ def _run_livekit(coro_factory, lesson: Lesson, what: str):
         raise ValidationError({'detail': _("Jonli dars serveriga ulanib bo'lmadi. Birozdan keyin urinib ko'ring.")}) from None
 
 
-def restrict_media(*, teacher: User, lesson_id, kind='audio', except_ids=None, request=None) -> int:
+def restrict_media(*, teacher: User, lesson_id, kind='audio', except_ids=None, only_ids=None, request=None) -> int:
     """O'qituvchi hamma o'quvchining mikrofonini (`kind=audio`) yoki kamerasini (`kind=video`) o'chiradi VA ruxsatini qaytarib oladi
     (2026-11-10): `can_publish_sources` dan manba olib tashlanadi; o'qituvchi va `except_ids` ga tegilmaydi. Qayta yoqish uchun
     o'quvchi yana so'rov yuboradi (yoki "ochiq" rejim yoqiladi). Har o'quvchiga `mic_revoked`/`camera_revoked` hodisasi boradi.
+    `only_ids` berilsa — faqat shu ishtirokchilar (bitta o'quvchini o'chirish, `mute_one`).
     Qaytaradi: tegilgan ishtirokchilar soni."""
     kind = _media_kind(kind)
     lesson = _get_owned_lesson(teacher=teacher, lesson_id=lesson_id)
     skip = {f'user-{teacher.id}'} | {f'user-{i}' for i in (except_ids or [])}
-    touched = _run_livekit(lambda: _revoke_media(lesson.room_name, kind, skip), lesson, f'restrict_media({kind})')
+    only = {f'user-{i}' for i in only_ids} if only_ids is not None else None
+    touched = _run_livekit(lambda: _revoke_media(lesson.room_name, kind, skip, only=only), lesson, f'restrict_media({kind})')
     for identity in touched:
         _broadcast(lesson.id, f"broadcast_{_MEDIA[kind]['event']}", _student_id(identity))
-    audit.record(
-        action='room.mute_all' if kind == 'audio' else 'room.camera_off_all', actor=teacher, target=lesson,
-        meta={'count': len(touched)}, request=request,
-    )
+    if only is not None:
+        action = 'room.mute' if kind == 'audio' else 'room.camera_off'
+    else:
+        action = 'room.mute_all' if kind == 'audio' else 'room.camera_off_all'
+    audit.record(action=action, actor=teacher, target=lesson, meta={'count': len(touched), 'only': sorted(only_ids or [])}, request=request)
     return len(touched)
+
+
+def mute_one(*, teacher: User, lesson_id, student_id, kind='audio', request=None) -> bool:
+    """Bitta o'quvchining mikrofonini (yoki kamerasini) o'chiradi va ruxsatini oladi — `mute-all` dagi `except` ro'yxatisiz
+    (shu paytda kirgan boshqa o'quvchi tasodifan ovozsiz qolmaydi). `mic_revoked` faqat shu o'quvchiga boradi."""
+    import uuid
+
+    try:
+        student_id = str(uuid.UUID(str(student_id)))
+    except (ValueError, TypeError, AttributeError):
+        raise ValidationError({'student_id': _("O'quvchi ID noto'g'ri.")})
+    if student_id == str(teacher.id):
+        raise ValidationError({'student_id': _("O'zingizni o'chirib bo'lmaydi.")})
+    return restrict_media(teacher=teacher, lesson_id=lesson_id, kind=kind, only_ids=[student_id], request=request) > 0
 
 
 def mute_all(*, teacher: User, lesson_id, except_ids=None, request=None) -> int:
