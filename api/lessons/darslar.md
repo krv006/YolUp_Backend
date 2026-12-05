@@ -6,11 +6,21 @@ Dars ro'yxati, yaratish, ko'rish, tahrirlash va o'chirish.
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| GET | `/api/v1/lessons/` | kirgan | Sahifalangan. `?course=&status=&student=&starts_at__gte=&starts_at__lte=&ordering=`; standart tartib `-starts_at` (yangisi birinchi) |
+| GET | `/api/v1/lessons/` | kirgan | Sahifalangan. `?course=&status=&student=&starts_at__gte=&starts_at__lte=&ordering=`; standart tartib `-starts_at` (yangisi birinchi); `ordering=relevance`: hozirgi dars tepada (pastga qarang) |
 | POST | `/api/v1/lessons/` | `lesson.schedule` | `{course, title, note, starts_at, duration_min, quiz?, recurrence?}` |
 | GET | `/api/v1/lessons/<id>/` | kirgan | |
 | PUT, PATCH | `/api/v1/lessons/<id>/?scope=one\|series` | `lesson.edit` | |
 | DELETE | `/api/v1/lessons/<id>/?scope=one\|series` | `lesson.edit` | |
+
+## `ordering=relevance`
+
+Guruh chatidagi "Darslar" kabi ro'yxatlar uchun: hozirgi dars eng tepada turadi.
+
+1. Jonli (`live`) darslar.
+2. Bugundan boshlab rejalashtirilgan (`scheduled`) darslar, eng yaqini birinchi.
+3. Qolganlari (tugagan, bekor qilingan, o'tib ketgan), eng yangisi birinchi.
+
+Boshqa filtrlar (`course`, `starts_at__gte` va hokazo) bilan birga ishlaydi. `ordering=starts_at` va `-starts_at` o'zgarmadi (kalendar uchun).
 
 ## Dars maydonlari
 

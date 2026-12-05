@@ -8,10 +8,14 @@ Test ro'yxati, yaratish, ko'rish, tahrirlash, e'lon qilish va o'chirish.
 |---|---|---|---|
 | GET | `/api/v1/quizzes/` | `quiz.view` | `?course=&lesson=&subject=&status=&is_copy=&search=&ordering=created_at\|due_at\|opens_at` |
 | POST | `/api/v1/quizzes/` | `quiz.create` + xizmat | `course, subject, lesson, topic` (shart), `title, description, due_at, opens_at, questions, groups, student_ids, time_limit_minutes` (1-600), `max_attempts` (1-20), `questions_per_attempt, status`. `status: draft` bo'lsa `questions` bo'sh bo'lishi mumkin |
-| GET | `/api/v1/quizzes/<id>/` | `quiz.view` | O'qituvchi va admin to'liq ko'radi, boshqalar topshirish uchun variantini (`group_avg_percentage` bilan) |
+| GET | `/api/v1/quizzes/<id>/` | `quiz.view` | O'qituvchi va admin to'liq ko'radi, boshqalar topshirish uchun variantini (`group_avg_percentage`, `is_closed` bilan) |
 | PATCH | `/api/v1/quizzes/<id>/` | `quiz.create` | |
 | DELETE | `/api/v1/quizzes/<id>/` | `quiz.create` | |
 | POST | `/api/v1/quizzes/<id>/publish/` | `quiz.create` | E'lon qilish; kamida 1 ta savol kerak |
+
+## Ro'yxatdagi `is_closed`
+
+Har bir testda `is_closed`: muddat (`due_at`) o'tgan va test endi yechilmaydi. O'quvchida muddatdan oldin boshlangan, hali tugamagan vaqtli urinish bo'lsa `false`. O'qituvchi va boshqa rollarda faqat muddatga qaraydi. Batafsil: [Testni yechish](yechish.md).
 
 ## Test yaratish xizmati
 
