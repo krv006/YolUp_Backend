@@ -20,6 +20,7 @@ Ruxsat va tekshiruv REST (`stroke/`) bilan bir xil.
 | `stroke` | `sheet, stroke` |
 | `stroke_updated` | `sheet, stroke` (id bo'yicha to'liq almashtiring) |
 | `erase` | `sheet, stroke_ids, by, reason` |
+| `board_replace` | `sheet, stroke_id, pieces`: `stroke_id` ni olib tashlab, o'rniga `pieces` ni qo'ying ([qisman o'chirish](../api/board/qisman-ochirish.md)) |
 | `sheet` | `index, title` (yangi sahifa) |
 | `sheet_renamed` | `index, title` |
 | `current_sheet` | `sheet` |

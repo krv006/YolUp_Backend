@@ -8,7 +8,11 @@ Admin panel shartnomasi: maydonlar camelCase, URL oxirida `/` yo'q ([umumiy qoid
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| POST | `/api/admin/v1/demo-teachers` | `user.manage` | `{name (3+ belgi), subject (2+), phone, trialDays (1-90), source?: instagram \| telegram \| referral \| other, sendSms?}` -> `201`. Kirish ma'lumotlari javobda kelmaydi, `sendSms: true` bo'lsa SMS bilan yuboriladi. Telefon band bo'lsa `409` |
+| POST | `/api/admin/v1/demo-teachers` | `user.manage` | `{name (3+ belgi), subject (2+), phone, trialDays (1-90), source?: instagram \| telegram \| referral \| other, sendSms?}` -> `201`, o'qituvchi maydonlari va `smsSent`. Kirish ma'lumotlari javobda kelmaydi, `sendSms: true` bo'lsa SMS bilan yuboriladi. Telefon band bo'lsa `409` |
+
+## Maydonlar
+
+`smsSent`: `true` — SMS yuborildi; `false` — akkaunt yaratildi, lekin SMS ketmadi (parol boshqa joyda ko'rinmaydi, adminga ogohlantirish ko'rsating); `null` — SMS so'ralmagan.
 
 ## Xatolar
 

@@ -7,8 +7,12 @@ O'quvchini darsga chaqirish, chetlatish va qaytarish.
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | POST | `/api/v1/live/invite/` | `room.moderate` | `{lesson_id, student_id?}` -> `{invited}` |
-| POST | `/api/v1/live/ban/` | `room.moderate` | `{lesson_id, student_id}` |
+| POST | `/api/v1/live/ban/` | `room.moderate` | `{lesson_id, student_id}` -> `{ok, removed}` |
 | POST | `/api/v1/live/unban/` | `room.moderate` | `{lesson_id, student_id}` |
+
+## Maydonlar
+
+`ban` javobidagi `removed`: `true` — o'quvchi xonadan chiqarildi (yoki xonada emas edi); `false` — chetlatish saqlandi, lekin video serverga ulanib bo'lmadi, o'quvchi hozircha xonada qolgan bo'lishi mumkin. `false` bo'lsa o'qituvchiga ogohlantirish ko'rsating va `ban` ni qayta yuboring.
 
 ## Xatolar
 

@@ -6,7 +6,13 @@ Login yoki ism bo'yicha odam qidirish.
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| GET | `/api/v1/auth/users/search/?q=` | o'qituvchi, ota-ona, o'quvchi; boshqalar uchun `user.manage` | Kamida 2 belgi; boshidagi `@` e'tiborga olinmaydi |
+| GET | `/api/v1/auth/users/search/?q=` | o'qituvchi, ota-ona, o'quvchi; boshqalar uchun `user.manage` | Kamida 2 belgi; qoidalar pastda |
+
+## Qidiruv qoidasi (o'qituvchi, o'quvchi, ota-ona)
+
+- `q` `@` bilan boshlansa — butun platformadan **login** bo'yicha (avval aniq mos, keyin boshlanishi, keyin ichida), 20 tagacha.
+- Aks holda — faqat ochiq yoki kutilayotgan 1:1 suhbati bor odamlar orasidan **ism va familiya** bo'yicha.
+- Kimga yozish mumkinligi `can_message` da qaytadi.
 
 ## Xatolar
 

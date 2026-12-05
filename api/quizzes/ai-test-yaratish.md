@@ -16,6 +16,8 @@ Asinxron: ish yaratiladi (`202`), holatini so'rab turing. O'qituvchining oylik A
 
 Ish maydonlari: `id, status, topic, title, standard, language, mode (test_creator | rules | simple), question_count, course, subject, source_name, rules_name, exam_name, summary, quiz, error, warnings, created_at, updated_at`.
 
+**Listening audiosi biriktirilmasa:** ish baribir muvaffaqiyatli tugaydi, lekin test e'lon qilinmay **qoralama** bo'lib qoladi va o'qituvchiga `ai_quiz_ready` bildirishnomasi shu haqda matn bilan keladi. O'qituvchi audioni yuklab, keyin e'lon qiladi.
+
 ## Test yaratish xizmati
 
 **Test yaratish xizmati:** `POST` bilan test yaratadigan endpointlar (qo'lda, import, AI, nusxa berish) `quiz.create` dan tashqari yoqilgan xizmatni ham talab qiladi (`me.can_create_tests`). Quyida bu "+ xizmat" deb belgilangan. Yoqilmagan bo'lsa `403 permission_denied`.
