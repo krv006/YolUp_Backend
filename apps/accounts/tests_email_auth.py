@@ -57,7 +57,6 @@ class RegisterEmailTests(EmailCase):
         user = User.objects.get(username='ali01')
         self.assertEqual((user.email, user.email_verified), (EMAIL, True))
 
-    @override_settings(HELP_CENTER_URL='https://app.example.uz/help')
     def test_code_mail_has_a_styled_html_version_and_a_plain_text_fallback(self):
         self.assertEqual(self.post('register/email/request', {'email': EMAIL}).status_code, 200)
         message = mail.outbox[-1]
@@ -70,7 +69,8 @@ class RegisterEmailTests(EmailCase):
         self.assertRegex(html, rf'user-select:all;">{code}</td>')
         self.assertNotIn('copy-code', html)
         self.assertTrue(message.subject.startswith(f'{code} '))  # Gmail/iPhone "Nusxalash" tugmasi uchun
-        self.assertIn('href="https://app.example.uz/help"', html)
+        self.assertNotIn('Yordam markazi', html)  # yordam markazi havolasi xatda kerak emas
+        self.assertIn('Nusxalash', html)
         self.assertNotIn('<', message.body)  # oddiy matnli varianti HTML'siz
 
     def test_email_is_lowercased_and_trimmed(self):

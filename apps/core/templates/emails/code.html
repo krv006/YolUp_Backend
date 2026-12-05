@@ -17,7 +17,6 @@
     .title { font-size: 21px !important; line-height: 27px !important; }
     .lead { font-size: 13px !important; }
     .code { font-size: 28px !important; letter-spacing: 9px !important; padding: 12px 16px 12px 25px !important; }
-    .foot-left, .foot-right { display: block !important; width: 100% !important; text-align: center !important; padding: 4px 0 !important; }
   }
 </style>
 </head>
@@ -59,7 +58,16 @@
                     style="padding:14px 22px 14px 34px;border:1.5px dashed #9fb0ff;border-radius:14px;background:#eef1ff;font-size:34px;line-height:42px;font-weight:800;letter-spacing:12px;color:#3f51e0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-user-select:all;-moz-user-select:all;user-select:all;">{{ code }}</td>
               </tr>
             </table>
-            <p style="margin:10px 0 0;font-size:12px;line-height:17px;color:#8a8fa6;">&#10697;&nbsp; Nusxalash: kodni ikki marta bosing (telefonda bosib turing)</p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:12px auto 0;">
+              <tr>
+                <td style="padding:7px 16px;border-radius:999px;background:#4f63f5;color:#ffffff;font-size:12px;line-height:16px;font-weight:700;">
+                  &#128203;&nbsp; Nusxalash
+                </td>
+              </tr>
+            </table>
+            <p style="margin:8px 0 0;font-size:12px;line-height:17px;color:#8a8fa6;">
+              Kodni nusxalash uchun ustiga ikki marta bosing, telefonda esa bosib turing va &laquo;Nusxalash&raquo; ni tanlang.
+            </p>
 
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:18px auto 0;">
               <tr>
@@ -76,11 +84,7 @@
 
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;border-top:1px solid #eceef4;">
               <tr>
-                <td class="foot-left" align="left" style="padding-top:16px;font-size:12px;line-height:16px;color:#5b6078;">
-                  Savollar bormi?
-                  {% if help_url %}<a href="{{ help_url }}" target="_blank" style="color:#4f63f5;font-weight:700;text-decoration:none;">Yordam markazi</a>{% endif %}
-                </td>
-                <td class="foot-right" align="right" style="padding-top:16px;font-size:12px;line-height:16px;color:#8a8fa6;">
+                <td align="center" style="padding-top:16px;font-size:12px;line-height:16px;color:#8a8fa6;">
                   &copy; {{ year }} YolUp
                 </td>
               </tr>

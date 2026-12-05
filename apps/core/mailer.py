@@ -67,6 +67,6 @@ def code_email(code: str, *, purpose: str = '', minutes: int = 2) -> tuple:
     html = render_to_string('emails/code.html', {
         'subject': subject, 'title': title, 'lead': lead, 'code': code,
         'minutes': minutes, 'preheader': f'Tasdiqlash kodingiz: {code}', 'year': timezone.now().year,
-        'help_url': getattr(settings, 'HELP_CENTER_URL', ''), 'logo_url': getattr(settings, 'EMAIL_LOGO_URL', ''),
+        'logo_url': getattr(settings, 'EMAIL_LOGO_URL', ''),
     })
     return subject, text, html
