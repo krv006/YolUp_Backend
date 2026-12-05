@@ -305,13 +305,13 @@ class BanView(APIView):
     permission_classes = [RequirePerm('room.moderate')]
 
     def post(self, request):
-        services.ban_participant(
+        removed = services.ban_participant(
             teacher=request.user,
             lesson_id=request.data.get('lesson_id'),
             student_id=request.data.get('student_id'),
             request=request,
         )
-        return Response({'ok': True})
+        return Response({'ok': True, 'removed': removed})  # removed=false: ban saqlandi, lekin u hali xonada bo'lishi mumkin
 
 
 class UnbanView(APIView):

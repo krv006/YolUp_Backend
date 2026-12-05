@@ -983,6 +983,18 @@ class AiListeningTests(QuizTestBase):
         self.assertNotIn('Thompson', json.dumps(group))
         self.assertTrue(group['audio_url'])
 
+    def test_a_test_whose_audio_could_not_be_attached_is_not_published(self):
+        with patch('apps.quizzes.ai_jobs.File', side_effect=OSError('disk')):
+            quiz, job = self.generate()
+        self.assertEqual(quiz.status, 'draft')
+        self.assertTrue(Notification.objects.filter(kind='ai_quiz_ready', description__contains='audiosi biriktirilmadi').exists())
+
+    def test_a_failing_last_step_does_not_mark_a_ready_test_as_failed(self):
+        with patch('apps.quizzes.ai_jobs._publish_for_group', side_effect=RuntimeError('boom')):
+            quiz, job = self.generate()
+        self.assertEqual((job.status, job.error), ('done', ''))
+        self.assertTrue(Notification.objects.filter(kind='ai_quiz_ready').exists())
+
     def test_temporary_audio_files_are_removed(self):
         self.generate()
         leftovers = list(default_storage.listdir('ai_quiz_audio')[1]) if default_storage.exists('ai_quiz_audio') else []

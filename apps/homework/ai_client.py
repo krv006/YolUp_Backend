@@ -32,7 +32,10 @@ logger = logging.getLogger('apps')
 
 MAX_FILES_IN_PDF = 10          # bir nechta fayl bitta PDFga yig'iladi: eng ko'pi bilan shuncha rasm/sahifa
 MAX_PDF_PAGES = 40
-TASK_CHARS = 8000              # vazifa sharti matni (xizmat chegarasi 20000)
+TASK_CHARS = 8000              # vazifa sharti matni; ochiq savollar sig'masa `SERVICE_TASK_CHARS` gacha o'sadi
+SERVICE_TASK_CHARS = 20000     # xizmat chegarasi
+_MIN_HEAD_CHARS = 1000         # savollar juda uzun bo'lsa ham sarlavha va shartning boshi qoladi
+_PDF_MIN_CHARS = 40            # PDF'da bundan kam (takrorsiz) matn — skanerlangan fayl
 _LANGUAGES = {'ru': 'Russian', 'en': 'English'}  # xizmatning standart tili — o'zbekcha; boshqasini ko'rsatma bilan so'raymiz
 _XML_BAD = re.compile('[\x00-\x08\x0b\x0c\x0e-\x1f]')  # Word faylida bo'lishi mumkin bo'lmagan boshqaruv belgilari
 _IMAGE_EXT = {'.png', '.jpg', '.jpeg', '.webp'}
@@ -76,6 +79,13 @@ class AIServiceError(Exception):
     pass
 
 
+class TaskFileUnreadable(AIServiceError):
+    """Vazifa sharti faqat o'qib bo'lmaydigan faylda — AI'ga yuborilmaydi, o'qituvchi qo'lda baholaydi."""
+
+
+TASK_FILE_BLOCKED = "Vazifa faylini AI o'qiy olmadi (rasm yoki skanerlangan fayl bo'lishi mumkin) — o'zingiz baholang."
+TASK_FILE_SKIPPED = "AI vazifa faylini o'qiy olmadi: baho faylsiz, faqat yozilgan shart bo'yicha qo'yilgan. Tekshirib tasdiqlang."
+
 def enabled() -> bool:
     return bool(getattr(settings, 'HOMEWORK_AI_URL', '')) and bool(getattr(settings, 'HOMEWORK_AI_ORG_KEY', ''))
 
@@ -97,6 +107,19 @@ def _headers() -> dict:
     return headers
 
 
+def _json(response) -> dict:
+    """200 javobning JSON obyekti. Boshqa narsa (proxy'ning HTML sahifasi, bo'sh tana) — `AIServiceError`: navbat uni
+    odatdagi xizmat xatosi kabi ko'radi va keyingi topshiriqqa o'tadi."""
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        logger.warning('AI xizmati yaroqsiz javob qaytardi: %s', response.text[:200])
+        raise AIServiceError('AI xizmati yaroqsiz javob qaytardi.')
+    return body
+
+
 def _base() -> str:
     return settings.HOMEWORK_AI_URL.rstrip('/')
 
@@ -116,24 +139,55 @@ def _read(field_file) -> bytes:
         return handle.read()
 
 
+def _attachment_text(assignment) -> str | None:
+    """Vazifa faylining matni. Fayl yo'q — ''; fayl bor, lekin o'qib bo'lmadi (rasm, .doc, skanerlangan PDF) — None."""
+    if not assignment.attachment:
+        return ''
+    name = assignment.attachment_name or assignment.attachment.name
+    try:
+        text = material_text.extract_text(_read(assignment.attachment), name, max_chars=TASK_CHARS, min_chars=1)
+    except Exception as exc:  # noqa: BLE001 — sabab log'ga; qaror chaqiruvchida
+        logger.warning("Vazifa fayli o'qilmadi (assignment %s): %s", assignment.pk, exc)
+        return None
+    # Skanerlangan PDF'da ham ozgina matn chiqadi (sahifa raqami, skaner dasturining har sahifadagi yozuvi) — u shart emas.
+    # Takrorlangan qatorlar bir marta sanaladi
+    if Path(name).suffix.lower() == '.pdf' and len(''.join(dict.fromkeys(text.split('\n')))) < _PDF_MIN_CHARS:
+        logger.warning("Vazifa faylida matn deyarli yo'q, skanerlangan bo'lishi mumkin (assignment %s)", assignment.pk)
+        return None
+    return text
+
+
+def task_file_unread(assignment) -> bool:
+    return _attachment_text(assignment) is None
+
+
 def task_text(assignment) -> str:
-    """Vazifa sharti (xizmat uni vazifa bo'yicha bir marta saqlaydi va hamma o'quvchilarga ishlatadi)."""
+    """Vazifa sharti (xizmat uni vazifa bo'yicha bir marta saqlaydi va hamma o'quvchilarga ishlatadi).
+
+    Vazifa fayli o'qilmasa: shart boshqa joyda (tavsif, matn, ochiq savollar) ham yozilmagan bo'lsa `TaskFileUnreadable`
+    (AI shartsiz baholamasin); yozilgan bo'lsa shu bilan yuboriladi va xizmatga fayl yo'qligi aytiladi."""
     parts = [f'Title: {assignment.title}']
     for label, value in (('Description', assignment.description), ('Task', _html_to_text(assignment.body))):
         if (value or '').strip():
             parts.append(f'{label}: {value.strip()}')
-    if assignment.attachment:  # o'qituvchining vazifa fayli (shart matni shu yerda bo'lishi mumkin)
-        try:
-            text = material_text.extract_text(
-                _read(assignment.attachment), assignment.attachment_name or assignment.attachment.name, max_chars=TASK_CHARS)
-            parts.append(f'Task file text:\n{text}')
-        except Exception:  # noqa: BLE001 — shart fayli o'qilmasa ham yuboraveramiz
-            pass
+    attached = _attachment_text(assignment)  # o'qituvchining vazifa fayli (shart matni shu yerda bo'lishi mumkin)
+    if attached:
+        parts.append(f'Task file text:\n{attached}')
     open_questions = [q for q in assignment.questions.all() if q.type in hw_questions.OPEN_TYPES]
+    tail = []  # AI aynan shunga qarab ishlaydi — uzun shart yoki fayl matni uni kesib tashlamasin
+    if attached is None:
+        if len(parts) == 1 and not open_questions:
+            raise TaskFileUnreadable(TASK_FILE_BLOCKED)
+        tail.append('Note: the teacher also attached a task file that could not be read; it is not included here.')
     if open_questions:  # savolli vazifa: xizmat faqat ochiq savollarni baholaydi (har biri alohida, ball og'irligi bilan)
-        parts.append('Open questions (grade each separately; points are weights; the student answers are numbered the same way):\n' + '\n'.join(
+        tail.append('Open questions (grade each separately; points are weights; the student answers are numbered the same way):\n' + '\n'.join(
             f'{number}. ({q.points} points) {q.text}' for number, q in enumerate(open_questions, start=1)))
-    return '\n'.join(parts)[:TASK_CHARS]
+    head, tail_text = '\n'.join(parts), '\n'.join(tail)
+    room = max(TASK_CHARS - len(tail_text) - 1, _MIN_HEAD_CHARS)
+    if len(head) > room:  # fayl matni oxirida turadi, birinchi bo'lib u qisqaradi
+        logger.warning('Vazifa sharti AI uchun qisqartirildi (assignment %s): %d -> %d belgi', assignment.pk, len(head), room)
+        head = head[:room]
+    return '\n'.join(filter(None, (head, tail_text)))[:SERVICE_TASK_CHARS]
 
 
 def _text_docx(text: str) -> bytes:
@@ -238,7 +292,7 @@ def submit(submission, attempt: int = 0) -> str:
         raise AIServiceError(f"AI xizmatiga ulanib bo'lmadi: {exc}") from exc
     if response.status_code != 200:
         raise AIServiceError(f'AI xizmati {response.status_code} qaytardi: {response.text[:200]}')
-    external_id = (response.json() or {}).get('id')
+    external_id = _json(response).get('id')
     if not external_id:
         raise AIServiceError('AI xizmati submission id qaytarmadi.')
     return str(external_id)
@@ -253,4 +307,4 @@ def fetch(external_id: str) -> dict:
         return {'status': 'not_found'}
     if response.status_code != 200:
         raise AIServiceError(f'AI xizmati {response.status_code} qaytardi: {response.text[:200]}')
-    return response.json()
+    return _json(response)

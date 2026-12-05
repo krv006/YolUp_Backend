@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime
 
 from django.db import IntegrityError, transaction
@@ -103,7 +104,7 @@ def _notify(*, sender, recipients, text, ticket, kind, title=''):
                 link_type='support', link_id=str(ticket.id), data={'title': title, 'ticket_number': ticket.number} if title else None,
             )
         except Exception:  # noqa: BLE001 — bildirishnoma murojaatni to'xtatmasin
-            pass
+            logging.getLogger('apps').exception('support bildirishnomasi yuborilmadi: ticket %s, user %s', ticket.id, user.id)
 
 
 def _get_ticket(user, pk) -> SupportTicket:

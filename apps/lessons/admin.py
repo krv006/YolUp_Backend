@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.contrib.admin import EmptyFieldListFilter
 
 from .models import (
     Attendance,
@@ -67,9 +68,13 @@ class LessonRatingAdmin(admin.ModelAdmin):
 class LessonRecordingAdmin(admin.ModelAdmin):
     """Dars video yozuvlari — holat, fayl, egress ID."""
 
-    list_display = ['lesson', 'title', 'status', 'file_name', 'created_at', 'ended_at']
-    list_filter = ['status']
+    list_display = ['lesson', 'title', 'status', 'has_merge_warning', 'file_name', 'created_at', 'ended_at']
+    list_filter = ['status', ('merge_warning', EmptyFieldListFilter)]
     search_fields = ['lesson__title', 'lesson__course__title', 'title']
+
+    @admin.display(boolean=True, description='Ogohlantirish')
+    def has_merge_warning(self, obj):
+        return bool(obj.merge_warning)
 
 
 @admin.register(FocusEvent)

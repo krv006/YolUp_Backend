@@ -256,6 +256,15 @@ class DemoTeacherTests(Base):
         for bad in ({'name': 'Ab'}, {'phone': '123'}, {'subject': 'x'}, {'trialDays': 0}):
             self.assertEqual(self.post('/demo-teachers', {**body, 'phone': '+998909999999', **bad}).status_code, 400, bad)
 
+    def test_the_admin_learns_that_the_sms_did_not_go(self):
+        body = {'name': 'Dostonbek Aliyev', 'phone': '+998901112233', 'subject': 'Matematika', 'trialDays': 14, 'sendSms': True}
+        with mock.patch('apps.core.sms.send_sms', side_effect=RuntimeError('provider down')), self.assertLogs('apps', 'ERROR'):
+            r = self.post('/demo-teachers', body)
+        self.assertEqual((r.status_code, r.json()['smsSent']), (201, False))
+        with mock.patch('apps.core.sms.send_sms'):
+            self.assertIs(self.post('/demo-teachers', {**body, 'phone': '+998901112244'}).json()['smsSent'], True)
+        self.assertIsNone(self.post('/demo-teachers', {**body, 'phone': '+998901112255', 'sendSms': False}).json()['smsSent'])
+
     def test_payment_reminder_notifies_the_teacher(self):
         self.sub()
         r = self.post(f'/teachers/{self.teacher.pk}/payment-reminder')

@@ -1304,7 +1304,8 @@ def upload_certificate(*, teacher: User, file, title: str = '', issuer: str = ''
                 link_type='certificate', link_id=str(certificate.id),
             )
         except Exception:  # noqa: BLE001 — bildirishnoma yuklashni to'xtatmasin
-            pass
+            import logging
+            logging.getLogger('apps').exception('certificate_pending bildirishnomasi yuborilmadi: admin %s', admin.id)
     return certificate
 
 
@@ -1539,11 +1540,16 @@ def logout(*, user: User, refresh_token: str | None = None, device_id: str | Non
         from . import sessions
 
         sessions.revoke_by_token(refresh_token)
+        from rest_framework_simplejwt.exceptions import TokenError
+        from rest_framework_simplejwt.tokens import RefreshToken
+
         try:
-            from rest_framework_simplejwt.tokens import RefreshToken
             RefreshToken(refresh_token).blacklist()
-        except Exception:  # noqa: BLE001 — token allaqachon yaroqsiz/eskirgan bo'lishi mumkin
+        except TokenError:  # token allaqachon yaroqsiz/eskirgan — bekor qiladigan narsa yo'q
             pass
+        except Exception:  # noqa: BLE001 — chiqish baribir davom etadi, lekin token blacklist'ga tushmagani ko'rinsin
+            import logging
+            logging.getLogger('apps').exception('logout: refresh token blacklist qilinmadi (user %s)', user.pk)
 
     if device_id:
         from apps.notifications.services import remove_push_device

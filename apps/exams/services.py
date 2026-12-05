@@ -1,6 +1,7 @@
 """Exams service qatlami — shablonlar, imtihon yaratish, sinxron taymer,
 javob saqlash va natija hisoblash (HTTP'dan mustaqil)."""
 import copy
+import logging
 import re
 from datetime import timedelta
 
@@ -764,6 +765,10 @@ def sync_writing_ai(limit: int = 3) -> dict:
             done += 1
         except (ielts_writing.IeltsWritingError, llm.LLMError) as exc:
             outcome = {'status': 'failed', 'error': str(exc)[:300]}
+            failed += 1
+        except Exception:  # noqa: BLE001 — kutilmagan xatoli urinish `queued` da qolsa, navbat boshida turib qolganlarni to'sadi
+            logging.getLogger('apps').exception('writing AI: urinish %s tekshirilmadi', attempt.pk)
+            outcome = {'status': 'failed', 'error': "Kutilmagan xato. Qayta urinib ko'ring."}
             failed += 1
         attempt.ai_results = {**(attempt.ai_results or {}), 'writing': outcome}
         attempt.save(update_fields=['ai_results', 'updated_at'])

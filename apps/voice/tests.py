@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 import jwt as pyjwt
 from django.conf import settings
 from django.utils import timezone
+from livekit.api import ServerError, ServerErrorCode
 from rest_framework.test import APITestCase
 
 from apps.accounts.tests import login, register
@@ -235,3 +236,26 @@ class CloseStaleVoiceRoomsCommandTests(VoiceRoomTestBase):
 
         room = VoiceRoom.objects.get(pk=room_id)
         self.assertEqual(room.status, 'live')
+
+    def _run_with_livekit_error(self, room_id, error):
+        from django.core.management import call_command
+
+        with patch('apps.voice.management.commands.close_stale_voice_rooms.LiveKitAPI') as mock_cls:
+            mock_client = mock_cls.return_value
+            mock_client.room.list_participants = AsyncMock(side_effect=error)
+            mock_client.aclose = AsyncMock()
+            call_command('close_stale_voice_rooms')
+        return VoiceRoom.objects.get(pk=room_id)
+
+    def test_leaves_room_alone_when_livekit_is_unreachable(self):
+        room_id = self.create_room(self.teacher_token).json()['id']
+        for error in (ConnectionError('livekit down'), ServerError('unauthenticated', 'bad key', status=401)):
+            with self.subTest(error=error), self.assertLogs('apps', level='WARNING'):
+                self.assertEqual(self._run_with_livekit_error(room_id, error).status, 'live')
+
+    def test_closes_room_that_livekit_reports_as_not_found(self):
+        room_id = self.create_room(self.teacher_token).json()['id']
+        room = self._run_with_livekit_error(
+            room_id, ServerError(ServerErrorCode.NOT_FOUND, 'requested room does not exist', status=404),
+        )
+        self.assertEqual(room.status, 'ended')

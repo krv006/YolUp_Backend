@@ -1,9 +1,11 @@
 import io
 
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APITestCase
+from rest_framework.throttling import ScopedRateThrottle
 
 from apps.lessons.models import Course, Lesson, LessonRecording
 
@@ -34,6 +36,9 @@ def link_users(*usernames):
 
 
 def login(client, username):
+    # `LoginView` o'z `ScopedRateThrottle` iga ega — u testlarda ham ishlaydi va hisoblagich (LocMem, bitta IP) testlar
+    # orasida saqlanadi: tez yurgan to'plam 300/min dan oshib, begona testlarda 429 berar edi
+    cache.delete(ScopedRateThrottle.cache_format % {'scope': 'login', 'ident': '127.0.0.1'})
     resp = client.post('/api/v1/auth/login/', {'username': username, 'password': PASSWORD})
     return resp.json()['access']
 

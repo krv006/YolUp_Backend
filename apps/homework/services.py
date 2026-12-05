@@ -549,16 +549,23 @@ def _notify_new_assignment(assignment: Assignment) -> None:
 
 def _notify_parents_due_soon(assignment: Assignment, pending_students: list, now) -> int:
     """Topshirmagan o'quvchilarning ota-onalariga "muddatga 24 soat qoldi" (`notify_homework_due` o'chirilgan bo'lsa yuborilmaydi).
-    Qaytaradi: yuborilgan xabarlar soni."""
+    Shu muddat uchun xabari bor o'quvchi o'tkazib yuboriladi (qayta urinishda takror bormaydi).
+    Qaytaradi: (yuborilgan xabarlar soni, xato bo'lmadimi)."""
     from apps.accounts.services import _display_name
     from apps.notifications import services as notification_services
+    from apps.notifications.models import Notification
 
-    count = 0
+    count, complete = 0, True
     for student in pending_students:
         parents = list(User.objects.filter(
             child_links__student=student, child_links__status=ParentChildLink.Status.APPROVED, notify_homework_due=True,
         ).distinct())
         if not parents:
+            continue
+        if Notification.objects.filter(
+            kind='homework_due_soon', link_id=str(assignment.pk), data__student_id=str(student.pk),
+            data__due_at=assignment.due_at.isoformat(),
+        ).exists():
             continue
         try:
             notification = notification_services.send_event(
@@ -571,7 +578,8 @@ def _notify_parents_due_soon(assignment: Assignment, pending_students: list, now
             count += 1 if notification else 0
         except Exception:  # noqa: BLE001 — bitta ota-ona xatosi qolganlarga xalaqit bermasin
             logging.getLogger('apps').exception('homework_due_soon bildirishnomasi yuborilmadi')
-    return count
+            complete = False
+    return count, complete
 
 
 def send_deadline_reminders(*, now=None) -> dict:
@@ -609,36 +617,50 @@ def send_deadline_reminders(*, now=None) -> dict:
             continue
 
         if a.reminder_parents_sent_at is None and now >= a.due_at - timedelta(hours=24):
-            sent['parents'] += _notify_parents_due_soon(a, pending, now)
-            a.reminder_parents_sent_at = now
-            a.save(update_fields=['reminder_parents_sent_at'])
+            count, complete = _notify_parents_due_soon(a, pending, now)
+            sent['parents'] += count
+            if complete:  # aks holda keyingi ishga tushishda yetmaganlarga qayta uriniladi
+                a.reminder_parents_sent_at = now
+                a.save(update_fields=['reminder_parents_sent_at'])
 
         halfway_at = a.created_at + (a.due_at - a.created_at) / 2
         if a.reminder_halfway_sent_at is None and now >= halfway_at:
             description = f'«{a.course.title}»: «{a.title}» topshirish muddatining yarmi o\'tdi.'
-            for student in pending:
-                send_notification(
-                    sender=a.course.teacher, description=description,
-                    target_type=Notification.Target.USER, user_id=student.id,
-                    link_type='assignment', link_id=str(a.id),
-                )
-            a.reminder_halfway_sent_at = now
-            a.save(update_fields=['reminder_halfway_sent_at'])
-            sent['halfway'] += len(pending)
+            delivered = _remind_students(a, pending, description)
+            if delivered:  # birortasiga ham yetmasa keyingi ishga tushishda qayta uriniladi
+                a.reminder_halfway_sent_at = now
+                a.save(update_fields=['reminder_halfway_sent_at'])
+                sent['halfway'] += delivered
 
         if a.reminder_1h_sent_at is None and now >= a.due_at - timedelta(hours=1):
             description = f'«{a.course.title}»: «{a.title}» topshirish muddatiga 1 soat qoldi!'
-            for student in pending:
-                send_notification(
-                    sender=a.course.teacher, description=description,
-                    target_type=Notification.Target.USER, user_id=student.id,
-                    link_type='assignment', link_id=str(a.id),
-                )
-            a.reminder_1h_sent_at = now
-            a.save(update_fields=['reminder_1h_sent_at'])
-            sent['1h'] += len(pending)
+            delivered = _remind_students(a, pending, description)
+            if delivered:
+                a.reminder_1h_sent_at = now
+                a.save(update_fields=['reminder_1h_sent_at'])
+                sent['1h'] += delivered
 
     return sent
+
+
+def _remind_students(a: Assignment, students: list, description: str) -> int:
+    """Har o'quvchiga alohida: bittasidagi xato qolganlarni to'xtatmaydi va oldingilarga qayta yuborilishiga sabab bo'lmaydi."""
+    from apps.notifications.models import Notification
+    from apps.notifications.services import send_notification
+
+    delivered = 0
+    for student in students:
+        try:
+            send_notification(
+                sender=a.course.teacher, description=description,
+                target_type=Notification.Target.USER, user_id=student.id,
+                link_type='assignment', link_id=str(a.id),
+            )
+        except Exception:  # noqa: BLE001
+            logger.exception('deadline reminder failed for %s/%s', a.id, student.id)
+            continue
+        delivered += 1
+    return delivered
 
 
 def delete_assignment(*, teacher: User, assignment_id) -> None:
@@ -1307,8 +1329,16 @@ def _start_ai_check(submission: Submission) -> bool:
     attempt = submission.check_attempts
     try:
         external_id = ai_client.submit(submission, attempt=attempt)
+    except ai_client.TaskFileUnreadable as exc:
+        logger.warning("Uy vazifasi AI'ga yuborilmadi (%s): vazifa fayli o'qilmadi", submission.id)
+        Submission.objects.filter(pk=submission.pk).update(error=str(exc))  # sababi o'qituvchiga ko'rinsin
+        submission.error = str(exc)
+        return False
     except ai_client.AIServiceError as exc:
         logger.warning('Uy vazifasi AI xizmatiga yuborilmadi (%s): %s', submission.id, exc)
+        return False
+    except Exception:  # noqa: BLE001 — masalan buzuq fayl: topshiriq allaqachon saqlangan, o'qituvchi xabarsiz qolmasin
+        logger.exception('Uy vazifasi AI uchun tayyorlanmadi (%s)', submission.id)
         return False
     Submission.objects.filter(pk=submission.pk).update(
         status=Submission.Status.CHECKING, ai_external_id=external_id, error='',
@@ -1405,7 +1435,8 @@ def recheck(*, user: User, submission_id) -> dict:
     if s.status == Submission.Status.DONE:
         raise ValidationError({'detail': _("Tasdiqlangan natijani qayta tekshirib bo'lmaydi.")})
     if not _start_ai_check(s):
-        raise ValidationError({'detail': _("AI xizmati hozir javob bermayapti. Birozdan keyin urinib ko'ring.")})
+        reason = s.error if s.error == ai_client.TASK_FILE_BLOCKED else _("AI xizmati hozir javob bermayapti. Birozdan keyin urinib ko'ring.")
+        raise ValidationError({'detail': reason})
     return _submission_dict(s, is_teacher=True)
 
 
@@ -1461,6 +1492,8 @@ def sync_ai_results(*, now=None, batch: int = 50) -> dict:
         status = payload.get('status')
         if status in ('pending_review', 'approved') and (payload.get('ai_result') or payload.get('final_result')):
             _apply_ai_result(s, payload)
+            if ai_client.task_file_unread(s.assignment):
+                s.error = ai_client.TASK_FILE_SKIPPED
             hw_questions.merge_ai(s, s.ai_result)  # savolli vazifa: AI ballari test ballari bilan birlashtiriladi
             if s.assignment.grading != Assignment.Grading.NONE:
                 s.grade_value = five_from_percent(s.overall_score)  # o'qituvchiga 5 ballik taklif (tasdiqlaguncha o'quvchiga ko'rinmaydi)

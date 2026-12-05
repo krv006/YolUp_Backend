@@ -68,9 +68,12 @@ $COMPOSE exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter cadd
 
 echo ">> 5/5 tekshiruv"
 if [ "$SERVER" != media ]; then
-  if $COMPOSE exec -T "$HEALTH" python manage.py showmigrations --plan | grep -q '^\[ \]'; then
+  # Avval o'zgaruvchiga: `... | grep -q` pipefail bilan yolg'on "toza" beradi (grep erta chiqsa yoki buyruq yiqilsa),
+  # alohida yozilganda esa buyruq xatosi `set -e` bilan skriptni to'xtatadi
+  plan="$($COMPOSE exec -T "$HEALTH" python manage.py showmigrations --plan)"
+  if grep -q '^\[ \]' <<<"$plan"; then
     echo "!! qo'llanmagan migratsiyalar bor:" >&2
-    $COMPOSE exec -T "$HEALTH" python manage.py showmigrations --plan | grep '^\[ \]' >&2
+    grep '^\[ \]' <<<"$plan" >&2
     exit 1
   fi
   if ! grep -q '^INVITE_BASE_URL=' .env; then

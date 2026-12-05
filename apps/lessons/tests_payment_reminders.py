@@ -185,6 +185,7 @@ class PaymentReminderTimingTests(PaymentReminderTests):
         with mock.patch('apps.notifications.services.send_notification', side_effect=flaky):
             out = payments.send_reminders(now=at(date(2026, 11, 3)))
         self.assertEqual(out['students'], 1)
-        # o'quvchiga xabar ketgan: log qoladi, qayta yuborilmaydi
+        # o'quvchiga xabar ketgan: log qoladi, unga qayta yuborilmaydi; ota-onaga keyingi ishga tushishda bir marta ketadi
+        self.assertEqual(payments.send_reminders(now=at(date(2026, 11, 3))), {'students': 0, 'parents': 1})
         self.assertEqual(payments.send_reminders(now=at(date(2026, 11, 3))), {'students': 0, 'parents': 0})
-        self.assertEqual(NotificationRecipient.objects.filter(notification__kind='payment_reminder', user=self.s_unpaid).count(), 1)
+        self.assertEqual(self.recipients(), ['pr_p', 'pr_s0'])

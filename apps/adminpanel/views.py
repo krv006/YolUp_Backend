@@ -92,13 +92,15 @@ class ExtendTrialView(AdminView):
 class DemoTeachersView(AdminView):
     def post(self, request):
         data, username, password = services.create_demo_teacher(data=request.data)
+        sms_sent = None  # so'ralmagan
         if request.data.get('sendSms') is True:
-            _send_credentials(data['phone'], username, password)
-        return Response(data, status=status.HTTP_201_CREATED)
+            sms_sent = _send_credentials(data['phone'], username, password)
+        return Response({**data, 'smsSent': sms_sent}, status=status.HTTP_201_CREATED)
 
 
-def _send_credentials(phone: str, username: str, password: str) -> None:
-    """Kirish ma'lumotlarini SMS'da yuboradi (xato demo yaratishni to'xtatmasin)."""
+def _send_credentials(phone: str, username: str, password: str) -> bool:
+    """Kirish ma'lumotlarini SMS'da yuboradi (xato demo yaratishni to'xtatmasin). `False` — ketmadi: parol faqat SMS'da,
+    shuning uchun panel buni adminga ko'rsatishi kerak."""
     import logging
 
     try:
@@ -107,6 +109,8 @@ def _send_credentials(phone: str, username: str, password: str) -> None:
         sms.send_sms(phone, f"YolUp: login {username}, parol {password}. Kirgach parolni almashtiring.")
     except Exception:  # noqa: BLE001
         logging.getLogger('apps').exception('demo o\'qituvchi SMS yuborilmadi')
+        return False
+    return True
 
 
 class PaymentReminderView(AdminView):

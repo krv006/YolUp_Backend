@@ -183,6 +183,14 @@ class ExamWritingAiTests(ExamTestBase):
         self.ask()
         self.assertEqual(self.run_queue()[0]['done'], 1)
 
+    def test_an_unexpected_error_does_not_leave_the_attempt_blocking_the_queue(self):
+        self.write()
+        self.ask()
+        with patch('apps.quizzes.llm.chat_json', side_effect=KeyError('criteria')), self.assertLogs('apps', 'ERROR'):
+            self.assertEqual(services.sync_writing_ai(), {'done': 0, 'failed': 1})
+        self.assertEqual(self.detail(self.teacher_token)['writing_ai']['status'], 'failed')
+        self.assertEqual(self.run_queue()[0], {'done': 0, 'failed': 0})
+
     def test_a_short_essay_is_marked_down_on_task_response(self):
         self.write('Technology is good. ' * 20)  # ~60 so'z
         self.ask()

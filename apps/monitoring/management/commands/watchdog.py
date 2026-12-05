@@ -9,7 +9,8 @@ Sozlash (.env, ikkala serverda):
     ALERT_TELEGRAM_BOT_TOKEN=...   ALERT_TELEGRAM_CHAT_ID=...    (@BotFather'dan bot oching, guruhga/o'zingizga qo'shing)
     ALERT_WEBHOOK_URL=https://...  (ixtiyoriy: Slack/Discord kabi `{"text": ...}` qabul qiladigan manzil)
     WATCHDOG_FAIL_AFTER=2          (ketma-ket nechta muvaffaqiyatsiz tekshiruvdan keyin "yiqildi" deyiladi; standart 2)
-Hech biri berilmasa faqat log yoziladi (ERROR). Holat fayli diskda (`logs/watchdog_state.json`): Redis/WireGuard ishlamay qolganda ham ishlaydi.
+Hech biri berilmasa faqat log yoziladi (ERROR). Sozlangan kanalga xabar yetmasa holat o'zgarmaydi va keyingi tekshiruvda
+qayta yuboriladi. Holat fayli diskda (`logs/watchdog_state.json`): Redis/WireGuard ishlamay qolganda ham ishlaydi.
 """
 import json
 import logging
@@ -82,6 +83,15 @@ def save_state(state: dict) -> None:
         logger.exception('watchdog holati saqlanmadi')
 
 
+def alerts_configured() -> bool:
+    return bool((os.getenv('ALERT_TELEGRAM_BOT_TOKEN') and os.getenv('ALERT_TELEGRAM_CHAT_ID')) or os.getenv('ALERT_WEBHOOK_URL'))
+
+
+def deliver(text: str) -> bool:
+    """True — bu xabar bo'yicha boshqa ish qolmadi: yetkazildi yoki kanal umuman sozlanmagan (faqat log)."""
+    return bool(send_alert(text)) or not alerts_configured()
+
+
 def send_alert(text: str) -> bool:
     """Telegram va/yoki webhook'ga yuboradi. Hech biri sozlanmagan bo'lsa False."""
     sent = False
@@ -115,16 +125,17 @@ class Command(BaseCommand):
             ok, detail = check_url(url, headers)
             entry = state.get(name, {'fails': 0, 'down': False})
             if ok:
+                pending = False
                 if entry['down']:
                     logger.warning('watchdog: %s tiklandi', name)
-                    send_alert(f'✅ TIKLANDI: {name} yana ishlayapti ({role} serveridan ko\'rinishi).')
-                entry = {'fails': 0, 'down': False}
+                    pending = not deliver(f'✅ TIKLANDI: {name} yana ishlayapti ({role} serveridan ko\'rinishi).')
+                entry = {'fails': 0, 'down': pending}
             else:
                 entry['fails'] += 1
                 logger.error('watchdog: %s ishlamayapti (%s), ketma-ket %s marta', name, detail, entry['fails'])
                 if entry['fails'] >= fail_after and not entry['down']:
-                    entry['down'] = True
-                    send_alert(f'🚨 YIQILDI: {name} javob bermayapti ({detail}). {role} serveridan {entry["fails"]} marta ketma-ket tekshirildi.')
+                    entry['down'] = deliver(
+                        f'🚨 YIQILDI: {name} javob bermayapti ({detail}). {role} serveridan {entry["fails"]} marta ketma-ket tekshirildi.')
             state[name] = entry
             self.stdout.write(f'{name}: {"OK" if ok else "XATO"} ({detail})')
         save_state(state)

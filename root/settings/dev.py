@@ -9,6 +9,12 @@ from .base import BASE_DIR, REST_FRAMEWORK
 if 'test' in sys.argv:
     REST_FRAMEWORK = {**REST_FRAMEWORK, 'DEFAULT_THROTTLE_CLASSES': []}
 
+# Testlar uchun tez hasher: PBKDF2 har bir create_user'ga ~0.1–0.5 s oladi.
+# Faqat `manage.py test` da — boshqa buyruq argumentidagi "test" so'zi
+# haqiqiy bazaga kuchsiz xesh yozib qo'ymasin.
+if sys.argv[1:2] == ['test']:
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+
 DEBUG = os.getenv('DEBUG', 'true').lower() == 'true'
 
 if os.getenv('POSTGRES_DB'):

@@ -3,6 +3,8 @@
 Ulanish ochilganda +1, yopilganda -1. Server kutilmaganda o'chib qolsa hisoblagich eskirib qolishi mumkin —
 shuning uchun kalit TTL bilan saqlanadi va har yangi ulanishda yangilanadi.
 """
+import logging
+
 from django.core.cache import cache
 from django.utils import timezone
 
@@ -72,7 +74,7 @@ def broadcast_presence(user_id, online: bool, last_seen_at=None) -> None:
         for partner in partners:
             async_to_sync(layer.group_send)(group_name(partner), {'type': 'chat.signal', 'event': event})
     except Exception:  # noqa: BLE001 — onlayn belgisi ulanishni buzmasin
-        pass
+        logging.getLogger('apps').warning('presence xabari yuborilmadi (user %s)', user_id, exc_info=True)
 
 
 def online_ids(user_ids) -> set:

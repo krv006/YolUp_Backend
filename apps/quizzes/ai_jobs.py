@@ -196,9 +196,11 @@ def _delete_stored(path: str) -> None:
         logger.warning("AI test: vaqtincha fayl o'chirilmadi (%s)", path, exc_info=True)
 
 
-def _attach_audio(quiz: Quiz, groups: list) -> None:
+def _attach_audio(quiz: Quiz, groups: list) -> bool:
     """Listening bo'limlarining tayyor audiosini test guruhlariga biriktiradi (vaqtincha fayl o'chiriladi).
-    Biriktirib bo'lmasa test baribir saqlanadi — o'qituvchi audioni qo'lda yuklashi mumkin."""
+    Biriktirib bo'lmasa test baribir saqlanadi — o'qituvchi audioni qo'lda yuklashi mumkin. `False` — biror audio
+    biriktirilmadi: bunday test o'quvchiga e'lon qilinmaydi."""
+    attached = True
     for data, group in zip(groups, quiz.groups.order_by('order')):
         path = data.get('audio_path')
         if not path:
@@ -207,9 +209,11 @@ def _attach_audio(quiz: Quiz, groups: list) -> None:
             with default_storage.open(path, 'rb') as handle:
                 group.audio.save('listening.mp3', File(handle), save=True)
         except Exception:  # noqa: BLE001
+            attached = False
             logger.warning('AI test: audio guruhga biriktirilmadi', exc_info=True)
         finally:
             _delete_stored(path)
+    return attached
 
 
 def _release_source(job: AiQuizJob) -> None:
@@ -252,11 +256,29 @@ def _publish_for_group(job: AiQuizJob, quiz: Quiz) -> bool:
     return True
 
 
-def _notify(job: AiQuizJob, *, ok: bool, published: bool = False) -> None:
+def _deliver(job: AiQuizJob, quiz: Quiz, groups=()) -> None:
+    """Test yaratilib, ish `DONE` bo'lgandan keyingi qadamlar: audio, e'lon, xabar. Biri yiqilsa ham ish "muvaffaqiyatsiz"
+    deb belgilanmaydi — test allaqachon bor, o'qituvchi uni qoralamadan davom ettiradi."""
+    published, silent = False, False
+    try:
+        silent = not _attach_audio(quiz, groups)
+        if not silent:  # audiosiz Listening testi o'quvchiga ochilmasin
+            published = _publish_for_group(job, quiz)
+        _release_source(job)
+    except Exception:  # noqa: BLE001
+        logger.exception("AI test tayyor, lekin yakuniy qadam bajarilmadi (%s)", job.pk)
+    _notify(job, ok=True, published=published, silent=silent)
+
+
+def _notify(job: AiQuizJob, *, ok: bool, published: bool = False, silent: bool = False) -> None:
     from apps.notifications.models import Notification
     from apps.notifications.services import send_notification
 
-    if ok and published:
+    if ok and silent:
+        text = (f'«{job.topic}» uchun AI test tayyor, lekin Listening audiosi biriktirilmadi — qoralama sifatida saqlandi. '
+                "Audioni yuklab, keyin e'lon qiling.")
+        link_type, link_id = 'quiz', str(job.quiz_id)
+    elif ok and published:
         text = f'«{job.topic}» uchun AI test tayyor va guruhga e\'lon qilindi — o\'quvchilar ko\'ra oladi.'
         link_type, link_id = 'quiz', str(job.quiz_id)
     elif ok:
@@ -342,9 +364,7 @@ def _generate(job: AiQuizJob) -> None:
         job.status = AiQuizJob.Status.DONE
         job.error = ''
         job.save(update_fields=['quiz', 'warnings', 'summary', 'status', 'error', 'updated_at'])
-    published = _publish_for_group(job, quiz)
-    _release_source(job)
-    _notify(job, ok=True, published=published)
+    _deliver(job, quiz)
 
 
 def _read(stored, name: str, limit: int) -> str:
@@ -433,11 +453,8 @@ def _run_engine(job: AiQuizJob) -> None:
         job.status = AiQuizJob.Status.DONE
         job.error = ''
         job.save(update_fields=['quiz', 'summary', 'status', 'error', 'updated_at'])
-    bank.remember(job, plan, sections)
-    _attach_audio(quiz, groups)
-    published = _publish_for_group(job, quiz)
-    _release_source(job)
-    _notify(job, ok=True, published=published)
+    bank.remember(job, plan, sections)  # o'z xatosini o'zi ushlaydi
+    _deliver(job, quiz, groups)
 
 
 def _advance(job: AiQuizJob) -> None:

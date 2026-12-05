@@ -5,9 +5,12 @@ Yuborilgan zahoti har qabul qiluvchining shaxsiy WS guruhiga tarqatiladi
 o'tkazib yuboriladi.
 """
 import json
+import logging
 
 from asgiref.sync import async_to_sync
 from rest_framework.renderers import JSONRenderer
+
+logger = logging.getLogger('apps')
 
 
 def group_name(user_id) -> str:
@@ -15,16 +18,21 @@ def group_name(user_id) -> str:
 
 
 def broadcast_notification(notification, recipients) -> None:
-    from channels.layers import get_channel_layer
+    """Xato ko'tarilmaydi (log'ga yoziladi): bu `on_commit` zanjirining birinchi bo'g'ini, yiqilsa push va email ham
+    ketmay qolardi."""
+    try:
+        from channels.layers import get_channel_layer
 
-    from .serializers import NotificationSerializer
+        from .serializers import NotificationSerializer
 
-    layer = get_channel_layer()
-    if layer is None:
-        return
-    payload = json.loads(JSONRenderer().render(NotificationSerializer(notification).data))
-    for user in recipients:
-        async_to_sync(layer.group_send)(group_name(user.id), {
-            'type': 'notification.new',
-            'notification': payload,
-        })
+        layer = get_channel_layer()
+        if layer is None:
+            return
+        payload = json.loads(JSONRenderer().render(NotificationSerializer(notification).data))
+        for user in recipients:
+            async_to_sync(layer.group_send)(group_name(user.id), {
+                'type': 'notification.new',
+                'notification': payload,
+            })
+    except Exception:  # noqa: BLE001
+        logger.exception('notification broadcast failed: %s', notification.pk)

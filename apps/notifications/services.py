@@ -2,6 +2,7 @@
 import json
 import logging
 import re
+import threading
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -19,6 +20,8 @@ from .models import Notification, NotificationRecipient, PushDevice, PushSubscri
 logger = logging.getLogger('apps')
 _firebase_app = None
 _firebase_unavailable = False
+_firebase_lock = threading.Lock()
+WEBPUSH_TIMEOUT = 10  # soniya
 
 # Rich editor (CKEditor) HTML'iga ruxsat etilgan teglar — XSS'dan himoya.
 # Rasm/fayl yo'q (FRD: hozircha faqat formatlangan matn) — shuning uchun
@@ -240,7 +243,10 @@ def send_email_notification(notification: Notification, recipients: list[User]) 
 
     if not mailer.configured():
         return
-    emails = [u.email for u in recipients if getattr(u, 'notify_email', False) and u.email][:MAX_EMAILS]
+    emails = [u.email for u in recipients if getattr(u, 'notify_email', False) and u.email]
+    if len(emails) > MAX_EMAILS:
+        logger.warning('notification %s: email faqat %d tadan %d tasiga yuboriladi', notification.pk, len(emails), MAX_EMAILS)
+        emails = emails[:MAX_EMAILS]
     if emails:
         background.run(_send_emails, emails, strip_html(notification.description))
 
@@ -320,6 +326,7 @@ def send_web_push(notification: Notification, recipients: list[User], title: str
                 data=payload,
                 vapid_private_key=settings.VAPID_PRIVATE_KEY,
                 vapid_claims={'sub': settings.VAPID_CLAIM_EMAIL},
+                timeout=WEBPUSH_TIMEOUT,  # busiz javob bermagan push serveri fon oqimini cheksiz band qiladi
             )
         except WebPushException as exc:
             status_code = getattr(exc.response, 'status_code', None)
@@ -358,6 +365,14 @@ def _firebase_messaging():
     sozlanmagan yoki fayl topilmasa — mobil push jim o'chiriladi (best-effort,
     Web Push'ga ta'sir qilmaydi; xuddi shunday VAPID kalitlari uchun ham amal
     qiladi)."""
+    # Fon oqimlari bir vaqtda birinchi push yuborsa, ikkinchi `initialize_app` "app allaqachon bor" deb yiqilib,
+    # `_firebase_unavailable` ni qo'ygan va mobil push jarayon oxirigacha o'chib qolgan bo'lardi
+    with _firebase_lock:
+        return _init_firebase_messaging()
+
+
+def _init_firebase_messaging():
+    """`_firebase_lock` ostida chaqiriladi."""
     global _firebase_app, _firebase_unavailable
     if _firebase_unavailable:
         return None

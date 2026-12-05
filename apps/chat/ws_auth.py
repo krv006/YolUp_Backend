@@ -8,6 +8,7 @@ access token query-string orqali keladi:
 Token SimpleJWT bilan tekshiriladi; yaroqsiz/yo'q bo'lsa scope['user']
 AnonymousUser bo'ladi va consumer ulanishni 4401 bilan yopadi.
 """
+import logging
 from urllib.parse import parse_qs
 
 from channels.db import database_sync_to_async
@@ -16,6 +17,7 @@ from channels.db import database_sync_to_async
 @database_sync_to_async
 def _user_from_token(raw_token: str):
     from django.contrib.auth.models import AnonymousUser
+    from rest_framework_simplejwt.exceptions import TokenError
     from rest_framework_simplejwt.tokens import AccessToken
 
     from apps.accounts.models import User
@@ -27,7 +29,10 @@ def _user_from_token(raw_token: str):
         if token.get('sid') and sessions.is_revoked(token['sid']):
             return AnonymousUser()  # chiqarib yuborilgan seans
         return User.objects.get(pk=token['user_id'], is_active=True)  # bloklangan akkaunt ulanolmasin (HTTP bilan bir xil)
-    except Exception:  # yaroqsiz token / user yo'q
+    except (TokenError, User.DoesNotExist):  # yaroqsiz token / user yo'q — odatiy holat
+        return AnonymousUser()
+    except Exception:  # noqa: BLE001 — baza/cache nosozligi ham 4401 bo'lib ko'rinadi: sababi log'da qolsin
+        logging.getLogger('apps').exception('websocket auth failed')
         return AnonymousUser()
 
 

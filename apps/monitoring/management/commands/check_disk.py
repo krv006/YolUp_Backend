@@ -23,8 +23,8 @@ class Command(BaseCommand):
     help = "Disk to'lganligini tekshiradi; chegaradan oshsa adminlarga bildirishnoma yuboradi."
 
     def add_arguments(self, parser):
-        parser.add_argument('--warn', type=float, default=80.0, help='Ogohlantirish chegarasi, % (standart 80)')
-        parser.add_argument('--critical', type=float, default=90.0, help='Jiddiy chegara, % (standart 90)')
+        parser.add_argument('--warn', type=float, default=80.0, help='Ogohlantirish chegarasi, %% (standart 80)')
+        parser.add_argument('--critical', type=float, default=90.0, help='Jiddiy chegara, %% (standart 90)')
 
     def handle(self, *args, **options):
         percent = services.disk_percent()
@@ -49,10 +49,14 @@ class Command(BaseCommand):
 
         prefix = 'JIDDIY: ' if level == 'critical' else ''
         text = escape(f"{prefix}{role} serverida disk {percent}% to'lgan. Yozuvlarni tozalash yoki disk qo'shish kerak.")
+        delivered = 0
         for admin in admins:
             try:
                 send_notification(
                     sender=admins[0], description=text, target_type='user', user_id=admin.id, kind='disk_alert',
                 )
+                delivered += 1
             except Exception:  # noqa: BLE001 — bildirishnoma xatosi tekshiruvni to'xtatmasin
                 logger.exception('disk alert yuborilmadi: %s', admin.id)
+        if not delivered:
+            cache.delete(f'disk-alert:{role}:{level}')  # hech kimga yetmadi: keyingi ishga tushishda qayta uriniladi

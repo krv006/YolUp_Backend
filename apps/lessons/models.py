@@ -282,6 +282,11 @@ class LessonRecording(TimeStampedUUIDModel):
     # (`convert_required`); eski yozuvlar (maydon yo'q paytdagilar) avvalgidek WebM bilan ochiladi va qayta e'lon qilinmaydi.
     announced_at = DateTimeField(null=True, blank=True)
     convert_required = BooleanField(default=False)
+    # E'lon yiqilgan payt (birinchi xato) — `recover_recordings` qayta urinadi; muvaffaqiyatda tozalanadi.
+    announce_failed_at = DateTimeField(null=True, blank=True)
+    # Birlashtirish to'liq bajarilmagan bo'lsa sababi (yozuv ochiladi, lekin bir qismi yetishmasligi mumkin). Bo'sh bo'lmasa
+    # `prune_recordings` bu yozuvning hech bir faylini o'chirmaydi; xom fayllarni tekshirgach admin maydonni tozalaydi.
+    merge_warning = TextField(blank=True, default='', db_default='')
 
     # ── Video (Track Egress) ──
     video_file_name = CharField(max_length=255, blank=True)
@@ -464,6 +469,8 @@ class PaymentReminderLog(TimeStampedUUIDModel):
     student = ForeignKey(settings.AUTH_USER_MODEL, CASCADE, related_name='+')
     period = DateField()
     days_before = PositiveSmallIntegerField()
+    # O'quvchiga ketdi, ota-onaga ketmadi: keyingi ishga tushishda faqat ota-onaga qayta yuboriladi
+    parents_pending = BooleanField(default=False, db_default=False)
 
     class Meta:
         constraints = [

@@ -27,6 +27,8 @@ Server -> client:
         "added": true, "count": 2} — reaksiya qo'shildi/olindi (`reacted`ni o'z user_id'ingiz bo'yicha yangilang)
     {"type": "room_updated", "room": "...", "announcement_only": true}
 """
+import logging
+
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
@@ -242,7 +244,7 @@ class ChatConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
         try:
             services.deliver_message(user=self.scope['user'], message_id=message_id)
         except Exception:  # noqa: BLE001 — "yetib bordi" belgisi xabar oqimini buzmasin
-            pass
+            logging.getLogger('apps').exception('delivered belgisi yozilmadi: message %s', message_id)
 
     @database_sync_to_async
     def _deliver_backlog(self, user):
@@ -251,7 +253,7 @@ class ChatConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
         try:
             services.deliver_room(user=user, room_id=self.room_id)
         except Exception:  # noqa: BLE001 — belgi ulanishni buzmasin
-            pass
+            logging.getLogger('apps').exception('delivered backlog yozilmadi: room %s', self.room_id)
 
     @database_sync_to_async
     def _presence(self, user, online: bool):

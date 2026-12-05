@@ -1,3 +1,5 @@
+import logging
+
 from django.core.cache import cache
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
@@ -19,12 +21,14 @@ class HealthView(APIView):
         try:
             with connection.cursor() as cursor:
                 cursor.execute('SELECT 1')
-        except Exception:
+        except Exception:  # noqa: BLE001
+            logging.getLogger('apps').exception('health: baza javob bermadi')
             db_ok = False
         try:
             cache.set('health', '1', 5)
             cache_ok = cache.get('health') == '1'
-        except Exception:
+        except Exception:  # noqa: BLE001
+            logging.getLogger('apps').exception('health: cache javob bermadi')
             cache_ok = False
         status_code = 200 if (db_ok and cache_ok) else 503
         return Response(

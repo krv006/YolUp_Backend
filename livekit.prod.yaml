@@ -28,7 +28,6 @@ rtc:
 #   udp_port: 3478
 #   cert_file: /etc/turn/fullchain.pem
 #   key_file: /etc/turn/privkey.pem
-# Egress (dars video yozuvi) server bilan Redis orqali gaplashadi
 redis:
   address: redis:6379
 # Resurs tejash: bo'sh xona 5 daqiqada yopiladi (RAM bo'shaydi),

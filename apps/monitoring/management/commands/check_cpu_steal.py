@@ -64,8 +64,8 @@ class Command(BaseCommand):
     help = "CPU steal time'ni kuzatadi; yuk ostida doimiy chegaradan oshsa adminlarga bildirishnoma yuboradi."
 
     def add_arguments(self, parser):
-        parser.add_argument('--threshold', type=float, default=3.0, help='Steal chegarasi, % (standart 3 — netcup tavsiyasi)')
-        parser.add_argument('--min-load', type=float, default=10.0, help="Hukm chiqarish uchun eng kam yuk, % (standart 10)")
+        parser.add_argument('--threshold', type=float, default=3.0, help='Steal chegarasi, %% (standart 3 — netcup tavsiyasi)')
+        parser.add_argument('--min-load', type=float, default=10.0, help="Hukm chiqarish uchun eng kam yuk, %% (standart 10)")
         parser.add_argument('--window', type=int, default=10, help="Nechta oxirgi o'lchovga qaraladi (standart 10)")
         parser.add_argument('--bad', type=int, default=8, help="Shundan nechtasi chegaradan oshsa ogohlantiriladi (standart 8)")
 
@@ -125,10 +125,14 @@ class Command(BaseCommand):
             f"{role} serverida CPU steal doimiy {threshold:g}% dan yuqori (oxirgi o'lchovda {sample['demand_steal']:.1f}%). "
             f"Yadrolar hypervisor tomonidan sekinlashtirilgan bo'lishi mumkin — dars sig'imi kamayadi. Hosting qo'llab-quvvatlashiga murojaat qiling."
         )
+        delivered = 0
         for admin in admins:
             try:
                 send_notification(
                     sender=admins[0], description=text, target_type='user', user_id=admin.id, kind='cpu_steal_alert',
                 )
+                delivered += 1
             except Exception:  # noqa: BLE001 — bildirishnoma xatosi tekshiruvni to'xtatmasin
                 logger.exception('cpu steal alert yuborilmadi: %s', admin.id)
+        if not delivered:
+            cache.delete(f'cpu-steal-alert:{role}')  # hech kimga yetmadi: keyingi ishga tushishda qayta uriniladi

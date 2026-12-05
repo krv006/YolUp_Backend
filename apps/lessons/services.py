@@ -539,16 +539,20 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
     if not was_finished and lesson.live_started_at:  # qo'lda va avtomatik yopilishda bir marta
         _notify_teacher_lesson_finished(lesson)
     lesson.attendances.filter(left_at__isnull=True).update(left_at=timezone.now())
+    # Quyidagi yordamchi qadamlar xatoni yutadi, shuning uchun har biri o'z savepoint'ida: Postgres'da yutilgan baza xatosi
+    # butun tranzaksiyani buzib, "dars tugadi" javobi bilan birga hammasini jimgina bekor qilar edi
     try:  # dars tugadi, hali kirmagan o'quvchilarning ota-onalariga "darsga kelmadi" (takrorlanmaydi)
         if lesson.live_started_at:
-            notify_absent_students(lesson)
+            with transaction.atomic():
+                notify_absent_students(lesson)
     except Exception:  # noqa: BLE001
         import logging
         logging.getLogger('apps').exception('attendance.missed notify failed')
     # Guruh chatga "jonli dars tugadi" signali (Telegram uslubidagi chiziq yo'qoladi)
     try:
         from apps.chat import realtime as chat_realtime
-        chat_realtime.broadcast_lesson_ended(lesson)
+        with transaction.atomic():
+            chat_realtime.broadcast_lesson_ended(lesson)
     except Exception:  # noqa: BLE001
         import logging
         logging.getLogger('apps').exception('lesson_ended broadcast failed')
@@ -565,7 +569,8 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
     # Doska lentasi -> PDF -> guruh chat (EduTech.docx). Xato yakunlashni to'xtatmaydi.
     try:
         from apps.board import services as board_services
-        board_services.publish_board_pdf(lesson)
+        with transaction.atomic():
+            board_services.publish_board_pdf(lesson)
     except Exception:  # noqa: BLE001 — PDF muammosi dars yakunidan muhimroq emas
         import logging
         logging.getLogger('apps').exception('board pdf publish failed')
@@ -577,12 +582,13 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
     # muvaffaqiyatli tugaganda) yuboriladi.
     try:
         from .models import LessonRecording
-        recording, _created = LessonRecording.objects.get_or_create(lesson=lesson)
-        title = (recording_title or '').strip() or lesson.title or lesson.course.title
-        recording.title = title[:200]
-        recording.ended_at = timezone.now()
-        recording.post_to_chat = bool(post_recording)  # yozuv tayyor bo'lgach guruhga avtomatik tushsinmi
-        recording.save(update_fields=['title', 'ended_at', 'post_to_chat', 'updated_at'])
+        with transaction.atomic():
+            recording, _created = LessonRecording.objects.get_or_create(lesson=lesson)
+            title = (recording_title or '').strip() or lesson.title or lesson.course.title
+            recording.title = title[:200]
+            recording.ended_at = timezone.now()
+            recording.post_to_chat = bool(post_recording)  # yozuv tayyor bo'lgach guruhga avtomatik tushsinmi
+            recording.save(update_fields=['title', 'ended_at', 'post_to_chat', 'updated_at'])
     except Exception:  # noqa: BLE001
         import logging
         logging.getLogger('apps').exception('recording finalize failed')
@@ -635,7 +641,11 @@ def auto_finish_expired_lessons(*, now=None) -> int:
             ends_at = lesson.starts_at + timedelta(minutes=lesson.duration_min)
         if now < ends_at:
             continue
-        finish_lesson(teacher=lesson.course.teacher, lesson=lesson)
+        try:
+            finish_lesson(teacher=lesson.course.teacher, lesson=lesson)
+        except Exception:  # noqa: BLE001 — bitta buzuq dars qolganlarining yakunlanishini to'xtatmasin
+            logging.getLogger('apps').exception('auto_finish_expired_lessons: finish failed (%s)', lesson.pk)
+            continue
         try:
             _ensure_recording_finalized(lesson)
         except Exception:  # noqa: BLE001
@@ -718,11 +728,15 @@ def send_personal_reminders(*, now=None) -> int:
             continue
         if now < starts_at - timedelta(minutes=pref.minutes_before):
             continue
-        send_notification(
-            sender=sender,
-            description=f"«{title}» {pref.minutes_before} daqiqadan keyin boshlanadi ({timezone.localtime(starts_at).strftime('%d.%m.%Y %H:%M')}).",
-            target_type=Notification.Target.USER, user_id=pref.user_id, kind=kind, link_type=link, link_id=str(pref.target_id),
-        )
+        try:
+            send_notification(
+                sender=sender,
+                description=f"«{title}» {pref.minutes_before} daqiqadan keyin boshlanadi ({timezone.localtime(starts_at).strftime('%d.%m.%Y %H:%M')}).",
+                target_type=Notification.Target.USER, user_id=pref.user_id, kind=kind, link_type=link, link_id=str(pref.target_id),
+            )
+        except Exception:  # noqa: BLE001 — bitta xato qolgan eslatmalarni to'xtatmasin
+            logging.getLogger('apps').exception('personal reminder failed (%s)', pref.pk)
+            continue
         ReminderPref.objects.filter(pk=pref.pk).update(sent_at=now)
         sent += 1
     return sent
@@ -769,17 +783,21 @@ def send_lesson_reminders(*, now=None) -> int:
             remind_at = lesson.starts_at - timedelta(minutes=user.lesson_reminder_minutes)
             if now < remind_at or LessonReminder.objects.filter(lesson=lesson, user=user).exists():
                 continue
-            send_notification(
-                sender=lesson.course.teacher,
-                description=(
-                    f'«{lesson.title or lesson.course.title}» darsi '
-                    f'{user.lesson_reminder_minutes} daqiqadan keyin boshlanadi '
-                    f"({timezone.localtime(lesson.starts_at).strftime('%d.%m.%Y %H:%M')})."
-                ),
-                target_type=Notification.Target.USER, user_id=user.id,
-                kind='lesson_reminder', link_type='lesson', link_id=str(lesson.id),
-            )
-            LessonReminder.objects.create(lesson=lesson, user=user)
+            try:
+                send_notification(
+                    sender=lesson.course.teacher,
+                    description=(
+                        f'«{lesson.title or lesson.course.title}» darsi '
+                        f'{user.lesson_reminder_minutes} daqiqadan keyin boshlanadi '
+                        f"({timezone.localtime(lesson.starts_at).strftime('%d.%m.%Y %H:%M')})."
+                    ),
+                    target_type=Notification.Target.USER, user_id=user.id,
+                    kind='lesson_reminder', link_type='lesson', link_id=str(lesson.id),
+                )
+                LessonReminder.objects.create(lesson=lesson, user=user)
+            except Exception:  # noqa: BLE001
+                logging.getLogger('apps').exception('lesson reminder failed (%s/%s)', lesson.pk, user.pk)
+                continue
             sent += 1
     return sent + send_personal_reminders(now=now)
 
@@ -1241,6 +1259,12 @@ AUDIO_CHUNK_MAX_MB = 10  # 30-60s audio uchun me'yordan ancha katta — xato/sui
 VIDEO_CHUNK_MAX_MB = 50  # 30-60s ekran video uchun me'yordan ancha katta
 
 
+LATE_CHUNK_WARNING = "Yakunlash boshlangandan keyin %s bo'lagi keldi, yakuniy faylga kirmagan bo'lishi mumkin"
+
+
+LATE_CHUNK_WARNING = "Yakunlash boshlangandan keyin %s bo'lagi keldi, yakuniy faylga kirmagan bo'lishi mumkin"
+
+
 def _append_chunk(*, kind: str, teacher: User, lesson: Lesson, chunk, started_at, session, index) -> bool:
     """Audio/video bo'lagini yozuv fayliga qo'shib boradi. `kind` — 'audio' | 'video'.
 
@@ -1288,15 +1312,17 @@ def _append_chunk(*, kind: str, teacher: User, lesson: Lesson, chunk, started_at
                 fields.append('status')
         path = settings.RECORDINGS_DIR / getattr(recording, file_field)
         if session and index is not None:
+            started = list(getattr(recording, sessions_field) or [])
             if getattr(recording, session_field) == session:
-                if index < getattr(recording, next_field):
+                expected = getattr(recording, next_field)
+                if index < expected:
                     return False  # allaqachon yozilgan bo'lak qayta kelgan — jim o'tkazamiz
             else:
+                expected = 0
                 setattr(recording, session_field, session)
                 fields.append(session_field)
                 # Yangi yozuv sessiyasi (ekran ulashish qayta yoqildi, sahifa yangilandi...): xom faylning qaerida va
                 # brauzer soatida qachon boshlangani saqlanadi — birlashtirishda oradagi tanaffus shu bilan to'ldiriladi.
-                started = list(getattr(recording, sessions_field) or [])
                 started.append({
                     'session': session,
                     'offset': path.stat().st_size if path.exists() else 0,
@@ -1304,8 +1330,24 @@ def _append_chunk(*, kind: str, teacher: User, lesson: Lesson, chunk, started_at
                 })
                 setattr(recording, sessions_field, started)
                 fields.append(sessions_field)
+            if index > expected and started:
+                # Oradagi bo'lak(lar) yetib kelmagan: bori yoziladi, birlashtirish esa buni `merge_warning` ga ko'chiradi
+                started[-1] = {**started[-1], 'missing': started[-1].get('missing', 0) + index - expected}
+                setattr(recording, sessions_field, started)
+                fields.append(sessions_field)
+                logging.getLogger('apps').warning(
+                    "recording %s: %d ta %s bo'lagi yetib kelmagan", recording.pk, index - expected, label,
+                )
             setattr(recording, next_field, index + 1)
             fields.append(next_field)
+        if recording.status in (LessonRecording.Status.MERGING, LessonRecording.Status.COMPLETED):
+            # Yakuniy fayl bu bo'laksiz yig'ilyapti yoki yig'ilgan. Rad etsak brauzerdagi nusxa ham yo'qolishi mumkin,
+            # shuning uchun yozib olamiz va xom fayllarni `prune_recordings` dan saqlab qolamiz
+            message = LATE_CHUNK_WARNING % label
+            if message not in recording.merge_warning:
+                recording.merge_warning = f'{recording.merge_warning}\n{message}'.strip()
+                fields.append('merge_warning')
+                logging.getLogger('apps').warning('recording %s: %s', recording.pk, message)
         if fields:
             recording.save(update_fields=[*fields, 'updated_at'])
         with open(path, 'ab') as handle:
@@ -1389,7 +1431,8 @@ def publish_recording_message(lesson: Lesson, title: str):
     room.save(update_fields=['updated_at'])
     # send_message bilan bir xil: WebSocket'ga darhol tarqatamiz, aks holda
     # chat qayta ochilmaguncha (yoki sahifa yangilanmaguncha) ko'rinmay turadi.
-    transaction.on_commit(lambda: realtime.broadcast_message(message))
+    # robust: socket qatlami yiqilsa ham keyingi on_commit ishlari (bildirishnoma push'i) bajariladi, xato log'ga tushadi.
+    transaction.on_commit(lambda: realtime.broadcast_message(message), robust=True)
     _notify_recording_ready(lesson, title)
     return message
 

@@ -489,13 +489,44 @@ def erase_strokes(*, user: User, lesson_id, sheet_index: int, stroke_ids: list, 
 MAX_REPLACE_PIECES = 64
 
 
+def _pieces_follow_line(original: list, pieces: list, tolerance: float) -> bool:
+    """Bo'laklar asl chiziq ustida yotadimi: silgich faqat olib tashlaydi, yangi shakl chiza olmaydi. Har nuqta va
+    qo'shni nuqtalar o'rtasi asl chiziqning biror kesmasiga `tolerance` dan yaqin bo'lishi kerak. Bo'laklar asl tartibda
+    keladi, shuning uchun qidiruv oxirgi topilgan kesmadan boshlanadi."""
+    segments = list(zip(original, original[1:]))
+
+    def near(x, y, segment) -> bool:
+        (ax, ay), (bx, by) = segment
+        dx, dy = bx - ax, by - ay
+        length = dx * dx + dy * dy
+        t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / length)) if length else 0.0
+        return (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2 <= tolerance ** 2
+
+    cursor = 0
+    for piece in pieces:
+        points = piece['points']
+        middles = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(points, points[1:])]
+        checked = [points[0]] + [p for pair in zip(middles, points[1:]) for p in pair]
+        for x, y in checked:
+            for step in range(len(segments)):
+                index = (cursor + step) % len(segments)
+                if near(x, y, segments[index]):
+                    cursor = index
+                    break
+            else:
+                return False
+    return True
+
+
 @transaction.atomic
 def replace_stroke(*, user: User, lesson_id, sheet_index, stroke_id, pieces) -> list:
     """Qisman o'chirish (silgich chiziqning o'rtasidan o'tdi): bitta qo'lda chizilgan chiziq qolgan bo'laklariga
     almashtiriladi — bitta tranzaksiyada va bitta `board_replace` WS hodisasi bilan (o'chirish + N ta qo'shish emas,
     shuning uchun boshqalarda "miltillash" bo'lmaydi). Bo'laklar asl chiziqning joyiga (qatlam tartibi saqlanadi), uning
-    muallifi va shaffofligi bilan yoziladi. `pieces: []` — chiziq butunlay o'chdi. O'chirish jurnaliga (`BoardErase`)
-    yozilmaydi: bu tahrir, sababli o'chirish emas. Ruxsat — `erase` bilan bir xil."""
+    muallifi va shaffofligi bilan yoziladi. Har almashtirish auditga tushadi. Qisman o'chirish tahrir hisoblanadi va
+    o'chirish jurnaliga (`BoardErase`) yozilmaydi; `pieces: []` — chiziq butunlay o'chdi, u jurnalga yoziladi.
+    Ruxsat — `erase` bilan bir xil, lekin birovning chizig'ida o'quvchi faqat o'chira oladi: bo'laklar asl chiziq ustida
+    bo'lishi shart, rang va qalinlik asl chiziqdan olinadi (aks holda uning nomidan boshqa narsa chizib qo'yish mumkin)."""
     lesson = _get_lesson(lesson_id)
     if not can_draw(user, lesson):
         raise PermissionDenied(_("O'chirish uchun ruxsat yo'q."))
@@ -515,23 +546,36 @@ def replace_stroke(*, user: User, lesson_id, sheet_index, stroke_id, pieces) -> 
         raise ValidationError({'stroke_id': _("Faqat qo'lda chizilgan chiziqni bo'laklash mumkin.")})
     if len(sheet.strokes) - 1 + len(pieces) > MAX_STROKES_PER_SHEET:
         raise ValidationError(_("Bu sheet to'ldi — yangisini oching."))
+    own = _is_teacher(user, lesson) or original.get('by_id') == str(user.id)
+    allowed = ('points', 'color', 'width') if own else ('points',)
     new = []
     for piece in pieces:
         if not isinstance(piece, dict):
             raise ValidationError({'pieces': _("Har bo'lak obyekt bo'lishi kerak.")})
         clean = _validate_stroke({
             'color': original.get('color'), 'width': original.get('width'), 'opacity': original.get('opacity', 1),
-            **{key: piece[key] for key in ('points', 'color', 'width') if key in piece},
+            **{key: piece[key] for key in allowed if key in piece},
         })
         clean['id'] = uuid.uuid4().hex[:12]
         clean['by'] = original.get('by', '')
         if original.get('by_id'):
             clean['by_id'] = original['by_id']
         new.append(clean)
+    if not own:
+        total = sum(len(piece['points']) for piece in new)
+        if total > max(MAX_STROKE_POINTS, 2 * len(original['points']) + 2 * len(new)):
+            raise ValidationError({'pieces': _("Bo'laklar juda ko'p.")})
+        if not _pieces_follow_line(original['points'], new, max(6.0, original.get('width') or 0)):
+            raise PermissionDenied(_("Faqat o'zingiz yozgan elementni tahrirlay olasiz."))
     strokes = list(sheet.strokes)
     strokes[position:position + 1] = new
     sheet.strokes = strokes
     sheet.save(update_fields=['strokes', 'updated_at'])
+    if not new:
+        BoardErase.objects.create(lesson=lesson, user=user, sheet_index=sheet.index, reason='', stroke_ids=[stroke_id])
+    audit.record(action='board.replace', actor=user, target=lesson, meta={
+        'stroke_id': stroke_id, 'pieces': len(new), 'author_id': original.get('by_id', ''),
+    })
     transaction.on_commit(lambda: realtime.broadcast_replace(lesson.id, sheet.index, stroke_id, new))
     return new
 

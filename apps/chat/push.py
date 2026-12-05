@@ -60,7 +60,10 @@ def recipients_for(message: Message) -> list:
         Q(muted_until__isnull=True) | Q(muted_until__gt=now),
     ).values_list('user_id', flat=True)
     ids -= {str(i) for i in muted}
-    return list(User.objects.filter(pk__in=ids, is_active=True, notify_messages=True)[:MAX_RECIPIENTS])
+    users = list(User.objects.filter(pk__in=ids, is_active=True, notify_messages=True)[:MAX_RECIPIENTS + 1])
+    if len(users) > MAX_RECIPIENTS:
+        logger.warning("chat push: xona %s da oluvchilar %d tadan ko'p, qolganlariga yuborilmaydi", room.pk, MAX_RECIPIENTS)
+    return users[:MAX_RECIPIENTS]
 
 
 def _send(message_id) -> None:

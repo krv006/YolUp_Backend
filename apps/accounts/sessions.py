@@ -2,9 +2,11 @@
 
 Seans refresh va access tokenlarda `sid` da'vosi (claim) sifatida yuradi — token yangilanganda ham saqlanadi.
 Seansni "chiqarib yuborish" = `revoked_at` qo'yish: shu seansning access tokeni darhol (cache belgisi orqali,
-`SessionJWTAuthentication`), refresh tokeni esa keyingi yangilashda rad etiladi.
+`SessionJWTAuthentication`), refresh tokeni esa keyingi yangilashda rad etiladi. Cache'ga belgi yozilmay qolsa ham
+access token ko'pi bilan `ACTIVE_MARK_TTL` soniya ichida rad etiladi (holat bazadan qayta o'qiladi).
 Eski (yangilanishdan oldingi) tokenlarda `sid` yo'q — ular keyingi yangilashda avtomatik seansga ega bo'ladi.
 """
+import logging
 import re
 
 from django.conf import settings
@@ -17,8 +19,11 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import UserSession
 
+logger = logging.getLogger('apps')
+
 MAX_ACTIVE_SESSIONS = 20
 REVOKED_MARK_TTL = 2 * 60 * 60  # access token umridan (60 daqiqa) uzunroq
+ACTIVE_MARK_TTL = 60  # "seans faol" javobi shuncha soniya cache'da turadi, keyin bazadan qayta tekshiriladi
 
 
 def _mark_key(sid) -> str:
@@ -28,16 +33,26 @@ def _mark_key(sid) -> str:
 def _mark_revoked(sid) -> None:
     try:
         cache.set(_mark_key(sid), 1, REVOKED_MARK_TTL)
-    except Exception:  # noqa: BLE001 — cache ishlamasa ham seans bazada bekor qilingan, refresh rad etiladi
-        pass
+    except Exception:  # noqa: BLE001 — seans bazada bekor qilingan; `is_revoked` uni bazadan topadi
+        logger.exception("Bekor qilingan seans belgisi cache'ga yozilmadi: %s", sid)
 
 
 def is_revoked(sid) -> bool:
-    """Access token tekshiruvi uchun tez yo'l (har so'rovda chaqiriladi — faqat cache)."""
+    """Access token tekshiruvi (har so'rovda chaqiriladi): avval cache, unda javob bo'lmasa yoki cache ishlamasa — baza."""
+    key = _mark_key(sid)
     try:
-        return bool(cache.get(_mark_key(sid)))
+        mark = cache.get(key)
     except Exception:  # noqa: BLE001
-        return False
+        logger.warning("Seans belgisini cache'dan o'qib bo'lmadi, bazadan tekshiriladi", exc_info=True)
+        mark = None
+    if mark is not None:
+        return bool(mark)
+    revoked = UserSession.objects.filter(pk=sid, revoked_at__isnull=False).exists()
+    try:  # `add`: shu orada `_mark_revoked` yozgan belgi eskirgan javob bilan ustidan yozilmasin
+        cache.add(key, int(revoked), REVOKED_MARK_TTL if revoked else ACTIVE_MARK_TTL)
+    except Exception:  # noqa: BLE001
+        logger.warning("Seans belgisini cache'ga yozib bo'lmadi", exc_info=True)
+    return revoked
 
 
 def parse_device(user_agent: str, header_name: str = '') -> str:
@@ -185,7 +200,7 @@ def ws_group_name(sid) -> str:
 
 def _broadcast_revoked(session: UserSession) -> None:
     """Foydalanuvchining hamma qurilmalariga `session_revoked` (frontend o'z `sid` i bilan solishtiradi), so'ng shu seansning
-    ochiq WS ulanishlarini 4401 bilan yopadi. Channel layer ishlamasa — jim (seans baribir bazada yopilgan)."""
+    ochiq WS ulanishlarini 4401 bilan yopadi. Channel layer ishlamasa — faqat log (seans baribir bazada yopilgan)."""
     try:
         from asgiref.sync import async_to_sync
         from channels.layers import get_channel_layer
@@ -199,7 +214,7 @@ def _broadcast_revoked(session: UserSession) -> None:
         async_to_sync(layer.group_send)(group_name(session.user_id), {'type': 'chat.signal', 'event': event})
         async_to_sync(layer.group_send)(ws_group_name(session.id), {'type': 'session.close', 'session_id': str(session.id)})
     except Exception:  # noqa: BLE001 — real-vaqt xabari seansni yopishni to'xtatmasin
-        pass
+        logger.warning('Seans %s yopildi, lekin WebSocket ulanishlariga xabar yetmadi', session.id, exc_info=True)
 
 
 def revoke(session: UserSession) -> None:

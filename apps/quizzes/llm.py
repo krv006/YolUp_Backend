@@ -98,7 +98,12 @@ def _post(messages: list, max_tokens: int, model: str = '') -> dict:
         raise LLMError(f"AI xizmatiga ulanib bo'lmadi: {exc}") from exc
     status = response.status_code
     if status == 200:
-        body = response.json()
+        try:
+            body = response.json()
+        except ValueError as exc:
+            raise LLMError("AI xizmati yaroqsiz javob berdi.") from exc
+        if not isinstance(body, dict):
+            raise LLMError("AI xizmati yaroqsiz javob berdi.")
         _record_usage(body)
         ai_usage.record(payload['model'], body.get('usage') or {})
         return body

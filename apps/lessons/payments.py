@@ -87,29 +87,35 @@ def send_reminders(now=None) -> dict:
             logged = PaymentReminderLog.objects.filter(course=course, student=OuterRef('student_id'), period=month, days_before=days_left)
             enrollments = (
                 Enrollment.objects.filter(course=course, status=Enrollment.Status.APPROVED)
-                .annotate(paid=Exists(paid), logged=Exists(logged)).filter(paid=False, logged=False).select_related('student')
+                .annotate(paid=Exists(paid), logged=Exists(logged), parents_pending=Exists(logged.filter(parents_pending=True)))
+                .filter(Q(logged=False) | Q(parents_pending=True), paid=False).select_related('student')
             )
             fee = f"{course.monthly_fee:,}".replace(',', ' ') + " so'm" if course.monthly_fee else ''
             for enrollment in enrollments:
                 student = enrollment.student
-                try:
-                    with transaction.atomic():
-                        log = PaymentReminderLog.objects.create(course=course, student=student, period=month, days_before=days_left)
-                except IntegrityError:  # parallel ishga tushgan boshqa nusxa allaqachon yuborgan
-                    continue
+                key = {'course': course, 'student': student, 'period': month, 'days_before': days_left}
                 data = {'course_id': str(course.id), 'period': f'{month:%Y-%m}', 'due': due.isoformat(), 'days_left': days_left}
                 base = {'course': course.title, 'due': f'{due:%d.%m.%Y}', 'days': days_left, 'fee': fee}
-                try:
-                    send_notification(
-                        sender=course.teacher, kind='payment_reminder', link_type='course', link_id=str(course.id), data=data,
-                        description=_("«%(course)s» guruhi to'lovi muddati %(due)s (%(days)s kun qoldi). %(fee)s") % base,
-                        target_type=Notification.Target.USER, user_id=student.id,
-                    )
-                except Exception:  # noqa: BLE001
-                    log.delete()  # xabar ketmadi: belgi olib tashlanadi, keyingi soatda qayta uriniladi (oldin "yuborildi" deb qolib ketardi)
-                    logger.exception('payment reminder failed for %s/%s', course.id, student.id)
-                    continue
-                sent['students'] += 1
+                if enrollment.parents_pending:  # o'quvchiga avval ketgan: faqat ota-onaga qayta urinish
+                    if not PaymentReminderLog.objects.filter(**key, parents_pending=True).update(parents_pending=False):
+                        continue
+                else:
+                    try:
+                        with transaction.atomic():
+                            log = PaymentReminderLog.objects.create(**key)
+                    except IntegrityError:  # parallel ishga tushgan boshqa nusxa allaqachon yuborgan
+                        continue
+                    try:
+                        send_notification(
+                            sender=course.teacher, kind='payment_reminder', link_type='course', link_id=str(course.id), data=data,
+                            description=_("«%(course)s» guruhi to'lovi muddati %(due)s (%(days)s kun qoldi). %(fee)s") % base,
+                            target_type=Notification.Target.USER, user_id=student.id,
+                        )
+                    except Exception:  # noqa: BLE001
+                        log.delete()  # xabar ketmadi: belgi olib tashlanadi, keyingi soatda qayta uriniladi (oldin "yuborildi" deb qolib ketardi)
+                        logger.exception('payment reminder failed for %s/%s', course.id, student.id)
+                        continue
+                    sent['students'] += 1
                 try:
                     parent_ids = list(ParentChildLink.objects.filter(
                         student=student, status=ParentChildLink.Status.APPROVED,
@@ -125,5 +131,6 @@ def send_reminders(now=None) -> dict:
                         )
                         sent['parents'] += len(parent_ids)
                 except Exception:  # noqa: BLE001
-                    logger.exception('payment reminder failed for %s/%s', course.id, student.id)
+                    PaymentReminderLog.objects.filter(**key).update(parents_pending=True)
+                    logger.exception('payment reminder to parents failed for %s/%s', course.id, student.id)
     return sent

@@ -16,6 +16,9 @@ class Command(BaseCommand):
         parser.add_argument('--limit', type=int, default=3, help="Bir ishga tushishda ko'pi bilan nechta yozuv.")
 
     def handle(self, *args, **options):
+        announced = services.retry_failed_announcements()
+        if announced:
+            self.stdout.write(f"Qayta e'lon qilindi: {announced}")
         report = services.recover_recordings(limit=options['limit'])
         self.stdout.write(self.style.SUCCESS(
             f"Birlashtirildi: {report['merged']}, bitta tomon bilan: {report['single']}, "

@@ -12,7 +12,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from livekit.api import AccessToken, LiveKitAPI, UpdateParticipantRequest, VideoGrants
+from livekit.api import AccessToken, LiveKitAPI, ServerError, ServerErrorCode, UpdateParticipantRequest, VideoGrants
 from livekit.protocol.models import ParticipantPermission, TrackSource
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -1147,6 +1147,9 @@ def ban_participant(*, teacher: User, lesson_id, student_id, request=None) -> bo
     yuboradi (LiveKit), va LessonBan yaratib qayta kirishini bloklaydi
     (issue_room_token shu jadvalni tekshiradi). Talaba hozir ulanmagan
     bo'lsa ham — ban baribir saqlanadi, keyingi token so'rovi rad etiladi.
+
+    Qaytaradi: `True` — o'quvchi xonada yo'qligi aniq; `False` — LiveKit javob
+    bermadi, u hali xonada bo'lishi mumkin (ban saqlangan).
     """
     lesson = _get_owned_lesson(teacher=teacher, lesson_id=lesson_id)
     try:
@@ -1171,17 +1174,23 @@ def ban_participant(*, teacher: User, lesson_id, student_id, request=None) -> bo
         finally:
             await client.aclose()
 
+    removed = True
     try:
         asyncio.run(_remove())
-    except Exception:  # noqa: BLE001 — talaba hozir xonada bo'lmasligi mumkin, ban baribir saqlandi
-        import logging
-        logging.getLogger('apps').info('ban_participant: xonadan chiqarib bo\'lmadi (ulanmagan bo\'lishi mumkin)')
+    except Exception as exc:  # noqa: BLE001 — ban baribir saqlandi
+        # NOT_FOUND — o'quvchi (yoki xona) LiveKit'da yo'q, ya'ni chiqaradigan odam yo'q
+        if not (isinstance(exc, ServerError) and exc.code == ServerErrorCode.NOT_FOUND):
+            import logging
+            removed = False
+            logging.getLogger('apps').warning(
+                'ban_participant: o\'quvchi xonadan chiqarilmagan bo\'lishi mumkin (dars %s)', lesson.id, exc_info=True,
+            )
 
     audit.record(
         action='room.ban', actor=teacher, target=lesson,
-        meta={'student_id': str(student.id)}, request=request,
+        meta={'student_id': str(student.id), 'removed': removed}, request=request,
     )
-    return True
+    return removed
 
 
 def unban_participant(*, teacher: User, lesson_id, student_id, request=None) -> bool:
@@ -1379,8 +1388,10 @@ def recover_recordings(*, now=None, limit: int = 3) -> dict:
             # `FILE_IDLE_AFTER` dan beri o'zgarmagan bo'lsagina olinadi (pastda)
             | Q(status=LessonRecording.Status.RECORDING, updated_at__lt=now - FILE_IDLE_AFTER)
         )
-        .order_by('updated_at')[:limit * 4]
+        .order_by('updated_at')
     )
+    # Queryni kesmaymiz: fayli yo'q yozuvlar o'zgarmaydi va eng eski bo'lib qolaveradi — kesilgan ro'yxatni to'ldirib,
+    # yangiroq tiklanadigan yozuvlarga navbat bermas edi. Cheklov faqat bajarilgan ishga (pastdagi `limit`)
     for recording in candidates:
         if sum(report[k] for k in ('merged', 'single', 'repaired')) >= limit:
             break
@@ -1403,6 +1414,7 @@ def recover_recordings(*, now=None, limit: int = 3) -> dict:
             continue
         claimed = LessonRecording.objects.filter(pk=recording.pk, status=recording.status, merge_attempts=recording.merge_attempts).update(
             merge_attempts=F('merge_attempts') + 1, error='',
+            updated_at=timezone.now(),  # `check_failed_recordings` hozir ishlanayotgan yozuvni "qotib qolgan" demasin
         )
         if not claimed:
             continue  # boshqa jarayon allaqachon oldi
@@ -1418,9 +1430,14 @@ def recover_recordings(*, now=None, limit: int = 3) -> dict:
             report['merged'] += 1
         else:
             # Faqat bitta tomon fayli bor: yo'q tomonning nomini tozalab, mavjudi bilan yakunlaymiz
+            gone, name = ('audio', recording.audio_file_name) if not has_audio else ('video', recording.video_file_name)
+            lost = {}
+            if name:  # nomi bor, fayli yo'q yoki bo'sh — bu "faqat bir tomon yozilgan" emas, yozuvning yarmi yo'qolgan
+                message = f"{name}: {gone} fayli topilmadi yoki bo'sh, yozuv faqat ikkinchi tomon bilan yakunlandi"
+                logging.getLogger('apps').error('recording %s: %s', recording.pk, message)
+                lost['merge_warning'] = _joined([*([recording.merge_warning] if recording.merge_warning else []), message])
             LessonRecording.objects.filter(pk=recording.pk).update(
-                status=LessonRecording.Status.RECORDING,
-                **({'audio_file_name': ''} if not has_audio else {'video_file_name': ''}),
+                status=LessonRecording.Status.RECORDING, **{f'{gone}_file_name': ''}, **lost,
             )
             finalize_single_side(recording.lesson_id)
             report['single'] += 1
@@ -1453,11 +1470,18 @@ def finalize_single_side(lesson_id) -> None:
         return
     # Merge bo'lmasa ham (yagona tomon) ko'p-segmentli fayl bo'lishi mumkin
     # — u qidirish/pauzada qotib qolmasin deb shu yerda ham to'g'rilanadi.
-    normalized_path = _normalize_webm(path, sessions, kind)
-    file_name = normalized_path.name
+    warnings = [recording.merge_warning] if recording.merge_warning else []  # masalan yo'qolgan tomon haqida
+    try:
+        normalized_path = _normalize_webm(path, sessions, kind, warnings)
+    except Exception as exc:  # noqa: BLE001 — yozuv `RECORDING` da jim qotib qolmasin: qayta urinish va admin xabari `FAILED` ga bog'liq
+        logging.getLogger('apps').exception('recording %s bir tomonli yakunlanmadi', recording.pk)
+        LessonRecording.objects.filter(pk=recording.pk, status=LessonRecording.Status.RECORDING).update(
+            status=LessonRecording.Status.FAILED, error=str(exc)[:500],
+        )
+        return
     updated = LessonRecording.objects.filter(
         pk=recording.pk, status=LessonRecording.Status.RECORDING,
-    ).update(file_name=file_name, status=LessonRecording.Status.COMPLETED)
+    ).update(file_name=normalized_path.name, status=LessonRecording.Status.COMPLETED, merge_warning=_joined(warnings))
     if updated:
         logging.getLogger('apps').info('recording %s finalized %s', recording.pk, label)
         recording.refresh_from_db()
@@ -1469,6 +1493,7 @@ _SCAN_BLOCK = 4 * 1024 * 1024
 GAP_MIN_SECONDS = 0.5      # bundan qisqa tanaffus ahamiyatsiz (soat/kodlash farqi)
 TAIL_MIN_SECONDS = 1.0     # video va ovoz oxiri orasidagi farq shundan oshsa, qisqasi to'ldiriladi
 GAP_MAX_SECONDS = 4 * 3600  # bundan katta "tanaffus" — soat xatosi, to'ldirilmaydi
+DROPPED_SESSION_MIN_BYTES = 16 * 1024  # o'qilmagan sessiya shundan katta bo'lsa — bo'sh emas, yozuv yo'qolyapti
 
 
 def _scan_ebml_offsets(path) -> list[int]:
@@ -1726,7 +1751,20 @@ def _session_start(sessions, index: int):
     return parsed
 
 
-def _normalize_webm(path, sessions=None, kind=None):
+def _joined(warnings: list) -> str:
+    return '\n'.join(warnings)[:1000]
+
+
+def _warn(warnings, message: str, *, level: str = 'warning') -> None:
+    """Yozuv to'liq chiqmasligi mumkin bo'lgan holat: log'ga yoziladi va (ro'yxat berilsa) yozuvning `merge_warning` iga tushadi."""
+    import logging
+
+    getattr(logging.getLogger('apps'), level)(message)
+    if warnings is not None:
+        warnings.append(message)
+
+
+def _normalize_webm(path, sessions=None, kind=None, warnings=None):
     """Brauzer tarmoq uzilib-ulanganda, ekran ulashish o'chirib-yoqilganda yoki sahifa yangilanganda MediaRecorder
     sessiyasi qayta boshlanadi — natijada bir nechta MUSTAQIL WebM hujjati serverda xom baytlarda ketma-ket ulanib
     qoladi (`upload_recording_*_chunk` shunchaki 'ab' bilan qo'shib boradi). Oddiy demuxer/muxerlar BITTA Segment
@@ -1746,7 +1784,10 @@ def _normalize_webm(path, sessions=None, kind=None):
     ketsa, video undan tanaffus uzunligicha oldinga siljib qolardi va `-shortest` darsning oxirini kesardi (lokal
     tajribada: 10 soniyalik tanaffus -> 10 soniya siljish). `sessions` (har sessiyaning brauzer soatidagi boshlanishi)
     va `kind` ('video'|'audio') berilsa, har tanaffus o'sha uzunlikdagi to'ldiruvchi bilan (`_make_filler`) to'ldiriladi
-    va vaqt chizig'i haqiqiy dars bilan mos qoladi."""
+    va vaqt chizig'i haqiqiy dars bilan mos qoladi.
+
+    Biror qadam bajarilmasa funksiya baribir yo'l qaytaradi (yozuv butunlay yo'qolmasin), lekin sababni `warnings` ga
+    qo'shadi: chaqiruvchi uni `merge_warning` ga yozadi va bunday yozuvning xom fayllari o'chirilmaydi."""
     import logging
     import shutil
     import tempfile
@@ -1754,9 +1795,14 @@ def _normalize_webm(path, sessions=None, kind=None):
 
     if not path.exists():
         return path
+    missing = sum(s.get('missing', 0) for s in sessions or [] if isinstance(s, dict))
+    if missing:
+        _warn(warnings, f"{path.name}: {missing} ta bo'lak serverga yetib kelmagan ({kind})")
     offsets, from_sessions = _segment_offsets(path, sessions)
     if len(offsets) <= 1:
         return path
+    if sessions and len(sessions) > 1 and not from_sessions:
+        _warn(warnings, f"{path.name}: sessiya ma'lumoti faylga mos kelmadi, tanaffuslar to'ldirilmadi ({kind})")
 
     size = path.stat().st_size
     bounds = offsets + [size]
@@ -1774,10 +1820,14 @@ def _normalize_webm(path, sessions=None, kind=None):
         # o'qib bo'lmaydigan bo'lak tashlanadi, uning vaqti keyingi tanaffusga qo'shilib to'ldiriladi.
         keep = [i for i, segment in enumerate(segment_paths) if _stream_info(segment, kind or 'video') is not None]
         if not keep:
-            logging.getLogger('apps').error('%s: birorta ham o\'qiladigan sessiya yo\'q', path.name)
+            _warn(warnings, f"{path.name}: birorta ham o'qiladigan sessiya yo'q", level='error')
             return path
         if len(keep) < len(segment_paths):
             logging.getLogger('apps').warning('%s: %d ta bo\'sh sessiya tashlandi', path.name, len(segment_paths) - len(keep))
+            # Bir lahzalik sessiyadan faqat sarlavha qoladi; katta bo'lak o'qilmasa, ichida dars qismi bor
+            lost = [i for i, segment in enumerate(segment_paths) if i not in keep and _file_size(segment) >= DROPPED_SESSION_MIN_BYTES]
+            if lost:
+                _warn(warnings, f"{path.name}: {len(lost)} ta sessiya o'qilmadi va yakuniy faylga kirmadi ({kind})", level='error')
         used = [segment_paths[i] for i in keep]
         if kind == 'video':
             used = _conform_video_segments(used, tmp_dir_path)  # har xil oyna o'lchami / kodek
@@ -1793,6 +1843,7 @@ def _normalize_webm(path, sessions=None, kind=None):
             for pos in range(1, len(used)):
                 i = keep[pos]
                 if elapsed is None:
+                    _warn(warnings, f"{path.name}: davomiylik aniqlanmadi, tanaffuslar to'ldirilmadi ({kind})")
                     parts += used[pos:]
                     break
                 # Sessiya boshlanish vaqti noma'lum bo'lsa (birinchi bo'lagi yo'qolgan) — tanaffus yo'q deb olinadi;
@@ -1806,8 +1857,7 @@ def _normalize_webm(path, sessions=None, kind=None):
                         logging.getLogger('apps').info('%s: %.1f s tanaffus to\'ldirildi (%s, sessiya %d)',
                                                        path.name, gap, kind, i)
                     else:
-                        logging.getLogger('apps').warning('%s: tanaffusni to\'ldirib bo\'lmadi (%s, sessiya %d)',
-                                                          path.name, kind, i)
+                        _warn(warnings, f"{path.name}: tanaffusni to'ldirib bo'lmadi ({kind}, sessiya {i})")
                 duration = _media_duration(used[pos])
                 elapsed = None if duration is None else elapsed + duration
                 parts.append(used[pos])
@@ -1817,18 +1867,19 @@ def _normalize_webm(path, sessions=None, kind=None):
         if not ok and len(parts) > len(used):
             # To'ldiruvchi bilan ulanmadi (kodek parametrlari mos kelmadi): avvalgidek tanaffussiz, lekin ulaymiz —
             # yozuv butunlay yo'qolmasin
-            logging.getLogger('apps').warning("%s: to'ldiruvchi bilan ulanmadi, tanaffussiz ulanmoqda", path.name)
+            _warn(warnings, f"{path.name}: to'ldiruvchi bilan ulanmadi, tanaffussiz ulanmoqda")
             normalized_path.unlink(missing_ok=True)
             ok = _mkv_append(used, normalized_path)
 
     if not ok:
-        logging.getLogger('apps').error('webm normalize failed for %s (%d segments)', path.name, len(offsets))
+        _warn(warnings, f'{path.name}: {len(offsets)} ta segment ulanmadi, yozuvning bir qismi yakuniy faylda bo\'lmasligi mumkin',
+              level='error')
         normalized_path.unlink(missing_ok=True)
         return path
     return normalized_path
 
 
-def _pad_tail(path, kind: str, seconds: float):
+def _pad_tail(path, kind: str, seconds: float, warnings=None):
     """Fayl oxiriga `seconds` soniyalik to'ldiruvchi (oxirgi kadr yoki jimlik) ulaydi; yangi fayl yo'lini qaytaradi
     (bajarilmasa — o'zgarishsiz `path`)."""
     import tempfile
@@ -1838,12 +1889,13 @@ def _pad_tail(path, kind: str, seconds: float):
     with tempfile.TemporaryDirectory(dir=settings.RECORDINGS_DIR) as tmp:
         filler = Path(tmp) / 'tail.webm'
         if not _make_filler(kind, seconds, path, filler) or not _mkv_append([path, filler], output):
+            _warn(warnings, f"{path.name}: oxirini to'ldirib bo'lmadi ({kind}, {seconds:.1f} s), dars oxiri kesilishi mumkin")
             output.unlink(missing_ok=True)
             return path
     return output
 
 
-def _equalize_ends(video_path, audio_path, recording, created: list):
+def _equalize_ends(video_path, audio_path, recording, created: list, warnings=None):
     """Video va ovoz fayllarining OXIRI ham real soatga mos bo'lsin: biri ikkinchisidan qisqa bo'lsa (masalan o'qituvchi
     brauzerning "Ulashishni to'xtatish" tugmasini bosgan, dars esa davom etgan), qisqasining oxiriga oxirgi kadr/jimlik
     ulanadi. Aks holda `-shortest` darsning oxirgi qismini (ovozni!) kesib tashlardi. `created` — vaqtinchalik fayllar."""
@@ -1851,13 +1903,14 @@ def _equalize_ends(video_path, audio_path, recording, created: list):
         return video_path, audio_path
     video_duration, audio_duration = _media_duration(video_path), _media_duration(audio_path)
     if video_duration is None or audio_duration is None:
+        _warn(warnings, f"{video_path.name}: davomiylik aniqlanmadi, video va ovoz oxiri tenglashtirilmadi")
         return video_path, audio_path
     video_end = recording.video_started_at.timestamp() + video_duration
     audio_end = recording.audio_started_at.timestamp() + audio_duration
     end = max(video_end, audio_end)
     for label, current, missing in (('video', video_path, end - video_end), ('audio', audio_path, end - audio_end)):
         if TAIL_MIN_SECONDS <= missing <= GAP_MAX_SECONDS:
-            padded = _pad_tail(current, label, missing)
+            padded = _pad_tail(current, label, missing, warnings)
             if padded != current:
                 created.append(padded)
                 if label == 'video':
@@ -1882,22 +1935,25 @@ def _merge_recording(recording_pk) -> None:
     import subprocess
     import uuid as _uuid
 
-    from django.db import close_old_connections
+    from django.db import close_old_connections, transaction
 
     from apps.lessons.models import LessonRecording
 
-    normalized_paths = []
+    normalized_paths, warnings = [], []
     try:
+        # Oldingi urinish izi tozalanadi (xom fayllar boshidan o'qiladi); shu paytdan keyin yoziladigan kech bo'lak
+        # ogohlantirishi pastda saqlab qolinadi
+        LessonRecording.objects.filter(pk=recording_pk).update(merge_warning='')
         recording = LessonRecording.objects.select_related('lesson').get(pk=recording_pk)
         raw_video_path = settings.RECORDINGS_DIR / recording.video_file_name
         raw_audio_path = settings.RECORDINGS_DIR / recording.audio_file_name
-        video_path = _normalize_webm(raw_video_path, recording.video_sessions, 'video')
-        audio_path = _normalize_webm(raw_audio_path, recording.audio_sessions, 'audio')
+        video_path = _normalize_webm(raw_video_path, recording.video_sessions, 'video', warnings)
+        audio_path = _normalize_webm(raw_audio_path, recording.audio_sessions, 'audio', warnings)
         if video_path != raw_video_path:
             normalized_paths.append(video_path)
         if audio_path != raw_audio_path:
             normalized_paths.append(audio_path)
-        video_path, audio_path = _equalize_ends(video_path, audio_path, recording, normalized_paths)
+        video_path, audio_path = _equalize_ends(video_path, audio_path, recording, normalized_paths, warnings)
         # .webm, .mp4 EMAS — brauzer kamerasi VP8 (yoki VP9) kodlaydi, va VP8/VP9 MP4 konteynerida UMUMAN
         # qo'llab-quvvatlanmaydi (production'da topilgan xato: "Could not find tag for codec vp8 in stream").
         output_name = f'{recording.lesson.room_name}-{_uuid.uuid4().hex[:6]}-final.webm'
@@ -1926,9 +1982,12 @@ def _merge_recording(recording_pk) -> None:
                 error=f'Birlashtirish xatosi: {result.stderr[-500:]}',
             )
             return
-        LessonRecording.objects.filter(pk=recording_pk).update(
-            file_name=output_name, status=LessonRecording.Status.COMPLETED,
-        )
+        with transaction.atomic():  # qator qulfi: `_append_chunk` bilan bir vaqtda yozib, ogohlantirishni o'chirib yubormaslik
+            late = LessonRecording.objects.select_for_update().values_list('merge_warning', flat=True).get(pk=recording_pk)
+            LessonRecording.objects.filter(pk=recording_pk).update(
+                file_name=output_name, status=LessonRecording.Status.COMPLETED,
+                merge_warning=_joined([*([late] if late else []), *warnings]),
+            )
         recording.refresh_from_db()
         recording_became_ready(recording)
     except Exception as exc:  # noqa: BLE001
@@ -1962,19 +2021,49 @@ def _announce_recording_ready(recording) -> None:
     fayl HAQIQATAN tayyor bo'lganda yuboriladi.
 
     O'qituvchi darsni tugatishda "guruhga yuborish"ni o'chirgan bo'lsa (`post_to_chat=False`) e'lon ham, bildirishnoma ham
-    yuborilmaydi; e'lon bir martadan (`announced_at`)."""
+    yuborilmaydi; e'lon bir martadan (`announced_at`). E'lon yiqilsa belgi qaytariladi (tranzaksiya) va
+    `announce_failed_at` qo'yiladi — `retry_failed_announcements` qayta urinadi."""
     import logging
+
+    from django.db import transaction
 
     from apps.lessons.models import LessonRecording as Recording
 
     try:
         if not recording.post_to_chat:
             return
-        claimed = Recording.objects.filter(pk=recording.pk, announced_at__isnull=True).update(announced_at=timezone.now())
-        if not claimed:
-            return
-        from apps.lessons.services import publish_recording_message
-        title = recording.title or recording.lesson.title or recording.lesson.course.title
-        publish_recording_message(recording.lesson, title)
+        with transaction.atomic():
+            claimed = Recording.objects.filter(pk=recording.pk, announced_at__isnull=True).update(
+                announced_at=timezone.now(), announce_failed_at=None,
+            )
+            if not claimed:
+                return
+            from apps.lessons.services import publish_recording_message
+            title = recording.title or recording.lesson.title or recording.lesson.course.title
+            publish_recording_message(recording.lesson, title)
     except Exception:  # noqa: BLE001
         logging.getLogger('apps').exception('recording announce failed')
+        Recording.objects.filter(pk=recording.pk, announced_at__isnull=True, announce_failed_at__isnull=True).update(
+            announce_failed_at=timezone.now(),
+        )
+
+
+ANNOUNCE_RETRY_FOR = timedelta(hours=24)
+
+
+def retry_failed_announcements(*, now=None) -> int:
+    """E'loni yiqilgan yozuvlarni qayta e'lon qiladi (`recover_recordings` buyrug'idan). Birinchi xatodan 24 soat o'tsa
+    urinish to'xtatiladi: belgi saqlanadi va `check_failed_recordings` adminlarga xabar qiladi.
+    Qaytaradi: muvaffaqiyatli e'lonlar soni."""
+    from apps.lessons.models import LessonRecording
+
+    now = now or timezone.now()
+    pending = LessonRecording.objects.select_related('lesson__course').filter(
+        announce_failed_at__gte=now - ANNOUNCE_RETRY_FOR, announced_at__isnull=True, post_to_chat=True,
+        status=LessonRecording.Status.COMPLETED,
+    )
+    done = 0
+    for recording in pending:
+        _announce_recording_ready(recording)
+        done += LessonRecording.objects.filter(pk=recording.pk, announced_at__isnull=False).count()
+    return done

@@ -5,9 +5,21 @@ saqlangach xonaning WebSocket guruhiga tarqatiladi. Channel layer
 sozlanmagan bo'lsa (masalan, ba'zi testlar) jimgina o'tkazib yuboriladi.
 """
 import json
+import logging
 
 from asgiref.sync import async_to_sync
 from rest_framework.renderers import JSONRenderer
+
+logger = logging.getLogger('apps')
+
+
+def _group_send(layer, group: str, event: dict) -> None:
+    """Tarqatish xatosi (masalan Redis vaqtincha yo'q) saqlangan o'zgarishni 500'ga aylantirmasin va keyingi `on_commit`
+    ishlarini (push, mention bildirishnomasi) to'xtatmasin."""
+    try:
+        async_to_sync(layer.group_send)(group, event)
+    except Exception:  # noqa: BLE001
+        logger.exception('chat broadcast failed (%s, %s)', group, event.get('type'))
 
 
 def message_payload(message) -> dict:
@@ -27,7 +39,7 @@ def broadcast_message(message) -> None:
         return
     # Chaqiruvchi doim sync kontekstda (view yoki database_sync_to_async
     # worker thread'i) — async_to_sync xavfsiz.
-    async_to_sync(layer.group_send)(group_name(message.room_id), {
+    _group_send(layer, group_name(message.room_id), {
         'type': 'chat.message',
         'message': message_payload(message),
     })
@@ -99,7 +111,7 @@ def broadcast_user_event(user_id, event: dict) -> None:
     if layer is None:
         return
     safe = json.loads(JSONRenderer().render(event))
-    async_to_sync(layer.group_send)(user_group_name(user_id), {'type': 'chat.event', 'event': safe})
+    _group_send(layer, user_group_name(user_id), {'type': 'chat.event', 'event': safe})
 
 
 def broadcast_event(room_id, event: dict) -> None:
@@ -113,7 +125,7 @@ def broadcast_event(room_id, event: dict) -> None:
     if layer is None:
         return
     safe = json.loads(JSONRenderer().render(event))
-    async_to_sync(layer.group_send)(group_name(room_id), {'type': 'chat.event', 'event': safe})
+    _group_send(layer, group_name(room_id), {'type': 'chat.event', 'event': safe})
 
 
 def _course_room_group(course_id):
@@ -135,7 +147,7 @@ def broadcast_lesson_live(lesson) -> None:
     group = _course_room_group(lesson.course_id)
     if group is None:
         return
-    async_to_sync(layer.group_send)(group, {
+    _group_send(layer, group, {
         'type': 'chat.lesson_live',
         'lesson': {'id': str(lesson.id), 'title': lesson.title or lesson.course.title, 'room_name': lesson.room_name},
     })
@@ -151,7 +163,7 @@ def broadcast_lesson_ended(lesson) -> None:
     group = _course_room_group(lesson.course_id)
     if group is None:
         return
-    async_to_sync(layer.group_send)(group, {
+    _group_send(layer, group, {
         'type': 'chat.lesson_ended',
         'lesson_id': str(lesson.id),
     })
@@ -173,7 +185,7 @@ def broadcast_member_removed(course_id, student_id) -> None:
     group = _course_room_group(course_id)
     if group is None:
         return
-    async_to_sync(layer.group_send)(group, {
+    _group_send(layer, group, {
         'type': 'chat.member_removed',
         'user_id': str(student_id),
     })

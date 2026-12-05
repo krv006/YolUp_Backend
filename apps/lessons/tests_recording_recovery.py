@@ -192,6 +192,17 @@ class RecoveryTests(RecordingBase):
             self.assertEqual(live_services.recover_recordings()['skipped'], 1)  # fayllar diskda yo'q
             merge.assert_not_called()
 
+    def test_old_rows_without_files_do_not_starve_newer_recordings(self):
+        ancient = self.old - timedelta(days=30)
+        for _ in range(20):
+            lesson = Lesson.objects.create(course=self.course, starts_at=timezone.now(), status=Lesson.Status.FINISHED)
+            row = LessonRecording.objects.create(lesson=lesson, status=LessonRecording.Status.FAILED)
+            LessonRecording.objects.filter(pk=row.pk).update(updated_at=ancient)
+        recording = self.recording(LessonRecording.Status.FAILED)
+        with mock.patch('apps.live.services._merge_recording') as merge:
+            self.assertEqual(live_services.recover_recordings()['merged'], 1)
+            merge.assert_called_once_with(recording.pk)
+
     def test_single_side_recording_is_finalized_with_what_exists(self):
         recording = self.recording(LessonRecording.Status.FAILED, audio=False)
         with mock.patch('apps.live.services._announce_recording_ready'):
@@ -207,6 +218,7 @@ class RecoveryTests(RecordingBase):
             report = live_services.recover_recordings()
         recording.refresh_from_db()
         self.assertEqual((report['single'], recording.status, recording.audio_file_name), (1, 'completed', ''))
+        self.assertIn('a.webm: audio fayli topilmadi', recording.merge_warning)
 
     def test_completed_file_with_a_wrong_status_is_just_repaired(self):
         recording = self.recording(LessonRecording.Status.FAILED, audio=False, file_name='final.webm')
