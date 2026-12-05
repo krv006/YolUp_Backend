@@ -303,6 +303,15 @@ class LessonViewSet(viewsets.ModelViewSet):
     ordering_fields = ['starts_at']
     ordering = ['-starts_at']  # standart: YANGIDAN ESKIGA (Trello 83); eskidan yangiga kerak bo'lsa `?ordering=starts_at`
 
+    def filter_queryset(self, queryset):
+        """`?ordering=relevance` — "hozirgi" dars tepada (2026-12-05, guruh chatidagi "Darslar"): avval jonli darslar,
+        keyin rejalashtirilgan kelgusi darslar (eng yaqini birinchi), oxirida o'tgan/tugagan/bekor qilinganlar (eng yangisi
+        birinchi). Boshqa `ordering` qiymatlari odatdagidek ishlaydi."""
+        queryset = super().filter_queryset(queryset)
+        if self.action == 'list' and self.request.query_params.get('ordering') == 'relevance':
+            queryset = selectors.order_by_relevance(queryset)
+        return queryset
+
     def get_permissions(self):
         if self.action in ('create', 'bulk_create'):
             return [RequirePerm('lesson.schedule')()]

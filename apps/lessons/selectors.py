@@ -3,8 +3,11 @@
 Ota-ona faqat TASDIQLANGAN bog'lanishdagi bolasining ma'lumotini ko'radi —
 bu rozilik modelining texnik kafolati.
 """
-from django.db.models import Avg, Count, FloatField, IntegerField, OuterRef, Prefetch, QuerySet, Subquery
+from django.db.models import (
+    Avg, Case, Count, F, FloatField, IntegerField, OuterRef, Prefetch, Q, QuerySet, Subquery, Value, When,
+)
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
 from apps.accounts.models import ParentChildLink, User
 
@@ -257,3 +260,17 @@ def video_stats_by_teacher() -> dict:
         })
         total += row['video_count']
     return {'total_videos': total, 'teachers': teachers}
+
+
+def order_by_relevance(qs: QuerySet[Lesson]) -> QuerySet[Lesson]:
+    """"Hozirgi" dars tepada: 0 — jonli; 1 — rejalashtirilgan, bugundan boshlab (eng yaqini birinchi);
+    2 — qolgani: tugagan, bekor qilingan, o'tib ketgan (eng yangisi birinchi)."""
+    today = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+    upcoming = Q(status=Lesson.Status.SCHEDULED, starts_at__gte=today)
+    return qs.annotate(
+        _bucket=Case(
+            When(status=Lesson.Status.LIVE, then=Value(0)), When(upcoming, then=Value(1)), default=Value(2),
+            output_field=IntegerField(),
+        ),
+        _soon=Case(When(upcoming, then=F('starts_at')), default=None),
+    ).order_by('_bucket', F('_soon').asc(nulls_last=True), '-starts_at', 'id')
