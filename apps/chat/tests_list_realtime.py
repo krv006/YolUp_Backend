@@ -152,3 +152,58 @@ class ChatListRealtimeTests(TransactionTestCase):
         self.assertTrue(await other.receive_nothing(timeout=0.4))
         for comm in (teacher, student, other):
             await comm.disconnect()
+
+
+class DirectRoomRealtimeTests(TestCase):
+    """Shaxsiy chat so'rovi / ochilishi / javobi ikkala tomonga `chat_room` hodisasi bilan boradi (2026-12-05):
+    o'qituvchi yangi so'rovni sahifani yangilamasdan ko'radi."""
+
+    def setUp(self):
+        self.teacher = make('dr_t', User.Role.TEACHER, 'Ustoz')
+        self.student = make('dr_s', User.Role.STUDENT, 'Bobur')
+        self.sent = []
+        test = self
+
+        class Layer:
+            async def group_send(self, group, event):
+                test.sent.append((group, event))
+
+        patcher = patch('channels.layers.get_channel_layer', return_value=Layer())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def post(self, user, path, data):
+        api = APIClient()
+        api.force_authenticate(user)
+        with self.captureOnCommitCallbacks(execute=True):
+            return api.post(f'/api/v1/chat/rooms/{path}/', data, format='json')
+
+    def rooms(self):
+        from apps.notifications.realtime import group_name
+        names = {group_name(self.teacher.id): 'teacher', group_name(self.student.id): 'student'}
+        return {names[g]: e['event'] for g, e in self.sent if e['event'].get('type') == 'chat_room'}
+
+    def test_request_reaches_the_teacher_and_the_answer_reaches_the_student(self):
+        r = self.post(self.student, 'direct/request', {'teacher': str(self.teacher.id)})
+        self.assertEqual(r.status_code, 201, r.content)
+        got = self.rooms()
+        self.assertEqual(set(got), {'teacher', 'student'})
+        self.assertEqual(got['teacher']['reason'], 'direct_request')
+        self.assertEqual(got['teacher']['room']['id'], r.json()['id'])
+        self.assertEqual(got['teacher']['room']['other_user']['id'], str(self.student.id))  # har tomonga o'z ko'rinishi
+        self.assertEqual(got['student']['room']['other_user']['id'], str(self.teacher.id))
+
+        self.sent.clear()
+        self.post(self.student, 'direct/request', {'teacher': str(self.teacher.id)})  # takroriy so'rov — shovqin yo'q
+        self.assertEqual(self.rooms(), {})
+
+        r = self.post(self.teacher, 'direct/respond', {'room_id': r.json()['id'], 'action': 'accept'})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.rooms()['student']['reason'], 'direct_accept')
+
+    def test_teacher_opening_a_chat_reaches_the_student(self):
+        course = Course.objects.create(teacher=self.teacher, title='Direct')
+        Enrollment.objects.create(course=course, student=self.student, status=Enrollment.Status.APPROVED)
+        r = self.post(self.teacher, 'direct/open', {'user_id': str(self.student.id)})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.rooms()['student']['reason'], 'direct_open')

@@ -804,10 +804,14 @@ def request_direct(*, student: User, teacher_ref: str, request=None) -> ChatRoom
     )
     if not created and room.direct_status == ChatRoom.DirectStatus.SPAM:
         raise PermissionDenied(_("Bu chat spam sifatida bloklangan. Uni faqat administrator ochishi mumkin."))
+    changed = created
     if not created and room.direct_status == ChatRoom.DirectStatus.BLOCKED:
         room.direct_status = ChatRoom.DirectStatus.PENDING
         room.save(update_fields=['direct_status', 'updated_at'])
+        changed = True
     audit.record(action='chat.direct_request', actor=requester, target=room, request=request)
+    if changed:  # o'qituvchi yangi so'rovni sahifani yangilamasdan ko'rsin
+        transaction.on_commit(lambda: realtime.broadcast_direct_room(room, 'direct_request', request))
     return room
 
 
@@ -829,10 +833,14 @@ def open_direct(*, teacher: User, user_id, request=None) -> ChatRoom:
     )
     if not created and room.direct_status == ChatRoom.DirectStatus.SPAM:
         raise PermissionDenied(_("Bu chat spam sifatida bloklangan. Uni faqat administrator ochishi mumkin."))
+    changed = created
     if not created and room.direct_status != ChatRoom.DirectStatus.ACTIVE:
         room.direct_status = ChatRoom.DirectStatus.ACTIVE
         room.save(update_fields=['direct_status', 'updated_at'])
+        changed = True
     audit.record(action='chat.direct_open', actor=teacher, target=room, request=request)
+    if changed:
+        transaction.on_commit(lambda: realtime.broadcast_direct_room(room, 'direct_open', request))
     return room
 
 
@@ -863,4 +871,5 @@ def respond_direct(*, teacher: User, room_id, action: str, request=None) -> Chat
         raise ValidationError({'action': _("accept yoki block bo'lishi kerak.")})
     room.save(update_fields=['direct_status', 'updated_at'])
     audit.record(action=f'chat.direct_{action}', actor=teacher, target=room, request=request)
+    transaction.on_commit(lambda: realtime.broadcast_direct_room(room, f'direct_{action}', request))
     return room

@@ -94,6 +94,39 @@ def broadcast_activity(message) -> None:
         logging.getLogger('apps').exception('chat_activity broadcast failed')
 
 
+class _AsUser:
+    """Xona serializer'i `request.user` ga qarab yoziladi (nom, `other_user`, `can_write`...): har tomonga O'Z ko'rinishi."""
+
+    def __init__(self, request, user):
+        self._request = request
+        self.user = user
+
+    def build_absolute_uri(self, url):
+        return self._request.build_absolute_uri(url) if self._request is not None else url
+
+
+def broadcast_direct_room(room, reason: str, request=None) -> None:
+    """Shaxsiy chat paydo bo'ldi yoki holati o'zgardi (2026-12-05): ikkala tomonning `ws/notifications/` ulanishiga
+    `{type:"chat_room", reason, room}` — o'qituvchi yangi so'rovni, o'quvchi "qabul qilindi"ni sahifani yangilamasdan ko'radi.
+    `reason`: `direct_request` | `direct_open` | `direct_accept` | `direct_block`. Xato asosiy amalni buzmaydi."""
+    from channels.layers import get_channel_layer
+
+    from .serializers import ChatRoomSerializer
+
+    layer = get_channel_layer()
+    if layer is None:
+        return
+    for user in (room.teacher, room.student):
+        if user is None:
+            continue
+        try:
+            data = ChatRoomSerializer(room, context={'request': _AsUser(request, user)}).data
+            event = json.loads(JSONRenderer().render({'type': 'chat_room', 'reason': reason, 'room': data}))
+            async_to_sync(layer.group_send)(notice_group(user.id), {'type': 'chat.signal', 'event': event})
+        except Exception:  # noqa: BLE001
+            logger.exception('chat_room broadcast failed (%s)', reason)
+
+
 def broadcast_events(room_id, *events: dict) -> None:
     """Bir o'zgarish uchun bir nechta hodisa (eski nom + yangi `{type, payload}` shakli)."""
     for event in events:
