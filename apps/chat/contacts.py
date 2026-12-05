@@ -2,6 +2,7 @@
 
 Kelishilgan qoidalar:
   - O'qituvchi -> O'Z o'quvchisi / o'z o'quvchisining tasdiqlangan ota-onasi: so'rovsiz ("write", chat darhol ACTIVE).
+    "O'z o'quvchisi" — guruhiga qo'shilgan har qanday o'quvchi, tasdiq kutayotgani (link orqali, PENDING) ham (2026-12-05).
   - O'quvchi -> ISTALGAN o'qituvchi: so'rov ("request"), o'qituvchi accept/block qiladi.
   - Ota-ona -> farzandining o'qituvchilari: so'rov ("request").
   - Qolgan hamma juftliklar (o'quvchi<->o'quvchi, o'quvchi<->ota-ona, ...): "none".
@@ -24,6 +25,16 @@ def own_student_ids(teacher: User) -> set:
     return set(
         Enrollment.objects.filter(course__teacher=teacher, status=Enrollment.Status.APPROVED)
         .values_list('student_id', flat=True)
+    )
+
+
+def writable_student_ids(teacher: User) -> set:
+    """O'qituvchi so'rovsiz yoza oladigan o'quvchilar: guruhiga qo'shilgan (APPROVED) yoki qo'shilish uchun so'rov
+    yuborgan (PENDING — masalan tasdiq talab qiladigan taklif havolasi orqali). Rad etilgan (DECLINED) kirmaydi."""
+    return set(
+        Enrollment.objects.filter(
+            course__teacher=teacher, status__in=(Enrollment.Status.APPROVED, Enrollment.Status.PENDING),
+        ).values_list('student_id', flat=True)
     )
 
 
@@ -57,7 +68,7 @@ def can_message(viewer: User, other: User, room: ChatRoom | None = None) -> str:
 
 def _context(viewer: User) -> dict:
     if viewer.role == User.Role.TEACHER:
-        return {'students': own_student_ids(viewer), 'parents': own_parent_ids(viewer)}
+        return {'students': writable_student_ids(viewer), 'parents': own_parent_ids(viewer)}
     if viewer.role == User.Role.PARENT:
         return {'teachers': children_teacher_ids(viewer)}
     return {}

@@ -88,6 +88,22 @@ def _find_reply(room: ChatRoom, reply_to_id):
         raise ValidationError({'reply_to_id': _('Javob beriladigan xabar topilmadi.')}) from None
 
 
+def _teacher_writes_in_direct(user: User, room: ChatRoom) -> None:
+    """O'qituvchi o'z shaxsiy chatiga yozsa, chat ochiladi (2026-12-05): o'quvchining kutayotgan so'rovi qabul qilinadi,
+    o'qituvchi o'zi bloklagan chat qayta ochiladi — `open_direct` bilan bir xil qaror (qaror o'qituvchiniki). Avval
+    o'quvchi oldin so'rov yuborgan, keyin guruhga qo'shilgan bo'lsa, o'qituvchi "Chat hali ochiq emas" xatosiga tushardi.
+    Spam chatni faqat admin ochadi."""
+    if room.kind != ChatRoom.Kind.DIRECT or room.teacher_id != user.id:
+        return
+    if room.direct_status not in (ChatRoom.DirectStatus.PENDING, ChatRoom.DirectStatus.BLOCKED):
+        return
+    room.direct_status = ChatRoom.DirectStatus.ACTIVE
+    room.save(update_fields=['direct_status', 'updated_at'])
+    audit.record(action='chat.direct_accept', actor=user, target=room, meta={'by': 'message'})
+    # holat o'zgarishi ikkala tomon ro'yxatiga real vaqtda; alohida "qabul qilindi" bildirishnomasi yo'q — xabarning o'zi keladi
+    transaction.on_commit(lambda: realtime.broadcast_direct_room(room, 'direct_accept', None))
+
+
 def send_message_ex(
     *, user: User, room_id, text='', reply_to_id=None, client_message_id='', upload=None, uploads=None,
     message_type='', duration=None, waveform=None, mentions=None, thread_root_id=None,
@@ -95,6 +111,7 @@ def send_message_ex(
     """Xabar yuboradi (matn, bir yoki bir nechta fayl/rasm, ovoz). Qaytaradi: (xabar, yangi_yaratildimi). Bir xil
     `client_message_id` bilan qayta kelsa — avval yaratilgan xabar qaytadi (yangi_yaratildimi=False) va qayta tarqatilmaydi."""
     room = _get_room(room_id)
+    _teacher_writes_in_direct(user, room)
     thread_root = None
     if thread_root_id:
         # Kanal posti ostidagi izoh: egasi ham, har bir a'zo ham (o'quvchi, ota-ona) yoza oladi
