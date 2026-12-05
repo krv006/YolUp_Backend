@@ -140,24 +140,29 @@ class PeopleSearchTests(ScheduleBase):
         self.assertEqual(resp.status_code, 200, resp.content)
         return resp.json()
 
-    def test_teacher_finds_own_students_and_parents_only(self):
+    def direct_room(self, other, status=ChatRoom.DirectStatus.ACTIVE):
+        return ChatRoom.objects.create(kind=ChatRoom.Kind.DIRECT, teacher=self.teacher, student=other, direct_status=status)
+
+    def test_name_search_covers_direct_partners_only(self):
         parent = make('p1', User.Role.PARENT, first_name='Aziza')
         ParentChildLink.objects.create(parent=parent, student=self.student, status=ParentChildLink.Status.APPROVED)
         stranger = make('s9', User.Role.STUDENT, first_name='Aziza')  # boshqa guruh o'quvchisi
+        self.assertEqual(self.search('Aziza'), [])  # guruhdosh bo'lish yetarli emas: 1:1 suhbat kerak
+        student_room = self.direct_room(self.student)
+        self.direct_room(parent, ChatRoom.DirectStatus.PENDING)
         rows = self.search('Aziza')
         self.assertEqual({r['username'] for r in rows}, {'s1', 'p1'})
         self.assertNotIn(str(stranger.id), {r['id'] for r in rows})
         student = next(r for r in rows if r['username'] == 's1')
-        self.assertEqual((student['role'], student['name'], student['room_id']), ('student', 'Aziza', None))
+        self.assertEqual((student['role'], student['name'], student['room_id']), ('student', 'Aziza', str(student_room.id)))
         self.assertIn('avatar', student)
 
     def test_existing_direct_room_is_returned_and_blocked_one_is_not(self):
-        room = ChatRoom.objects.create(
-            kind=ChatRoom.Kind.DIRECT, teacher=self.teacher, student=self.student, direct_status=ChatRoom.DirectStatus.ACTIVE)
-        row = next(r for r in self.search('s1') if r['username'] == 's1')
+        room = self.direct_room(self.student)
+        row = next(r for r in self.search('@s1') if r['username'] == 's1')
         self.assertEqual(row['room_id'], str(room.id))
         ChatRoom.objects.filter(pk=room.pk).update(direct_status=ChatRoom.DirectStatus.BLOCKED)
-        self.assertIsNone(next(r for r in self.search('s1') if r['username'] == 's1')['room_id'])
+        self.assertIsNone(next(r for r in self.search('@s1') if r['username'] == 's1')['room_id'])
 
     def test_short_query_and_other_roles(self):
         self.assertEqual(self.search('a'), [])
@@ -169,7 +174,8 @@ class PeopleSearchTests(ScheduleBase):
     def test_pending_students_are_searchable_too(self):
         pending = make('s8', User.Role.STUDENT, first_name='Kutuvchi')
         Enrollment.objects.create(course=self.course, student=pending, status=Enrollment.Status.PENDING)
-        self.assertEqual([r['username'] for r in self.search('Kutuvchi')], ['s8'])
+        self.assertEqual([r['username'] for r in self.search('@s8')], ['s8'])
+        self.assertEqual(self.search('Kutuvchi'), [])  # ism bo'yicha — faqat 1:1 suhbatdoshlar
 
 
 def png(color='red', size=(40, 40)):
