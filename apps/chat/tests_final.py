@@ -34,6 +34,11 @@ class VideoMessageTests(ChatV2Base):
         files = self.api(self.teacher).get(f'{self.base}/rooms/{self.room.id}/attachments/?kind=file').json()
         self.assertEqual([r['name'] for r in media['results']], ['dars.mp4'])
         self.assertEqual(files['results'], [])
+        # eski web/mobil `?type=` yuboradi — `kind` bilan bir xil ishlaydi
+        legacy = self.api(self.teacher).get(f'{self.base}/rooms/{self.room.id}/attachments/?type=media').json()
+        self.assertEqual([r['name'] for r in legacy['results']], ['dars.mp4'])
+        legacy_files = self.api(self.teacher).get(f'{self.base}/rooms/{self.room.id}/attachments/?type=file').json()
+        self.assertEqual(legacy_files['results'], [])
         resp = self.api(self.teacher).get(body['attachment']['url'], HTTP_RANGE='bytes=2-5')
         self.assertEqual((resp.status_code, resp.content), (206, b'2345'))
         self.assertIn('inline', resp['Content-Disposition'])  # brauzerda o'ynaydi

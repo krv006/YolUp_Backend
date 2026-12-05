@@ -195,11 +195,12 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True)
     def attachments(self, request, pk=None):
         """Guruh ma'lumotlaridagi "Fayllar" / "Media": `?kind=file|media&page=` (sahifalangan).
-        `media` — rasm va videolar, `file` — hujjatlar (ovozli xabarlar kirmaydi). Yangilari birinchi."""
+        `media` — rasm va videolar, `file` — hujjatlar (ovozli xabarlar kirmaydi). Yangilari birinchi.
+        `?type=` — `kind` ning muqobili (eski web/mobil versiyalar shuni yuborardi)."""
         room = self.get_object()
         if not selectors.can_read(request.user, room):
             self.permission_denied(request)
-        kind = request.query_params.get('kind', 'file')
+        kind = request.query_params.get('kind') or request.query_params.get('type') or 'file'
         if kind not in ('file', 'media'):
             raise ValidationError({'kind': _("file yoki media bo'lishi kerak.")})
         rows = (
