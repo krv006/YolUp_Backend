@@ -55,6 +55,19 @@ class CorsOriginTests(SimpleTestCase):
                        'http://edu-front-x.vercel.app'):
             self.assertFalse(self.allowed(origin), origin)
 
+    def test_env_origins_are_added_to_the_code_list(self):
+        script = 'import json, root.settings.prod as s; print(json.dumps(s.CORS_ALLOWED_ORIGINS))'
+        env = {**os.environ, **GOOD_ENV,
+               'CORS_ALLOWED_ORIGINS': ' https://www.yolup.uz/ ,https://edu.thesofmebel.uz,,https://www.yolup.uz'}
+        out = subprocess.run([sys.executable, '-c', script], cwd=BASE_DIR, env=env, capture_output=True, text=True, timeout=120)
+        import json
+
+        origins = json.loads(out.stdout.strip().splitlines()[-1])
+        self.assertIn('https://edu-front-silk.vercel.app', origins)  # kod ro'yxati saqlanadi
+        self.assertEqual(origins.count('https://www.yolup.uz'), 1)  # bo'shliq va oxiridagi `/` olib tashlanadi, takror yo'q
+        self.assertEqual(origins.count('https://edu.thesofmebel.uz'), 1)
+        self.assertNotIn('', origins)
+
 
 class ProdRefusesDevDefaultsTests(SimpleTestCase):
     """`root.settings.prod` import qilinganda dev standart sirlari bilan ishga tushmasligi kerak (alohida jarayonda)."""
@@ -91,3 +104,27 @@ class ProdRefusesDevDefaultsTests(SimpleTestCase):
         env['API_DOCS_PUBLIC'] = '1'
         out = subprocess.run([sys.executable, '-c', script], cwd=BASE_DIR, env=env, capture_output=True, text=True, timeout=120)
         self.assertEqual(out.stdout.strip().splitlines()[-1], 'True')
+
+
+@override_settings(API_DOCS_PUBLIC=True)
+class ApiDocsSectionsTests(TestCase):
+    def test_every_endpoint_is_in_a_named_section_with_jwt_auth(self):
+        from apps.core.api_docs import OTHER, SECTIONS
+
+        schema = self.client.get('/api/schema/?format=json').json()
+        names = [name for name, _, _ in SECTIONS]
+        self.assertEqual([t['name'] for t in schema['tags']], [n for n in names if n in {t['name'] for t in schema['tags']}])
+        for path, operations in schema['paths'].items():
+            for method, operation in operations.items():
+                self.assertNotIn(OTHER[0], operation['tags'], f'{method.upper()} {path} bo\'limsiz qoldi')
+                self.assertNotIn('v1', operation['tags'], path)
+        self.assertIn('jwtAuth', schema['components']['securitySchemes'])
+
+    def test_section_matching_prefers_the_longest_prefix(self):
+        from apps.core.api_docs import section_for
+
+        self.assertEqual(section_for('/api/v1/auth/me/stats/'), 'Profil va seanslar')
+        self.assertEqual(section_for('/api/v1/auth/switch-role/'), "Kirish va ro'yxatdan o'tish")
+        self.assertEqual(section_for('/api/admin/v1/teachers/{teacher_id}/stats'), "Admin panel: tariflar va o'qituvchilar")
+        self.assertEqual(section_for('/api/v1/admin/reports/'), 'Admin: foydalanuvchilar')
+        self.assertEqual(section_for('/api/v1/authx/'), 'Boshqa')

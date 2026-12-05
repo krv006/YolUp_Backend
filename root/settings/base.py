@@ -203,6 +203,14 @@ SPECTACULAR_SETTINGS = {
     'DESCRIPTION': "Onlayn ta'lim platformasi — jonli darslar, davomat, ota-ona paneli",
     'VERSION': '0.2.0',
     'SERVE_INCLUDE_SCHEMA': False,
+    # Endpointlar modullar bo'yicha bo'limlarga ajratiladi (apps/core/api_docs.py: SECTIONS)
+    'POSTPROCESSING_HOOKS': ['drf_spectacular.hooks.postprocess_schema_enums', 'apps.core.api_docs.assign_sections'],
+    'SWAGGER_UI_SETTINGS': {
+        'docExpansion': 'none',          # bo'limlar yopiq ochiladi — kerakligini bosib ochasiz
+        'filter': True,                  # yuqorida bo'lim bo'yicha qidiruv maydoni
+        'persistAuthorization': True,    # "Authorize" dagi token sahifa yangilanganda saqlanadi
+        'displayRequestDuration': True,
+    },
 }
 
 # Redis cache (throttling, sessions-ready). REDIS_URL yo'q bo'lsa dev.py locmem beradi.
@@ -227,6 +235,12 @@ CORS_ALLOWED_ORIGINS = [
     "https://stats-yolup-frontend.vercel.app",
     # prod API domeni:
     "https://edu.thesofmebel.uz",
+]
+# .env dagi `CORS_ALLOWED_ORIGINS` (vergul bilan) shu ro'yxat USTIGA qo'shiladi — yangi frontend domeni uchun kod o'zgarmasin.
+# Oxiridagi `/` olib tashlanadi (`https://x.uz/` -> `https://x.uz`): aks holda django-cors-headers uni xato deb hisoblaydi.
+CORS_ALLOWED_ORIGINS += [
+    origin for origin in dict.fromkeys(o.strip().rstrip('/') for o in os.getenv('CORS_ALLOWED_ORIGINS', '').split(','))
+    if origin and origin not in CORS_ALLOWED_ORIGINS
 ]
 
 # Vercel preview buildlari (har deployda yangi subdomen) ham ishlasin — faqat shu loyiha (`edu-front...`), har qanday
