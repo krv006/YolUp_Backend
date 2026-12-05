@@ -35,7 +35,9 @@ ATTACHMENT_TYPES = {
 
 
 def _is_staff(user) -> bool:
-    return user.role in STAFF
+    """Support xodimi: admin / super admin roli YOKI Django superuser (`createsuperuser` bilan yaratilgan hisobning roli
+    standart "student" bo'ladi — 2026-12-05 gacha u murojaat va fayllarni ko'ra olmasdi)."""
+    return user.role in STAFF or user.is_superuser
 
 
 def _name(user) -> str:

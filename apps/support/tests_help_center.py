@@ -111,6 +111,10 @@ class HelpCenterTests(TestCase):
         self.assertEqual((got.status_code, b''.join(got.streaming_content)), (200, PNG))
         self.assertEqual(got['X-Content-Type-Options'], 'nosniff')
         self.assertEqual(api(self.admin).get(item['url']).status_code, 200)
+        # `createsuperuser` bilan yaratilgan hisob (roli standart "student") ham support xodimi (2026-12-05)
+        root = User.objects.create_superuser(username='root_su', password='x')
+        self.assertEqual(root.role, User.Role.STUDENT)
+        self.assertEqual(api(root).get(item['url']).status_code, 200)
         self.assertEqual(api(self.other).get(item['url']).status_code, 403)
         self.assertEqual(api().get(item['url']).status_code, 401)
         stored = SupportAttachment.objects.get().file.name

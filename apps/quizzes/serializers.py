@@ -41,7 +41,7 @@ class OwnedQuestionImageField(serializers.PrimaryKeyRelatedField):
         user = getattr(self.context.get('request'), 'user', None)
         if user is None or not user.is_authenticated:
             return QuestionImage.objects.none()
-        if user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN):
+        if user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN) or user.is_superuser:
             return QuestionImage.objects.all()
         return QuestionImage.objects.filter(owner=user)
 

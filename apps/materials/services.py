@@ -30,7 +30,7 @@ def kind_of(name: str) -> str:
 
 def can_view(user: User, course: Course) -> bool:
     """O'qituvchi (egasi), tasdiqlangan o'quvchi, o'quvchisi shu kursda bo'lgan tasdiqlangan ota-ona, admin."""
-    if user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN) or course.teacher_id == user.id:
+    if user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN) or user.is_superuser or course.teacher_id == user.id:
         return True
     approved = Enrollment.Status.APPROVED
     if user.role == User.Role.STUDENT:
@@ -49,7 +49,7 @@ def sees_general(user: User) -> bool:
 
 
 def visible_courses(user: User):
-    if user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN):
+    if user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN) or user.is_superuser:
         return Course.objects.all()
     if user.role == User.Role.TEACHER:
         return Course.objects.filter(teacher=user)
@@ -210,7 +210,7 @@ def lesson_folders(*, user: User, course_id) -> dict:
     course = get_course(course_id)
     if not can_view(user, course):
         raise PermissionDenied(_("Bu guruh materiallarini ko'rish huquqingiz yo'q."))
-    is_owner = course.teacher_id == user.id or user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN)
+    is_owner = course.teacher_id == user.id or user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN) or user.is_superuser
     lessons = (
         Lesson.objects.filter(course=course, is_deleted=False).exclude(status=Lesson.Status.CANCELLED)
         .annotate(
@@ -253,7 +253,7 @@ def lesson_folder(*, user: User, lesson_id) -> dict:
     from apps.board.models import BoardSheet
     from apps.lessons.models import LessonRecording
 
-    is_owner = lesson.course.teacher_id == user.id or user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN)
+    is_owner = lesson.course.teacher_id == user.id or user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN) or user.is_superuser
     from apps.lessons import transcode
 
     recording = LessonRecording.objects.filter(lesson=lesson).first()
