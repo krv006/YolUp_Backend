@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-05 | Shaxsiy chat so'rovi bildirishnoma va push bilan; baholar ro'yxatida `summary` (o'rtacha, taqsimot) | main | [ochish](changelog/2026-12-05-shaxsiy-chat-bildirishnoma-baholar-summary.md) |
 | 2026-12-05 | Odam qidiruvi: login platformadan, ism suhbatdoshlardan, `@` ixtiyoriy; guruhga taklif qidiruvi; "Umumiy" papka eslatmasi | main | [ochish](changelog/2026-12-05-odam-qidiruvi-login-va-ism.md) |
 | 2026-12-05 | Onlayn holat: tab yashirilganda va ilova fonga o'tganda oflayn, oxirgi faollik | main | [ochish](changelog/2026-12-05-onlayn-holat-va-oxirgi-faollik.md) |
 | 2026-12-05 | Shaxsiy chat so'rovi real vaqtda (`chat_room` hodisasi) | main | [ochish](changelog/2026-12-05-shaxsiy-chat-real-vaqtda.md) |

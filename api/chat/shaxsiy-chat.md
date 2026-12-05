@@ -28,6 +28,20 @@ So'rov yuborilganda, o'qituvchi chat ochganda va so'rovga javob berganda ikkala 
 
 Xona ro'yxatda bo'lsa `id` bo'yicha almashtiriladi, bo'lmasa qo'shiladi. Takroriy so'rov (holat o'zgarmagan) hodisa yubormaydi.
 
+## Bildirishnomalar
+
+Shu hodisalar bildirishnomalar ro'yxatiga ham yoziladi (web push va mobil push bilan):
+
+| `kind` | Kimga | Qachon |
+|---|---|---|
+| `chat.direct_request` | O'qituvchiga | Yangi so'rov (yoki bloklangan chatga qayta so'rov) |
+| `chat.direct_open` | O'quvchi yoki ota-onaga | O'qituvchi chat ochdi |
+| `chat.direct_accept` | O'quvchi yoki ota-onaga | O'qituvchi so'rovni qabul qildi |
+
+- `link_type: "chat_room"`, `link_id` — xona id. `data`: `{room_id, reason, user_id}` (`user_id` — amalni bajargan odam).
+- Bloklash uchun bildirishnoma yo'q. Takroriy so'rov va allaqachon ochiq chatni qayta qabul qilish yangi bildirishnoma yaratmaydi.
+- Foydalanuvchi turini `muted_kinds` ga qo'shsa, unga bu bildirishnoma kelmaydi (chat baribir yaratiladi).
+
 ## Ruxsat
 
 Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik va amal huquqi tekshiriladi. Ota-ona kurs guruhlari chatini ko'rmaydi: unga shaxsiy chat va farzandi orqali a'zo bo'lgan kanallar ochiq. Nima mumkinligini xona va xabardagi `capabilities` dan o'qing, rolga qarab taxmin qilmang.

@@ -21,6 +21,8 @@ O'z bildirishnomalari, o'qildi belgisi va o'chirish.
 
 Dars tugaganda o'qituvchiga `kind: "lesson.finished"` keladi; u faqat ilova ichida (push va email yo'q).
 
+Shaxsiy chat: `chat.direct_request` (o'qituvchiga yangi so'rov), `chat.direct_open`, `chat.direct_accept` (o'quvchi yoki ota-onaga). Bosilganda `link_type: "chat_room"` bo'yicha xonani oching ([shaxsiy chat](../chat/shaxsiy-chat.md#bildirishnomalar)).
+
 `description` HTML bo'lishi mumkin.
 
 ## Foydalanuvchi sozlamalari

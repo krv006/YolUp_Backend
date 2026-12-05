@@ -11,7 +11,7 @@ O'qituvchilar ro'yxati, tasdiqlash, statistika va baholar.
 | GET | `/api/v1/auth/teachers/video-stats/` | `user.manage` | |
 | POST | `/api/v1/auth/teachers/<id>/approve/` | `user.manage` | |
 | GET | `/api/v1/auth/teachers/<id>/stats/` | `user.manage` | |
-| GET | `/api/v1/auth/teachers/<id>/ratings/` | `user.manage` | |
+| GET | `/api/v1/auth/teachers/<id>/ratings/` | `user.manage` | Sahifalangan baholar + `summary` ([batafsil](oqituvchi-baholari.md#javob)) |
 
 ## Xatolar
 

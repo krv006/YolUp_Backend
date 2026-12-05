@@ -6,7 +6,20 @@ O'qituvchi o'ziga qo'yilgan dars baholarini ko'radi.
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| GET | `/api/v1/auth/me/ratings/` | `rating.view_own` | O'qituvchiga qo'yilgan baholar |
+| GET | `/api/v1/auth/me/ratings/` | `rating.view_own` | O'qituvchiga qo'yilgan baholar: `?page=&page_size=` -> `{count, next, previous, results, summary}` |
+
+## Javob
+
+Sahifalangan (standart 20 ta, `page_size` 100 gacha), eng yangisi birinchi. `results` — baholar (`stars`, `description`, `student`, dars). Har sahifada `summary` — **barcha** baholar bo'yicha, sahifadan mustaqil:
+
+```json
+"summary": {"average": 4.7, "count": 25, "distribution": {"5": 20, "4": 4, "3": 0, "2": 0, "1": 1}}
+```
+
+- `average` — 1 xonali o'rtacha; baho bo'lmasa `null`.
+- `distribution` — har yulduz soni (kalit satr, `"5"` dan `"1"` gacha).
+
+"Mening baholarim" sahifasida o'rtacha va yulduzlar chizig'ini `summary` dan oling. Ro'yxatni `next` bo'yicha yuklang (pastga aylantirganda yoki "Yana ko'rsatish").
 
 ## Xatolar
 
