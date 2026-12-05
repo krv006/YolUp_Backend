@@ -32,7 +32,7 @@ Javob (tartib so'rovdagidek):
 ```json
 {
   "results": [
-    {"id": "me", "status": 200, "body": {"id": "...", "fullName": "..."}},
+    {"id": "me", "status": 200, "body": {"id": "...", "name": "...", "avatarUrl": null, "role": "Admin"}},
     {"id": "tickets", "status": 403, "body": {"success": false, "error": {"code": "permission_denied", "message": "...", "details": {}}}}
   ]
 }
