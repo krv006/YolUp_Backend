@@ -80,8 +80,8 @@ class Quiz(TimeStampedUUIDModel):
     topic = CharField(max_length=200, blank=True)
     title = CharField(max_length=200, blank=True)
     description = TextField(blank=True)
-    # Muddat — informatsion (Assignment.due_at bilan bir xil naqsh): topshirishni
-    # BLOKLAMAYDI, faqat o'quvchiga/interfeysga qachongacha ekanini ko'rsatadi.
+    # Muddat: o'tgach test YOPILADI — yangi urinish boshlab ham, topshirib ham bo'lmaydi (2026-12-05).
+    # Muddatdan oldin boshlangan vaqtli urinish o'z taymeri tugaguncha yechiladi (services.is_closed).
     due_at = DateTimeField(null=True, blank=True, db_index=True)
     # Ochilish kuni — bo'sh bo'lsa darhol ochiq. Belgilansa, shu vaqtgacha
     # STUDENT/PARENT uchun ko'rinmaydi (selectors.quizzes_for); o'qituvchi/admin

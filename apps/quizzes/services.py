@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import User
 from apps.core import audit
@@ -657,6 +657,35 @@ def plan_questions(quiz: Quiz, student: User, used: int | None = None) -> list:
     return questions
 
 
+def deadline_passed(quiz: Quiz, now=None) -> bool:
+    """`due_at` o'tgan — test yopiq: yangi urinish boshlab ham, topshirib ham bo'lmaydi (2026-12-05)."""
+    return quiz.due_at is not None and (now or timezone.now()) > quiz.due_at
+
+
+def _late_session_allowed(quiz: Quiz, session, now) -> bool:
+    """Muddatdan OLDIN boshlangan urinish oxirigacha yechiladi: vaqtli testda o'z taymeri tugaguncha
+    (`active_session` buni tekshiradi), vaqtsiz testda faqat tarmoq kechikishi uchun `SESSION_GRACE` ichida."""
+    if session is None or session.started_at > quiz.due_at:
+        return False
+    return session.ends_at is not None or now <= quiz.due_at + SESSION_GRACE
+
+
+def is_closed(quiz: Quiz, session, now=None) -> bool:
+    now = now or timezone.now()
+    return deadline_passed(quiz, now) and not _late_session_allowed(quiz, session, now)
+
+
+class QuizClosed(APIException):
+    """400 `quiz_closed` — mijoz shu kod bo'yicha "Muddati o'tgan" holatini ko'rsatadi."""
+    status_code = 400
+    default_code = 'quiz_closed'
+    default_detail = _("Test muddati tugagan: endi uni yechib bo'lmaydi.")
+
+
+def _raise_closed():
+    raise QuizClosed()
+
+
 def take_state(quiz: Quiz, student: User) -> dict:
     """O'quvchi uchun: urinishlar, faol seans va savollarni ko'rsatish mumkinmi."""
     used = attempts_used(quiz, student)
@@ -666,6 +695,7 @@ def take_state(quiz: Quiz, student: User) -> dict:
         'used': used, 'left': left, 'session': session, 'seed': shuffle_seed(quiz, student, used),
         'needs_start': bool(quiz.time_limit_minutes) and session is None,
         'exhausted': left == 0,
+        'closed': is_closed(quiz, session),
     }
 
 
@@ -675,6 +705,8 @@ def start_quiz(*, student: User, quiz: Quiz) -> dict:
     if not can_attend(quiz, student):
         raise PermissionDenied(_("Bu test sizga berilmagan."))
     state = take_state(quiz, student)
+    if state['closed']:
+        _raise_closed()
     if state['exhausted']:
         raise ValidationError({'detail': _("Urinishlar tugagan: bu testni yana topshirib bo'lmaydi.")})
     session = state['session']
@@ -717,6 +749,8 @@ def submit_attempt(*, student: User, quiz: Quiz, answers: list, duration_seconds
     if quiz.max_attempts and used >= quiz.max_attempts:
         raise ValidationError({'detail': _("Urinishlar tugagan: bu testni yana topshirib bo'lmaydi.")})
     session = active_session(quiz, student)
+    if is_closed(quiz, session):
+        _raise_closed()
     if quiz.time_limit_minutes and session is None:
         raise ValidationError({'detail': _("Test vaqti tugagan yoki test hali boshlanmagan — avval testni boshlang.")})
 

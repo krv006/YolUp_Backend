@@ -291,6 +291,7 @@ class QuizListSerializer(AudienceMixin, SubjectLabelMixin, serializers.ModelSeri
     attempts_used = serializers.SerializerMethodField()
     attempts_left = serializers.SerializerMethodField()
     session_ends_at = serializers.SerializerMethodField()
+    is_closed = serializers.SerializerMethodField()
 
     def _student_state(self, obj):
         user = getattr(self.context.get('request'), 'user', None)
@@ -313,14 +314,23 @@ class QuizListSerializer(AudienceMixin, SubjectLabelMixin, serializers.ModelSeri
 
     def get_session_ends_at(self, obj):
         state = self._student_state(obj)
-        session = state['session'] if state else None
+        if not state or state['closed']:
+            return None
+        session = state['session']
         return session.ends_at if session else None
+
+    def get_is_closed(self, obj):
+        """Muddati o'tgan — "Yechish"/"Davom etish" tugmasi ko'rsatilmaydi. O'quvchi bo'lmaganda ham muddatga qarab."""
+        from . import services
+
+        state = self._student_state(obj)
+        return state['closed'] if state else services.deadline_passed(obj)
 
     class Meta:
         model = Quiz
         fields = [
             'id', 'course', 'subject', 'subject_label', 'lesson', 'status', 'topic', 'title', 'description',
-            'due_at', 'opens_at', 'question_count', 'student_ids', 'time_limit_minutes', 'max_attempts',
+            'due_at', 'opens_at', 'is_closed', 'question_count', 'student_ids', 'time_limit_minutes', 'max_attempts',
             'questions_per_attempt', 'attempts_used', 'attempts_left', 'session_ends_at', 'created_at', 'source_quiz_id',
         ]
 
@@ -410,13 +420,16 @@ class QuizTakeSerializer(SubjectLabelMixin, serializers.ModelSerializer):
     ends_at = serializers.SerializerMethodField()
     needs_start = serializers.SerializerMethodField()
     question_count = serializers.SerializerMethodField()
+    # `due_at` o'tgan (va muddatdan oldin boshlangan urinish yo'q) — savollar yashirin, start/topshirish 400 `quiz_closed`
+    is_closed = serializers.SerializerMethodField()
 
     class Meta:
         model = Quiz
         fields = [
             'id', 'course', 'subject', 'subject_label', 'lesson', 'status', 'topic', 'title', 'description',
             'due_at', 'opens_at', 'time_limit_minutes', 'max_attempts', 'questions_per_attempt',
-            'attempts_used', 'attempts_left', 'started_at', 'ends_at', 'needs_start', 'question_count', 'groups', 'questions',
+            'attempts_used', 'attempts_left', 'started_at', 'ends_at', 'needs_start', 'is_closed', 'question_count', 'groups',
+            'questions',
         ]
 
     def _state(self, obj):
@@ -429,7 +442,10 @@ class QuizTakeSerializer(SubjectLabelMixin, serializers.ModelSerializer):
 
     def _hidden(self, obj) -> bool:
         state = self._state(obj)
-        return state['needs_start'] or state['exhausted']
+        return state['needs_start'] or state['exhausted'] or state['closed']
+
+    def get_is_closed(self, obj):
+        return self._state(obj)['closed']
 
     def get_questions(self, obj):
         if self._hidden(obj):
