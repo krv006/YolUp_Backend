@@ -216,7 +216,23 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
         # boshqarasizmi. O'qituvchi qaytib kirganda `host` bo'lsa, frontend "Huquqlarni qaytarib olasizmi?" deb so'raydi.
         'host': _host_dict(lesson),
         'is_host': is_teacher or is_delegate,
+        # Guruh chati dars ichida (2026-12-06): shu kursning guruh chati — frontend uni meeting ichidagi panelda ochadi (xabarlar,
+        # fayl/rasm yuborish va boshqalar oddiy chat API'si va `ws/chat/<chat_room_id>/` orqali).
+        'chat_room_id': _course_chat_room_id(lesson),
     }
+
+
+def _course_chat_room_id(lesson: Lesson):
+    try:
+        from django.db import transaction
+
+        from apps.chat.services import ensure_course_room
+
+        with transaction.atomic():
+            return str(ensure_course_room(lesson.course).id)
+    except Exception:  # noqa: BLE001 — chat bo'lmasa ham darsga ulanish to'xtamasin
+        logging.getLogger('apps').warning('dars %s uchun guruh chati topilmadi', lesson.id, exc_info=True)
+        return None
 
 
 def _notify_lesson_started(lesson: Lesson, teacher: User, request=None) -> None:

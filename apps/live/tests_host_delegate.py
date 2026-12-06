@@ -106,3 +106,18 @@ class HostDelegateTests(MediaBase):
             finish_lesson(teacher=self.teacher, lesson=self.lesson, post_recording=False)
         self.lesson.refresh_from_db()
         self.assertIsNone(self.lesson.host_delegate_id)
+
+
+class LessonChatInMeetingTests(MediaBase):
+    """Guruh chati dars ichida (2026-12-06): token javobida kursning guruh chati id si."""
+
+    def test_token_returns_the_course_chat_room_for_teacher_and_student(self):
+        from apps.chat.models import ChatRoom
+
+        teacher_body, _ = self.claims(self.teacher)
+        student_body, _ = self.claims(self.s1)
+        room = ChatRoom.objects.get(kind=ChatRoom.Kind.COURSE, course=self.course)
+        self.assertEqual(teacher_body['chat_room_id'], str(room.id))
+        self.assertEqual(student_body['chat_room_id'], str(room.id))
+        resp = self.api(self.s1).get(f'/api/v1/chat/rooms/{room.id}/messages/')
+        self.assertEqual(resp.status_code, 200, resp.content)
