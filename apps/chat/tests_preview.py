@@ -83,6 +83,10 @@ class FilePreviewTests(ChatV2Base):
         self.assertEqual(body['kind'], 'text')
         self.assertEqual(body['text'], '1-dars\nMavzu\n\nA\tB')
 
+    def test_markdown_is_text(self):
+        body = self.open(self.upload('reja.md', '# Reja\n- 1-dars'.encode())).json()
+        self.assertEqual((body['kind'], body['text']), ('text', '# Reja\n- 1-dars'))
+
     def test_other_types_have_no_preview(self):
         item = self.upload('uy.pdf', pdf_bytes(1))
         self.assertIsNone(item['preview_url'])  # PDF, rasm, video brauzerning o'zida ochiladi

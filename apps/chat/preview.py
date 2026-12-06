@@ -1,7 +1,7 @@
 """Chat fayllarini platforma ichida ko'rish (2026-12-05): brauzer o'zi ochmaydigan hujjatlar JSON ko'rinishida.
 
 - CSV, XLSX -> jadval: `{kind: "table", columns, rows, total_rows, truncated, sheets?}`
-- TXT, DOCX -> matn: `{kind: "text", text, truncated}`
+- TXT, MD, DOCX -> matn: `{kind: "text", text, truncated}`
 
 Fayl yuklab olinmaydi ("Fayl faqat platforma ichida ko'riladi"): mijoz shu javobni o'zi chizadi.
 Hajm chegaralari katta faylda ham javob tez va kichik bo'lishi uchun.
@@ -21,7 +21,7 @@ MAX_READ = 5 * 1024 * 1024  # CSV/TXT dan o'qiladigan baytlar
 
 XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-KINDS = {'text/csv': 'table', XLSX: 'table', 'text/plain': 'text', DOCX: 'text'}
+KINDS = {'text/csv': 'table', XLSX: 'table', 'text/plain': 'text', 'text/markdown': 'text', DOCX: 'text'}
 
 
 class PreviewUnavailable(APIException):

@@ -27,6 +27,15 @@ DOCUMENTS = {
     '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     '.txt': 'text/plain',
     '.csv': 'text/csv',
+    # (2026-12-06) yana keng tarqalgan hujjat va arxivlar — faqat yuklab olinadi (INLINE_TYPES da yo'q, `nosniff`)
+    '.md': 'text/markdown',
+    '.rtf': 'application/rtf',
+    '.odt': 'application/vnd.oasis.opendocument.text',
+    '.ods': 'application/vnd.oasis.opendocument.spreadsheet',
+    '.odp': 'application/vnd.oasis.opendocument.presentation',
+    '.zip': 'application/zip',
+    '.rar': 'application/vnd.rar',
+    '.7z': 'application/x-7z-compressed',
 }
 ALLOWED = {**IMAGES, **AUDIO, **VIDEOS, **DOCUMENTS}
 

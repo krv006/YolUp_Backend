@@ -145,6 +145,17 @@ class FileTests(ChatV2Base):
             self.assertEqual(self.upload(self.student, 'big.txt', b'x' * 11).status_code, 400)
         self.assertEqual(self.upload(self.student, 'empty.txt', b'').status_code, 400)
 
+    def test_markdown_office_and_archives_are_accepted_as_downloads(self):
+        for name, mime in (('reja.md', 'text/markdown'), ('x.rtf', 'application/rtf'), ('x.odt', 'application/vnd.oasis.opendocument.text'),
+                           ('arxiv.zip', 'application/zip'), ('arxiv.rar', 'application/vnd.rar'), ('arxiv.7z', 'application/x-7z-compressed')):
+            resp = self.upload(self.student, name, b'# Reja')
+            self.assertEqual(resp.status_code, 201, (name, resp.content))
+            body = resp.json()
+            self.assertEqual((body['message_type'], body['file_type']), ('file', mime))
+            download = self.api(self.teacher).get(body['file_url'])
+            self.assertTrue(download['Content-Disposition'].startswith('attachment'), name)
+            self.assertEqual(download['X-Content-Type-Options'], 'nosniff')
+
     def test_a_stranger_cannot_download_and_a_deleted_file_is_gone(self):
         body = self.upload(self.student, 'a.txt', b'secret').json()
         self.assertEqual(self.api(self.stranger).get(body['file_url']).status_code, 403)
