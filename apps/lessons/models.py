@@ -152,6 +152,10 @@ class Lesson(TimeStampedUUIDModel, SoftDeleteModel):
     # yoqa oladi; o'chirilganda ruxsatlar qaytarib olinadi. Ota-ona roziligi (consent camera) baribir amal qiladi.
     open_mic = BooleanField(default=False)
     open_camera = BooleanField(default=False)
+    # Tashkilotchi (2026-12-06): o'qituvchi jonli darsdan chiqib ketayotib boshqarishni o'quvchiga topshirsa — shu o'quvchi
+    # xonada o'qituvchi huquqlariga ega (mikrofon/kamera/ekran ruxsatlari, ovozsiz qilish, chetlatish, doska). O'qituvchi
+    # qaytib "qaytarib olish"ni tasdiqlasa yoki dars tugasa bo'shaydi. Darsni yakunlash baribir faqat o'qituvchida.
+    host_delegate = ForeignKey(settings.AUTH_USER_MODEL, SET_NULL, null=True, blank=True, related_name='+')
     # O'qituvchining dars haqidagi izohi (mavzu `title`dan alohida)
     note = TextField(blank=True, default='')
     # Takrorlanuvchi dars: `{freq: 'weekly', weeks: 8, weekdays: [0, 2]}` (hafta kunlari 0=dushanba … 6=yakshanba) va

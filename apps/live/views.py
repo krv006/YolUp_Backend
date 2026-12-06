@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.core.permissions import RequirePerm
+from apps.core.permissions import RequirePerm, RoomHost
 
 from . import services
 
@@ -62,7 +62,7 @@ class FocusEventView(APIView):
 
 
 class AllowShareView(APIView):
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def post(self, request):
         services.grant_screen_share(
@@ -109,7 +109,7 @@ class MuteAllView(APIView):
     `{lesson_id, kind?: "audio"|"video", except?: [user_id]}` -> `{muted: n}` (video: `{camera_off: n}`).
     O'quvchilar interfeysi `mic_revoked` / `camera_revoked` hodisasi bilan "So'rash" holatiga qaytadi."""
 
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
     kind_default = 'audio'
 
     def post(self, request):
@@ -127,7 +127,7 @@ class MuteOneView(APIView):
     `POST /live/mute/ {lesson_id, student_id, kind?}` -> `{muted: true|false}` (`false` — o'quvchi xonada yo'q yoki allaqachon
     o'chiq/ruxsatsiz). `mic_revoked` (`camera_revoked`) faqat shu o'quvchiga boradi."""
 
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def post(self, request):
         muted = services.mute_one(
@@ -161,7 +161,7 @@ class LessonMediaModeView(APIView):
     """`GET` — holat (`{open_mic, open_camera}`); `PATCH {open_mic?, open_camera?}` — o'qituvchi almashtirgichlari."""
 
     def get_permissions(self):
-        return [RequirePerm('room.moderate' if self.request.method == 'PATCH' else 'room.token')()]
+        return [RoomHost() if self.request.method == 'PATCH' else RequirePerm('room.token')()]
 
     def get(self, request, lesson_id):
         from apps.lessons import selectors as lesson_selectors
@@ -208,7 +208,7 @@ class ClientHealthView(APIView):
 class LessonSignalsView(APIView):
     """O'qituvchi: `{away_students, pending_mic_requests, pending_camera_requests}` — doskani yuklamasdan, kichik javob."""
 
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def get(self, request, lesson_id):
         return Response(services.lesson_signals(teacher=request.user, lesson_id=lesson_id))
@@ -217,7 +217,7 @@ class LessonSignalsView(APIView):
 class GrantMicView(APIView):
     """O'qituvchi: o'quvchiga mikrofon ruxsatini beradi."""
 
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def post(self, request):
         services.grant_mic(
@@ -232,7 +232,7 @@ class GrantMicView(APIView):
 class DenyMicView(APIView):
     """O'qituvchi: mikrofon so'rovini rad etadi (ruxsat bermasdan navbatdan chiqaradi)."""
 
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def post(self, request):
         denied = services.deny_mic(
@@ -259,7 +259,7 @@ class RequestCameraView(APIView):
 class GrantCameraView(APIView):
     """O'qituvchi: o'quvchiga kamera ruxsatini beradi."""
 
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def post(self, request):
         services.grant_camera(
@@ -274,7 +274,7 @@ class GrantCameraView(APIView):
 class DenyCameraView(APIView):
     """O'qituvchi: kamera so'rovini rad etadi."""
 
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def post(self, request):
         denied = services.deny_camera(
@@ -289,7 +289,7 @@ class DenyCameraView(APIView):
 class InviteView(APIView):
     """O'qituvchi: darsga taklif bildirishnomasi. `student_id` bo'lmasa — hammaga."""
 
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def post(self, request):
         count = services.invite_to_lesson(
@@ -302,7 +302,7 @@ class InviteView(APIView):
 
 
 class BanView(APIView):
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def post(self, request):
         removed = services.ban_participant(
@@ -315,7 +315,7 @@ class BanView(APIView):
 
 
 class UnbanView(APIView):
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def post(self, request):
         unbanned = services.unban_participant(
@@ -325,3 +325,24 @@ class UnbanView(APIView):
             request=request,
         )
         return Response({'unbanned': unbanned})
+
+
+class HostTransferView(APIView):
+    """Tashkilotchi (2026-12-06): o'qituvchi chiqib ketayotib boshqarishni o'quvchiga topshiradi — `{lesson_id, student_id}`."""
+
+    permission_classes = [RequirePerm('room.moderate')]
+
+    def post(self, request):
+        return Response(services.transfer_host(
+            teacher=request.user, lesson_id=request.data.get('lesson_id'),
+            student_id=request.data.get('student_id'), request=request,
+        ))
+
+
+class HostReclaimView(APIView):
+    """O'qituvchi qaytib kirib huquqlarni tashkilotchidan qaytarib oladi — `{lesson_id}`."""
+
+    permission_classes = [RequirePerm('room.moderate')]
+
+    def post(self, request):
+        return Response(services.reclaim_host(teacher=request.user, lesson_id=request.data.get('lesson_id'), request=request))

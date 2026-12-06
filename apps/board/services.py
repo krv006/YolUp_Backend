@@ -28,7 +28,10 @@ def _get_lesson(lesson_id) -> Lesson:
 
 
 def _is_teacher(user: User, lesson: Lesson) -> bool:
-    return lesson.course.teacher_id == user.id
+    """Doskani boshqaradi: kurs o'qituvchisi yoki jonli darsdagi tashkilotchi (2026-12-06)."""
+    if lesson.course.teacher_id == user.id:
+        return True
+    return lesson.host_delegate_id == user.id and lesson.status == Lesson.Status.LIVE
 
 
 def can_view(user: User, lesson: Lesson) -> bool:

@@ -558,7 +558,8 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
         raise PermissionDenied(_("Faqat o'qituvchi darsni tugata oladi."))
     was_finished = lesson.status == Lesson.Status.FINISHED
     lesson.status = Lesson.Status.FINISHED
-    lesson.save(update_fields=['status'])
+    lesson.host_delegate = None  # tashkilotchi faqat jonli dars davomida
+    lesson.save(update_fields=['status', 'host_delegate'])
     if not was_finished and lesson.live_started_at:  # qo'lda va avtomatik yopilishda bir marta
         _notify_teacher_lesson_finished(lesson)
     lesson.attendances.filter(left_at__isnull=True).update(left_at=timezone.now())

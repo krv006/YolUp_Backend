@@ -4,7 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.permissions import RequirePerm
+from apps.core.permissions import RequirePerm, RoomHost
 
 from . import services
 from .periodic_table_data import LATIN_NAMES, PERIODIC_TABLE
@@ -66,7 +66,7 @@ class CurrentSheetView(APIView):
 
 
 class SheetView(APIView):
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def post(self, request, lesson_id):
         title = request.data.get('title') or ''
@@ -77,7 +77,7 @@ class SheetView(APIView):
 class SheetDetailView(APIView):
     """`PATCH {title}` — sahifa nomini o'zgartirish (faqat o'qituvchi)."""
 
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def patch(self, request, lesson_id, index):
         return Response(services.rename_sheet(
@@ -115,7 +115,7 @@ class ReplaceView(APIView):
 
 
 class GrantView(APIView):
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def post(self, request, lesson_id):
         student_ids, mode = request.data.get('student_ids'), request.data.get('mode') or ''
@@ -135,7 +135,7 @@ class GrantView(APIView):
 class RevokeView(APIView):
     """O'qituvchi: bitta o'quvchidan doskaga chizish ruxsatini qaytarib oladi — `{student_id}`."""
 
-    permission_classes = [RequirePerm('room.moderate')]
+    permission_classes = [RoomHost]
 
     def post(self, request, lesson_id):
         revoked = services.revoke_draw(

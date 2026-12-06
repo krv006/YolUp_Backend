@@ -105,6 +105,24 @@ def RequirePerm(*perms: str):
     return _RequirePerm
 
 
+def RequireAnyPerm(*perms: str):
+    """DRF permission fabrikasi: rolda kalitlardan BIRORTASI bo'lsa yetarli (qolganini service tekshiradi)."""
+
+    class _RequireAnyPerm(BasePermission):
+        message = "Sizning rolingizda bu amal uchun ruxsat yo'q."
+
+        def has_permission(self, request, view):
+            return any(user_has_perm(request.user, p) for p in perms)
+
+    _RequireAnyPerm.__name__ = f'RequireAnyPerm[{",".join(perms)}]'
+    return _RequireAnyPerm
+
+
+# Xonani boshqarish (2026-12-06): o'qituvchi yoki unga topshirilgan tashkilotchi o'quvchi. Kim ekanini service tekshiradi
+# (`apps.live.services.is_room_host`).
+RoomHost = RequireAnyPerm('room.moderate', 'room.token')
+
+
 class TestCreationAllowed(BasePermission):
     """Test yaratish (qo'lda, fayldan/Google'dan import, AI bilan) pullik xizmat (2026-11-10): admin foydalanuvchi bo'yicha
     yoqadi/o'chiradi (`User.can_create_tests`, hozircha hammada yoqilgan). O'qish so'rovlari (GET) cheklanmaydi."""

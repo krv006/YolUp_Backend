@@ -27,4 +27,6 @@ urlpatterns = [
     path('invite/', views.InviteView.as_view(), name='room-invite'),
     path('ban/', views.BanView.as_view(), name='room-ban'),
     path('unban/', views.UnbanView.as_view(), name='room-unban'),
+    path('host/transfer/', views.HostTransferView.as_view(), name='room-host-transfer'),
+    path('host/reclaim/', views.HostReclaimView.as_view(), name='room-host-reclaim'),
 ]

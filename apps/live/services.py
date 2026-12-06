@@ -144,7 +144,8 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
     # QO'SHIMCHA cheklamagan (cheklov boshidanoq yo'q edi). Endi o'quvchi uchun
     # `can_publish` butunlay YOPIQ boshlanadi — grant_*() funksiyalari uni
     # (aynan kerakli manba bilan birga) ANIQ ochadi.
-    student_sources = [] if is_teacher else _open_sources(lesson, user)
+    is_delegate = not is_teacher and lesson.host_delegate_id == user.id and lesson.status == Lesson.Status.LIVE
+    student_sources = [] if is_teacher else (list(TEACHER_PUBLISH_SOURCES) if is_delegate else _open_sources(lesson, user))
     token = (
         AccessToken(settings.LIVEKIT_API_KEY, settings.LIVEKIT_API_SECRET)
         .with_identity(f'user-{user.id}')
@@ -211,6 +212,10 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
         'join_delay_ms': join_delay_ms,
         'open_mic': lesson.open_mic,
         'open_camera': lesson.open_camera,
+        # Tashkilotchi (2026-12-06): `host` — boshqaruv topshirilgan o'quvchi ({id, name}) yoki null; `is_host` — siz xonani
+        # boshqarasizmi. O'qituvchi qaytib kirganda `host` bo'lsa, frontend "Huquqlarni qaytarib olasizmi?" deb so'raydi.
+        'host': _host_dict(lesson),
+        'is_host': is_teacher or is_delegate,
     }
 
 
@@ -687,7 +692,7 @@ def grant_screen_share(*, teacher: User, lesson_id, identity: str, request=None)
         lesson = Lesson.objects.select_related('course').get(pk=lesson_id)
     except (Lesson.DoesNotExist, ValueError, TypeError):
         raise NotFound(_('Dars topilmadi.'))
-    if lesson.course.teacher_id != teacher.id:
+    if not is_room_host(teacher, lesson):
         raise PermissionDenied(_("Faqat kurs o'qituvchisi ruxsat beradi."))
 
     async def _update():
@@ -960,7 +965,9 @@ def restrict_media(*, teacher: User, lesson_id, kind='audio', except_ids=None, o
     Qaytaradi: tegilgan ishtirokchilar soni."""
     kind = _media_kind(kind)
     lesson = _get_owned_lesson(teacher=teacher, lesson_id=lesson_id)
-    skip = {f'user-{teacher.id}'} | {f'user-{i}' for i in (except_ids or [])}
+    skip = {f'user-{teacher.id}', f'user-{lesson.course.teacher_id}'} | {f'user-{i}' for i in (except_ids or [])}
+    if lesson.host_delegate_id:
+        skip.add(f'user-{lesson.host_delegate_id}')
     only = {f'user-{i}' for i in only_ids} if only_ids is not None else None
     touched = _run_livekit(lambda: _revoke_media(lesson.room_name, kind, skip, only=only), lesson, f'restrict_media({kind})')
     for identity in touched:
@@ -1037,7 +1044,9 @@ def set_media_mode(*, teacher: User, lesson_id, open_mic=None, open_camera=None,
             raise ValidationError({field: _("true yoki false bo'lishi kerak.")})
         if value != getattr(lesson, field):
             changes[field] = (kind, value)
-    skip = {f'user-{teacher.id}'}
+    skip = {f'user-{teacher.id}', f'user-{lesson.course.teacher_id}'}
+    if lesson.host_delegate_id:
+        skip.add(f'user-{lesson.host_delegate_id}')
     touched_by_kind = {}
     for field, (kind, value) in changes.items():
         if value:
@@ -1095,7 +1104,7 @@ def lesson_waiting(*, user: User, lesson_id) -> dict:
     ]
     total = Enrollment.objects.filter(course=lesson.course, status=Enrollment.Status.APPROVED).count()
     data = {'waiting_count': len(people), 'total_count': total, 'students': []}
-    if lesson.course.teacher_id == user.id:
+    if is_room_host(user, lesson):
         data['students'] = [{
             'id': str(person.id), 'name': person.get_full_name() or person.username,
             'avatar': person.avatar.url if person.avatar else None,
@@ -1122,14 +1131,103 @@ def _is_uuid(value) -> bool:
         return False
 
 
+def is_room_host(user: User, lesson: Lesson) -> bool:
+    """Xonani boshqaradi: kurs o'qituvchisi yoki jonli darsda unga topshirilgan tashkilotchi (2026-12-06)."""
+    if lesson.course.teacher_id == user.id:
+        return True
+    return lesson.host_delegate_id == user.id and lesson.status == Lesson.Status.LIVE
+
+
 def _get_owned_lesson(*, teacher: User, lesson_id) -> Lesson:
+    """Xonani boshqarish amallari uchun: kurs o'qituvchisi yoki jonli darsdagi tashkilotchi (`host_delegate`)."""
     try:
         lesson = Lesson.objects.select_related('course').get(pk=lesson_id)
+    except (Lesson.DoesNotExist, ValueError, TypeError):
+        raise NotFound(_('Dars topilmadi.'))
+    if not is_room_host(teacher, lesson):
+        raise PermissionDenied(_("Faqat kurs o'qituvchisi shu amalni bajara oladi."))
+    return lesson
+
+
+def _get_teacher_lesson(*, teacher: User, lesson_id) -> Lesson:
+    """Faqat kurs o'qituvchisining o'zi (tashkilotchi emas): topshirish va qaytarib olish."""
+    try:
+        lesson = Lesson.objects.select_related('course', 'host_delegate').get(pk=lesson_id)
     except (Lesson.DoesNotExist, ValueError, TypeError):
         raise NotFound(_('Dars topilmadi.'))
     if lesson.course.teacher_id != teacher.id:
         raise PermissionDenied(_("Faqat kurs o'qituvchisi shu amalni bajara oladi."))
     return lesson
+
+
+def _host_dict(lesson: Lesson) -> dict | None:
+    user = lesson.host_delegate if lesson.status == Lesson.Status.LIVE else None
+    if user is None:
+        return None
+    return {'id': str(user.id), 'name': user.get_full_name() or user.username}
+
+
+async def _set_sources(room_name: str, identity: str, sources: list) -> bool:
+    """Bitta ishtirokchining nashr ruxsatlari. Xonada bo'lmasa `False` (keyingi tokenida baribir to'g'ri ruxsat oladi)."""
+    client = LiveKitAPI(url=_livekit_http_url(), api_key=settings.LIVEKIT_API_KEY, api_secret=settings.LIVEKIT_API_SECRET)
+    try:
+        await client.room.update_participant(UpdateParticipantRequest(
+            room=room_name, identity=identity,
+            permission=ParticipantPermission(
+                can_subscribe=True, can_publish=bool(sources), can_publish_data=True, can_publish_sources=[TrackSource.Value(s.upper()) for s in sources],
+            ),
+        ))
+        return True
+    except Exception:  # noqa: BLE001 — ishtirokchi xonada yo'q (chiqib ketgan) yoki LiveKit javob bermadi
+        return False
+    finally:
+        await client.aclose()
+
+
+def _apply_sources(lesson: Lesson, user_id, sources: list) -> None:
+    try:
+        asyncio.run(_set_sources(lesson.room_name, f'user-{user_id}', sources))
+    except Exception:  # noqa: BLE001
+        logging.getLogger('apps').warning('tashkilotchi ruxsatlari LiveKit\'da yangilanmadi (lesson %s)', lesson.id, exc_info=True)
+
+
+def transfer_host(*, teacher: User, lesson_id, student_id, request=None) -> dict:
+    """O'qituvchi jonli darsdan chiqib ketayotib boshqarishni o'quvchiga topshiradi (2026-12-06). O'quvchi xonada o'qituvchi
+    huquqlarini oladi: mikrofon/kamera/ekran (o'zi ham), boshqalarga ruxsat berish, ovozsiz qilish, chetlatish, doska.
+    Darsni yakunlash o'qituvchida qoladi. Boshqa tashkilotchi bo'lsa, almashtiriladi."""
+    lesson = _get_teacher_lesson(teacher=teacher, lesson_id=lesson_id)
+    if lesson.status != Lesson.Status.LIVE:
+        raise ValidationError({'detail': _('Dars jonli emas.')})
+    student = User.objects.filter(pk=student_id if _is_uuid(student_id) else None, is_active=True).first()
+    if student is None or not lesson.course.enrollments.filter(student=student, status=Enrollment.Status.APPROVED).exists():
+        raise ValidationError({'student_id': _("Bu o'quvchi guruhda yo'q.")})
+    if LessonBan.objects.filter(lesson=lesson, student=student).exists():
+        raise ValidationError({'student_id': _("Bu o'quvchi darsdan chetlatilgan.")})
+    previous = lesson.host_delegate
+    lesson.host_delegate = student
+    lesson.save(update_fields=['host_delegate'])
+    if previous is not None and previous.pk != student.pk:
+        _apply_sources(lesson, previous.pk, _open_sources(lesson, previous))
+    _apply_sources(lesson, student.pk, list(TEACHER_PUBLISH_SOURCES))
+    audit.record(action='room.host_transfer', actor=teacher, target=lesson, meta={'student_id': str(student.pk)}, request=request)
+    host = _host_dict(lesson)
+    _broadcast(lesson.id, 'broadcast_host_changed', host)
+    return {'host': host}
+
+
+def reclaim_host(*, teacher: User, lesson_id, request=None) -> dict:
+    """O'qituvchi qaytib kirib, tashkilotchidan huquqlarni qaytarib oladi: o'quvchi oddiy ruxsatlariga (ochiq rejim bo'lsa
+    shu manbalar) qaytadi."""
+    lesson = _get_teacher_lesson(teacher=teacher, lesson_id=lesson_id)
+    previous = lesson.host_delegate
+    if previous is None:
+        return {'host': None}
+    lesson.host_delegate = None
+    lesson.save(update_fields=['host_delegate'])
+    _apply_sources(lesson, previous.pk, _open_sources(lesson, previous))
+    audit.record(action='room.host_reclaim', actor=teacher, target=lesson, meta={'student_id': str(previous.pk)}, request=request)
+    _broadcast(lesson.id, 'broadcast_host_changed', None)
+    return {'host': None}
 
 
 def invite_to_lesson(*, teacher: User, lesson_id, student_id=None, request=None) -> int:
@@ -1184,6 +1282,10 @@ def ban_participant(*, teacher: User, lesson_id, student_id, request=None) -> bo
         raise NotFound(_("O'quvchi topilmadi."))
 
     LessonBan.objects.get_or_create(lesson=lesson, student=student, defaults={'banned_by': teacher})
+    if lesson.host_delegate_id == student.id:  # chetlatilgan o'quvchi tashkilotchi bo'lib qolmaydi
+        lesson.host_delegate = None
+        lesson.save(update_fields=['host_delegate'])
+        _broadcast(lesson.id, 'broadcast_host_changed', None)
 
     async def _remove():
         from livekit.protocol.room import RoomParticipantIdentity

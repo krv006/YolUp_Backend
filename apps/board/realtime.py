@@ -127,6 +127,11 @@ def broadcast_screen_revoked(lesson_id, student_id: str) -> None:
     _send(lesson_id, {'type': 'screen_revoked', 'student_id': student_id})
 
 
+def broadcast_host_changed(lesson_id, host) -> None:
+    """Tashkilotchi o'zgardi (2026-12-06): `host` — `{id, name}` (boshqaruv shu o'quvchida) yoki null (o'qituvchiga qaytdi)."""
+    _send(lesson_id, {'type': 'host_changed', 'host': host})
+
+
 def broadcast_media_mode(lesson_id, open_mic: bool, open_camera: bool) -> None:
     """"Hammaga mikrofon/kamera ochiq" almashtirgichlari o'zgardi."""
     _send(lesson_id, {'type': 'media_mode', 'open_mic': open_mic, 'open_camera': open_camera})
