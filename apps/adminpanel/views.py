@@ -95,7 +95,12 @@ class DemoTeachersView(AdminView):
         sms_sent = None  # so'ralmagan
         if request.data.get('sendSms') is True:
             sms_sent = _send_credentials(data['phone'], username, password)
-        return Response({**data, 'smsSent': sms_sent}, status=status.HTTP_201_CREATED)
+        # (2026-12-06) SMS ketmasa yoki so'ralmasa parol boshqa hech kimda qolmaydi: kirish ma'lumotlari faqat shu javobda,
+        # bir marta (bazada faqat xeshi; log'ga yozilmaydi). SMS ketgan bo'lsa — `null`.
+        credentials = None if sms_sent is True else {'username': username, 'password': password}
+        response = Response({**data, 'smsSent': sms_sent, 'credentials': credentials}, status=status.HTTP_201_CREATED)
+        response['Cache-Control'] = 'no-store'
+        return response
 
 
 def _send_credentials(phone: str, username: str, password: str) -> bool:

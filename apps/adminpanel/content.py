@@ -637,14 +637,15 @@ def announcement_readers(pk) -> dict:
 
 
 def recipient_search(q: str, role: str = '') -> list:
-    """`role`: `teacher` | `student` | bo'sh (hammasi). Bir nechta foydalanuvchi tanlash uchun 20 tagacha natija."""
+    """`role`: `teacher` | `student` | `parent` | bo'sh (hammasi). Bir nechta foydalanuvchi tanlash uchun 20 tagacha natija.
+    E'lon auditoriyasi — o'quvchilar va tasdiqlangan o'qituvchilar, shuning uchun `parent` bo'sh ro'yxat qaytaradi."""
     from apps.core.text import search_term
 
     q = search_term(q)
     if not q:
         return []
     qs = _active_audience().filter(Q(username__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q))
-    if role in ('teacher', 'student'):
+    if role in ('teacher', 'student', 'parent'):
         qs = qs.filter(role=role)
     return [_recipient(u) for u in qs.order_by('first_name', 'username')[:20]]
 
@@ -675,12 +676,13 @@ def send_announcement(*, admin: User, audience, text, title=None) -> dict:
             raise ValidationError({'audience': _("Kamida bitta foydalanuvchini tanlang.")})
         if len(raw) > MAX_SELECTED:
             raise ValidationError({'audience': _("Bir martada ko'pi bilan %(n)s ta foydalanuvchi.") % {'n': MAX_SELECTED}})
-        wanted = {str(v) for v in raw if isinstance(v, str) and _is_uuid(v)}
-        if len(wanted) != len({str(v) for v in raw}):
-            raise ValidationError({'audience': _("Foydalanuvchi ID noto'g'ri.")})
-        ids = list(_active_audience().filter(pk__in=wanted).values_list('pk', flat=True))
-        if len(ids) != len(wanted):
-            raise NotFound(_('Foydalanuvchi topilmadi.'))
+        wanted = list(dict.fromkeys(str(v) for v in raw))  # takrorlanganlar bir marta
+        valid = [v for v in wanted if _is_uuid(v)]
+        found = {str(pk) for pk in _active_audience().filter(pk__in=valid).values_list('pk', flat=True)}
+        missing = [v for v in wanted if v not in found]
+        if missing:  # topilmagan, faol bo'lmagan yoki noto'g'ri id — qaysilari ekanligi bilan (panel shularni belgilaydi)
+            raise ValidationError({'userIds': missing})
+        ids = list(found)
         note = send_notification(sender=admin, description=text, target_type=Notification.Target.USERS, user_ids=ids, kind=KIND,
                                  data={**(data or {}), 'audience': 'users'})
     elif kind in GROUP_KINDS:  # barcha o'qituvchilar yoki barcha o'quvchilar

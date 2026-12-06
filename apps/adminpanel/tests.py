@@ -261,9 +261,16 @@ class DemoTeacherTests(Base):
         with mock.patch('apps.core.sms.send_sms', side_effect=RuntimeError('provider down')), self.assertLogs('apps', 'ERROR'):
             r = self.post('/demo-teachers', body)
         self.assertEqual((r.status_code, r.json()['smsSent']), (201, False))
+        # SMS ketmadi — login va parol javobda (bir marta), ular bilan haqiqatan kirsa bo'ladi
+        creds = r.json()['credentials']
+        self.assertEqual(r['Cache-Control'], 'no-store')
+        self.assertTrue(User.objects.get(username=creds['username']).check_password(creds['password']))
         with mock.patch('apps.core.sms.send_sms'):
-            self.assertIs(self.post('/demo-teachers', {**body, 'phone': '+998901112244'}).json()['smsSent'], True)
-        self.assertIsNone(self.post('/demo-teachers', {**body, 'phone': '+998901112255', 'sendSms': False}).json()['smsSent'])
+            sent = self.post('/demo-teachers', {**body, 'phone': '+998901112244'}).json()
+        self.assertEqual((sent['smsSent'], sent['credentials']), (True, None))  # SMS'da ketdi — javobda yo'q
+        silent = self.post('/demo-teachers', {**body, 'phone': '+998901112255', 'sendSms': False}).json()
+        self.assertIsNone(silent['smsSent'])
+        self.assertEqual(sorted(silent['credentials']), ['password', 'username'])
 
     def test_payment_reminder_notifies_the_teacher(self):
         self.sub()
@@ -502,13 +509,17 @@ class AnnouncementTests(Base):
         self.assertEqual((students['audience'], students['audienceSize']), ({'kind': 'students'}, 1))
         bad = [
             {'kind': 'users', 'userIds': []},
-            {'kind': 'users', 'userIds': ['x']},
             {'kind': 'users'},
         ]
         for audience in bad:
             self.assertEqual(self.post('/announcements', {'audience': audience, 'text': 'a'}).status_code, 400, audience)
-        missing = self.post('/announcements', {'audience': {'kind': 'users', 'userIds': [str(self.admin.pk)]}, 'text': 'a'})
-        self.assertEqual(missing.status_code, 404)
+        missing = self.post('/announcements', {'audience': {'kind': 'users', 'userIds': [str(self.teacher.pk), str(self.admin.pk), 'x']},
+                                               'text': 'a'})
+        self.assertEqual(missing.status_code, 400)
+        self.assertEqual(missing.json()['error']['details']['userIds'], [str(self.admin.pk), 'x'])  # qaysilari topilmadi
+        twice = self.post('/announcements', {'audience': {'kind': 'users', 'userIds': [str(t2.pk), str(t2.pk)]}, 'text': 'b'}).json()
+        self.assertEqual(twice['audienceSize'], 1)  # takrorlangan id bir marta
+        self.assertEqual(self.get('/announcements/recipients?q=ap_&role=parent').json(), [])
         only_teachers = [u['username'] for u in self.get('/announcements/recipients?q=ap_&role=teacher').json()]
         self.assertEqual(sorted(only_teachers), ['ap_t1', 'ap_t2', 'ap_t3'])
 
