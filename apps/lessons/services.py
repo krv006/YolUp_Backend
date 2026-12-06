@@ -427,15 +427,38 @@ def respond_enrollment(*, teacher: User, enrollment_id, action: str, request=Non
         raise PermissionDenied(_("Faqat kurs o'qituvchisi so'rovga javob beradi."))
     if action not in ('approve', 'decline'):
         raise NotFound(_("Amal noto'g'ri: approve yoki decline."))
-    enrollment.status = (
-        Enrollment.Status.APPROVED if action == 'approve' else Enrollment.Status.DECLINED
-    )
+    new_status = Enrollment.Status.APPROVED if action == 'approve' else Enrollment.Status.DECLINED
+    changed = enrollment.status != new_status
+    enrollment.status = new_status
     enrollment.save(update_fields=['status'])
     audit.record(
         action=f'course.enroll_{action}', actor=teacher, target=enrollment.course,
         meta={'student_id': str(enrollment.student_id)}, request=request,
     )
+    if changed:
+        _notify_enrollment_decision(enrollment, teacher)
     return enrollment
+
+
+def _notify_enrollment_decision(enrollment: Enrollment, teacher: User) -> None:
+    """O'quvchiga: "«X» guruhiga qo'shilish so'rovingiz tasdiqlandi / rad etildi" (2026-12-06), push bilan.
+    `link_type: course` — frontend kurslar va chat ro'yxatini qayta so'raydi, guruh darhol ko'rinadi. Faqat holat haqiqatan
+    o'zgarganda (takroriy bosish ikkinchi xabar yubormaydi). Xato asosiy amalni to'xtatmaydi."""
+    from apps.notifications.models import Notification
+    from apps.notifications.services import send_notification
+
+    approved = enrollment.status == Enrollment.Status.APPROVED
+    title = enrollment.course.title
+    description = (_("«%(title)s» guruhiga qo'shilish so'rovingiz tasdiqlandi.") if approved
+                   else _("«%(title)s» guruhiga qo'shilish so'rovingiz rad etildi.")) % {'title': title}
+    try:
+        send_notification(
+            sender=teacher, target_type=Notification.Target.USER, user_id=enrollment.student_id,
+            kind='enrollment.approved' if approved else 'enrollment.declined', description=str(description),
+            link_type='course', link_id=str(enrollment.course_id),
+        )
+    except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
+        logging.getLogger('apps').warning('enrollment qaror bildirishnomasi yuborilmadi', exc_info=True)
 
 
 @transaction.atomic
