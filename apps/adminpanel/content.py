@@ -576,6 +576,18 @@ def decide_complaint(*, admin: User, pk, action: str, request=None) -> dict:
 # ── E'lonlar ─────────────────────────────────────────────────────────────────
 
 KIND = 'admin_announcement'
+MAX_SELECTED = 500  # `users` auditoriyasida bir martada tanlanadigan foydalanuvchilar
+GROUP_KINDS = {'teachers': 'teacher', 'students': 'student'}  # butun rol bo'yicha (2026-12-06)
+
+
+def _is_uuid(value) -> bool:
+    import uuid
+
+    try:
+        uuid.UUID(str(value))
+        return True
+    except (ValueError, TypeError, AttributeError):
+        return False
 
 
 def _recipient(user: User) -> dict:
@@ -587,9 +599,18 @@ def _announcement_dict(note: Notification) -> dict:
     recipients = list(note.recipients.select_related('user'))
     read = [r for r in recipients if r.read_at]
     single = note.target_type == Notification.Target.USER
+    group = (note.data or {}).get('audience')
+    if single and recipients:
+        audience = {'kind': 'user', 'user': _recipient(recipients[0].user)}
+    elif group == 'users':
+        audience = {'kind': 'users', 'users': [_recipient(r.user) for r in recipients]}
+    elif group in GROUP_KINDS:
+        audience = {'kind': group}
+    else:
+        audience = {'kind': 'all'}
     return {
         'id': str(note.pk), 'title': (note.data or {}).get('title') or None,
-        'audience': {'kind': 'user', 'user': _recipient(recipients[0].user)} if single and recipients else {'kind': 'all'},
+        'audience': audience,
         'audienceSize': len(recipients), 'text': strip_html(note.description), 'sentAt': iso(note.created_at), 'readCount': len(read),
         'readAt': iso(read[0].read_at) if single and read else None,
     }
@@ -615,14 +636,17 @@ def announcement_readers(pk) -> dict:
     return {'announcement': _announcement_dict(note), 'readers': [{'user': _recipient(r.user), 'readAt': iso(r.read_at)} for r in rows]}
 
 
-def recipient_search(q: str) -> list:
+def recipient_search(q: str, role: str = '') -> list:
+    """`role`: `teacher` | `student` | bo'sh (hammasi). Bir nechta foydalanuvchi tanlash uchun 20 tagacha natija."""
     from apps.core.text import search_term
 
     q = search_term(q)
     if not q:
         return []
     qs = _active_audience().filter(Q(username__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q))
-    return [_recipient(u) for u in qs.order_by('first_name', 'username')[:6]]
+    if role in ('teacher', 'student'):
+        qs = qs.filter(role=role)
+    return [_recipient(u) for u in qs.order_by('first_name', 'username')[:20]]
 
 
 def send_announcement(*, admin: User, audience, text, title=None) -> dict:
@@ -645,8 +669,28 @@ def send_announcement(*, admin: User, audience, text, title=None) -> dict:
     elif kind == 'all':
         ids = list(_active_audience().exclude(pk=admin.pk).values_list('pk', flat=True))
         note = send_notification(sender=admin, description=text, target_type=Notification.Target.USERS, user_ids=ids, kind=KIND, data=data)
+    elif kind == 'users':  # tanlangan bir nechta foydalanuvchi (2026-12-06)
+        raw = audience.get('userIds')
+        if not isinstance(raw, list) or not raw:
+            raise ValidationError({'audience': _("Kamida bitta foydalanuvchini tanlang.")})
+        if len(raw) > MAX_SELECTED:
+            raise ValidationError({'audience': _("Bir martada ko'pi bilan %(n)s ta foydalanuvchi.") % {'n': MAX_SELECTED}})
+        wanted = {str(v) for v in raw if isinstance(v, str) and _is_uuid(v)}
+        if len(wanted) != len({str(v) for v in raw}):
+            raise ValidationError({'audience': _("Foydalanuvchi ID noto'g'ri.")})
+        ids = list(_active_audience().filter(pk__in=wanted).values_list('pk', flat=True))
+        if len(ids) != len(wanted):
+            raise NotFound(_('Foydalanuvchi topilmadi.'))
+        note = send_notification(sender=admin, description=text, target_type=Notification.Target.USERS, user_ids=ids, kind=KIND,
+                                 data={**(data or {}), 'audience': 'users'})
+    elif kind in GROUP_KINDS:  # barcha o'qituvchilar yoki barcha o'quvchilar
+        ids = list(_active_audience().filter(role=GROUP_KINDS[kind]).exclude(pk=admin.pk).values_list('pk', flat=True))
+        if not ids:
+            raise ValidationError({'audience': _("Bu guruhda faol foydalanuvchi yo'q.")})
+        note = send_notification(sender=admin, description=text, target_type=Notification.Target.USERS, user_ids=ids, kind=KIND,
+                                 data={**(data or {}), 'audience': kind})
     else:
-        raise ValidationError({'audience': _("all yoki user bo'lishi kerak.")})
+        raise ValidationError({'audience': _("all, teachers, students, users yoki user bo'lishi kerak.")})
     return _announcement_dict(note)
 
 

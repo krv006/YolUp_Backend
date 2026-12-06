@@ -235,7 +235,7 @@ class AnnouncementReadersView(AdminView):
 
 class RecipientsView(AdminView):
     def get(self, request):
-        return Response(content.recipient_search(request.query_params.get('q', '')))
+        return Response(content.recipient_search(request.query_params.get('q', ''), request.query_params.get('role', '')))
 
 
 class BadgesView(AdminView):

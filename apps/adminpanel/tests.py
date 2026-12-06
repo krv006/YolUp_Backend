@@ -484,11 +484,39 @@ class AnnouncementTests(Base):
         self.assertEqual(self.post('/announcements', {'audience': {'kind': 'all'}, 'text': ' '}).status_code, 400)
         self.assertEqual(self.post('/announcements', {'audience': {'kind': 'x'}, 'text': 'a'}).status_code, 400)
 
+    def test_send_to_several_selected_users_and_to_all_teachers(self):
+        t2 = make('ap_t2', 'teacher', first_name='Bobur')
+        t3 = make('ap_t3', 'teacher', first_name='Dilnoza')
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self.post('/announcements', {'audience': {'kind': 'users', 'userIds': [str(self.teacher.pk), str(t2.pk)]}, 'text': "Yig'ilish"})
+        self.assertEqual(r.status_code, 201, r.content)
+        item = r.json()
+        self.assertEqual(item['audience']['kind'], 'users')
+        self.assertEqual(sorted(u['username'] for u in item['audience']['users']), ['ap_t1', 'ap_t2'])
+        self.assertEqual(item['audienceSize'], 2)
+        self.assertFalse(NotificationRecipient.objects.filter(user=t3).exists())
+        self.assertEqual(self.get('/announcements').json()['items'][0]['audience']['kind'], 'users')
+        teachers = self.post('/announcements', {'audience': {'kind': 'teachers'}, 'text': "Hammaga o'qituvchilar"}).json()
+        self.assertEqual((teachers['audience'], teachers['audienceSize']), ({'kind': 'teachers'}, 3))
+        students = self.post('/announcements', {'audience': {'kind': 'students'}, 'text': "O'quvchilar"}).json()
+        self.assertEqual((students['audience'], students['audienceSize']), ({'kind': 'students'}, 1))
+        bad = [
+            {'kind': 'users', 'userIds': []},
+            {'kind': 'users', 'userIds': ['x']},
+            {'kind': 'users'},
+        ]
+        for audience in bad:
+            self.assertEqual(self.post('/announcements', {'audience': audience, 'text': 'a'}).status_code, 400, audience)
+        missing = self.post('/announcements', {'audience': {'kind': 'users', 'userIds': [str(self.admin.pk)]}, 'text': 'a'})
+        self.assertEqual(missing.status_code, 404)
+        only_teachers = [u['username'] for u in self.get('/announcements/recipients?q=ap_&role=teacher').json()]
+        self.assertEqual(sorted(only_teachers), ['ap_t1', 'ap_t2', 'ap_t3'])
+
     def test_recipient_search(self):
         self.assertEqual(self.get('/announcements/recipients?q=').json(), [])
         names = [u['username'] for u in self.get('/announcements/recipients?q=@JASUR').json()]
         self.assertEqual(names, ['ap_s1'])
         for i in range(8):
             make(f'ap_many{i}', 'student', first_name='Many')
-        self.assertEqual(len(self.get('/announcements/recipients?q=many').json()), 6)
+        self.assertEqual(len(self.get('/announcements/recipients?q=many').json()), 8)  # 20 tagacha (bir nechtasini tanlash)
         self.assertEqual(self.get('/announcements/recipients?q=ap_admin').json(), [])  # adminlar chiqmaydi
