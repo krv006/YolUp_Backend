@@ -11,7 +11,7 @@ Xonadagi fayl va media ro'yxati, faylni olish.
 | GET | `/api/v1/chat/attachments/<attachment_id>/?thumb=1` | `chat.use`, xona a'zosi | Biriktirma; `Range` qo'llab-quvvatlanadi |
 | GET | `/api/v1/chat/attachments/<attachment_id>/preview/` | `chat.use`, xona a'zosi | CSV/XLSX jadval, TXT/DOCX matn (JSON): [fayl-korish.md](fayl-korish.md) |
 
-Ro'yxatdagi har elementda `preview_url` bor: CSV, XLSX, TXT, DOCX uchun ko'rish manzili, boshqa turlarda `null`.
+Ro'yxatdagi har elementda `preview_url` bor: CSV, XLSX, TXT, MD, DOCX uchun ko'rish manzili, boshqa turlarda `null`.
 
 ## Ruxsat
 

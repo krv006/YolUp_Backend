@@ -1,6 +1,6 @@
 # Faylni platforma ichida ko'rish
 
-Brauzer o'zi ochmaydigan hujjatlarni (CSV, XLSX, TXT, DOCX) chat ichida ko'rsatish. Server faylni o'qib, JSON ko'rinishida qaytaradi; mijoz uni jadval yoki matn sifatida chizadi. Fayl yuklab olinmaydi.
+Brauzer o'zi ochmaydigan hujjatlarni (CSV, XLSX, TXT, MD, DOCX) chat ichida ko'rsatish. Server faylni o'qib, JSON ko'rinishida qaytaradi; mijoz uni jadval yoki matn sifatida chizadi. Fayl yuklab olinmaydi.
 
 ## Endpointlar
 
@@ -17,7 +17,7 @@ Manzilni o'zingiz yasamang: xabardagi `attachments[].preview_url` va "Fayllar" t
 |---|---|
 | Rasm, video, audio, PDF | Brauzerning o'zida: `url` (`thumbnail_url` rasm eskizi) |
 | CSV, XLSX | `preview_url` -> `kind: "table"` |
-| TXT, DOCX | `preview_url` -> `kind: "text"` |
+| TXT, MD, DOCX | `preview_url` -> `kind: "text"` (MD xom matn sifatida; mijoz xohlasa Markdown sifatida chizadi) |
 | DOC, XLS, PPT, PPTX | Ko'rish yo'q (`preview_url: null`): fayl kartasi va nomi ko'rsatiladi |
 
 ## Javob
