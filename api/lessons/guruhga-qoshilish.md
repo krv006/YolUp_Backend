@@ -12,6 +12,18 @@ Katalog, kod bilan qo'shilish, so'rovlarni tasdiqlash, taklif havolasi.
 | POST | `/api/v1/courses/requests/respond/` | `course.edit` | `{enrollment_id, action}` |
 | GET, POST, DELETE | `/api/v1/courses/<id>/invite-link/` | `course.edit` (guruh o'qituvchisi) | POST `{require_approval?, expires_in_days?}` (eski havola bekor bo'ladi). Javob `{code, url, expires_at, require_approval}` |
 
+## Bildirishnomalar
+
+| `kind` | Kimga | Qachon | `description` (namuna) |
+|---|---|---|---|
+| `member_joined` | O'qituvchiga | O'quvchi havola orqali qo'shildi yoki so'rov yubordi | `Ali «Algebra» guruhiga havola orqali qo'shildi.` |
+| `enrollment.approved` | O'quvchiga | O'qituvchi so'rovni tasdiqladi | `«Algebra» guruhiga qo'shilish so'rovingiz tasdiqlandi.` |
+| `enrollment.declined` | O'quvchiga | O'qituvchi so'rovni rad etdi | `«Algebra» guruhiga qo'shilish so'rovingiz rad etildi.` |
+
+- Hammasida `link_type: "course"`, `link_id` — kurs id. `ws/notifications/` orqali real vaqtda, web push va mobil push bilan keladi.
+- `enrollment.*` faqat holat haqiqatan o'zgarganda yuboriladi (takroriy tasdiqlash ikkinchi xabar bermaydi). `muted_kinds` hisobga olinadi.
+- Frontend: `link_type: "course"` bildirishnomasi kelganda kurslar keshini va chat ro'yxatini qayta so'raydi, shunda tasdiqlangan guruh o'quvchida darhol ko'rinadi.
+
 ## Xatolar
 
 | HTTP | Qachon |
