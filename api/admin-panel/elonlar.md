@@ -28,7 +28,7 @@ qoldirilgan.
 
 ## Qabul qiluvchi qidirish
 
-`q` — ism, familiya yoki username (`@` bilan ham bo'ladi). `role` ixtiyoriy: `teacher` yoki `student`. Bo'sh bo'lsa,
+`q` — ism, familiya yoki username (`@` bilan ham bo'ladi). `role` ixtiyoriy: `teacher`, `student` yoki `parent` (`parent` doim bo'sh ro'yxat qaytaradi: e'lon auditoriyasida ota-onalar yo'q). Bo'sh bo'lsa,
 hammasi qidiriladi. Natijada 20 tagacha foydalanuvchi qaytadi:
 `{id, name, avatarUrl, username, role}`.
 
@@ -73,10 +73,10 @@ Tarix qatori uchun matn namunalari:
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Matn bo'sh; sarlavha 120 belgidan uzun; `audience.kind` noma'lum; `users` da ro'yxat bo'sh, 500 tadan ko'p yoki id noto'g'ri; guruhda faol foydalanuvchi yo'q |
+| 400 | Matn bo'sh; sarlavha 120 belgidan uzun; `audience.kind` noma'lum; `users` da ro'yxat bo'sh yoki 500 tadan ko'p; guruhda faol foydalanuvchi yo'q; `users` da topilmagan, faol bo'lmagan yoki noto'g'ri id — `error.details.userIds` da shu id'lar ro'yxati (takrorlangan id'lar bir marta hisoblanadi) |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q) |
-| 404 | Foydalanuvchi yoki e'lon topilmadi (`users` da biror id faol o'quvchi yoki o'qituvchi emas) |
+| 404 | Foydalanuvchi (`kind: user`) yoki e'lon topilmadi |
 
 ## Bog'liq hujjatlar
 

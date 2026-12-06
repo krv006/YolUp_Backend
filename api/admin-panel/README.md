@@ -24,5 +24,6 @@ Kirish asosiy API orqali (`POST /api/v1/auth/login/`), `Authorization: Bearer <a
 | [shikoyatlar.md](shikoyatlar.md) | Panel: shikoyatlar. Shikoyatlar va qaror. |
 | [elonlar.md](elonlar.md) | E'lonlar. E'lon yuborish, qabul qiluvchi qidirish va o'qiganlar. |
 | [batch.md](batch.md) | Panel: bir nechta GET bitta so'rovda (`POST /api/admin/v1/batch`). |
+| [real-vaqt.md](real-vaqt.md) | Panel: real vaqt. `ws/notifications/` ga ulanish, token yangilanishi, `supportTicket` va badge'lar. |
 
 Umumiy shartnoma: [../../umumiy/README.md](../../umumiy/README.md). O'zgarishlar: [../../CHANGELOG.md](../../CHANGELOG.md).
