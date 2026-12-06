@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-06 | Jonli darsda boshqaruvni o'quvchiga topshirish va qaytarib olish (tashkilotchi): `/api/v1/live/host/transfer/`, `/api/v1/live/host/reclaim/`, `host_changed` | main | [ochish](changelog/2026-12-06-tashkilotchi.md) |
 | 2026-12-06 | Guruhga qo'shilish so'rovi tasdiqlansa/rad etilsa o'quvchiga bildirishnoma (`enrollment.approved`, `enrollment.declined`) | main | [ochish](changelog/2026-12-06-guruh-sorovi-tasdiqi-bildirishnomasi.md) |
 | 2026-12-05 | Murojaatlar real vaqtda: `support_ticket` (ilova) va `supportTicket` (admin panel) | main | [ochish](changelog/2026-12-05-murojaatlar-real-vaqtda.md) |
 | 2026-12-05 | Admin panel uchun batch: `POST /api/admin/v1/batch` (panel so'rovlari bitta so'rovda) | main | [ochish](changelog/2026-12-05-admin-panel-batch.md) |
