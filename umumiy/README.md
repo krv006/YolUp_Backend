@@ -12,5 +12,6 @@ Hamma modullarga tegishli qoidalar.
 | [til-vaqt-fayllar.md](til-vaqt-fayllar.md) | `Accept-Language`, vaqt zonasi, fayl yuklash va yuklab olish |
 | [integratsiyalar.md](integratsiyalar.md) | Tashqi xizmat sozlanmaganda xatti-harakat |
 | [rollar-va-ruxsatlar.md](rollar-va-ruxsatlar.md) | Rollar va ruxsat kalitlari |
+| [websocket.md](websocket.md) | WebSocket: yopilish kodlari, heartbeat (`ping`/`pong`), qayta ulanish |
 
 Bosh sahifa: [../README.md](../README.md). O'zgarishlar: [../CHANGELOG.md](../CHANGELOG.md).
