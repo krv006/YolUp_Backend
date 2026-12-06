@@ -30,7 +30,7 @@ Ota-ona faqat bog'lanishi **tasdiqlangan** farzandining ma'lumotlarini ko'radi.
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q) |
 | 404 | O'quvchi, taklif kodi yoki so'rov topilmadi |
-| 429 | Eslatma sutkasiga bir marta |
+| 429 | Eslatma sutkasiga bir marta; o'quvchi rad etgan so'rovni 24 soat o'tmaguncha qayta yuborib bo'lmaydi (`retry_after` soniyada) |
 
 ## Bog'liq hujjatlar
 

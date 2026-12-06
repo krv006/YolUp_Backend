@@ -6,9 +6,9 @@ Joriy email/telefonni kod bilan tasdiqlash va yangisiga almashtirish.
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| POST | `/api/v1/auth/me/email/request/` | kirgan | `{email}`: yangi emailga kod |
+| POST | `/api/v1/auth/me/email/request/` | kirgan | `{email, password}`: yangi emailga kod. `password` — joriy parol |
 | POST | `/api/v1/auth/me/email/confirm/` | kirgan | `{email, code}` |
-| POST | `/api/v1/auth/me/phone/request/` | kirgan | `{phone}` |
+| POST | `/api/v1/auth/me/phone/request/` | kirgan | `{phone, password}`: yangi raqamga SMS kod. `password` — joriy parol |
 | POST | `/api/v1/auth/me/phone/confirm/` | kirgan | `{phone, code}` |
 | POST | `/api/v1/auth/email/send-code/` | kirgan | Joriy emailni tasdiqlash kodi |
 | POST | `/api/v1/auth/email/verify/` | kirgan | `{code}` -> `{verified}` |
@@ -16,6 +16,12 @@ Joriy email/telefonni kod bilan tasdiqlash va yangisiga almashtirish.
 | POST | `/api/v1/auth/phone/verify/` | kirgan | `{code}` -> `{verified}` |
 
 ## Eslatma
+
+**Joriy parol (2026-12-06):** `me/email/request/` va `me/phone/request/` joriy parolni talab qiladi; noto'g'ri yoki yuborilmasa `400`, `details.password`. Paroli yo'q akkauntda (faqat Google/Apple bilan kirgan) `password` talab qilinmaydi.
+
+**Telefon faqat kod bilan:** `PATCH /auth/me/` dagi `phone` endi faqat o'qish uchun (yuborilsa e'tiborsiz qoldiriladi). Raqam qo'shish va almashtirish faqat `me/phone/request/` + `me/phone/confirm/` orqali.
+
+**Parolni SMS bilan tiklash** faqat tasdiqlangan (`phone_verified: true`) raqam bo'yicha ishlaydi. Raqami tasdiqlanmagan foydalanuvchiga avval raqamni tasdiqlashni taklif qiling (`phone/send-code/` + `phone/verify/`).
 
 Email boshqa odamning akkauntida bo'lsa ro'yxatdan o'tish, profil tahriri va email almashtirish `email` maydonida xato qaytaradi. Bitta odamning bog'langan rol-akkauntlari bir xil emailda bo'lishi mumkin.
 
@@ -26,6 +32,7 @@ Email boshqa odamning akkauntida bo'lsa ro'yxatdan o'tish, profil tahriri va ema
 | 400 | Profilda email yoki telefon kiritilmagan; allaqachon tasdiqlangan; email noto'g'ri yoki boshqa akkauntda ishlatilgan; Tasdiqlash kodi noto'g'ri yoki muddati o'tgan |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 429 | Juda ko'p so'rov yoki kod ([cheklovlar](../../umumiy/cheklovlar.md)) |
+| 400 `sms_blocked` | Bu raqamga SMS yuborilmaydi (xizmat ko'rsatilmaydigan davlat kodi) |
 | 502, 503 | SMS yoki email yuborish xizmati xatosi yoki ulanmagan |
 
 ## Bog'liq hujjatlar

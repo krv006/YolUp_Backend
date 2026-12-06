@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-06 | O'qituvchi qo'shgan o'quvchi — taklif (`invitations`), bog'langan akkauntni ajratish, 2FA akkauntga o'tishda kod, telefon/email almashtirishda joriy parol va boshqa qoidalar | main | [ochish](changelog/2026-12-06-xavfsizlik-va-ruxsatlar.md) |
 | 2026-12-06 | Chatda yangi fayl turlari: `.md` (ichida ko'riladi), `.rtf .odt .ods .odp`, `.zip .rar .7z` | main | [ochish](changelog/2026-12-06-chat-yangi-fayl-turlari.md) |
 | 2026-12-06 | Admin panel so'rovi: e'londa `details.userIds` (400), demo o'qituvchi `credentials`, panel uchun WebSocket javoblari | main | [ochish](changelog/2026-12-06-admin-panel-sorovi.md) |
 | 2026-12-06 | Kod xatida nusxalash boshqa sahifaga olib ketmaydi (havola-tugma olib tashlandi, nusxalash xatning o'zida) | main | [ochish](changelog/2026-12-06-email-nusxalash-redirectsiz.md) |

@@ -16,7 +16,8 @@ O'qituvchi brauzeri video va audioni bo'lak-bo'lak yuklaydi va yozuvni chatga yu
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Bo'lak yuborilmagan yoki hajmi chegaradan katta; yakunlashda hech narsa yuklanmagan; `post_recording` bool emas |
+| 400 | Bo'lak yuborilmagan yoki hajmi chegaradan katta; dars jonli emas yoki tugaganiga ancha bo'lgan; dars yozuvining umumiy hajm chegarasi tugagan; yakunlashda hech narsa yuklanmagan; `post_recording` bool emas |
+| 507 `insufficient_storage` | Serverda yozuv uchun joy qolmagan: yuklashni to'xtatib, o'qituvchiga xabar ko'rsating |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Faqat dars o'qituvchisi |
 | 404 | Dars topilmadi |

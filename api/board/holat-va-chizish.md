@@ -19,7 +19,7 @@ Chizilgan element (`stroke`) turi bo'yicha tekshiriladi. Masalan kod bloki: `{ty
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Element noto'g'ri (koordinata, bo'sh matn, formula yoki kod, noma'lum til); sahifa to'lgan; o'zgarish ko'rsatilmagan |
+| 400 | Element noto'g'ri (koordinata, qalinlik `width` son emas, bo'sh matn, formula yoki kod, noma'lum til); sahifa raqami 0..199 oralig'ida emas; sahifa to'lgan; o'zgarish ko'rsatilmagan |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Ko'rish yoki chizish ruxsati yo'q; faqat o'z elementingizni tahrirlaysiz |
 | 404 | Dars, sahifa yoki element topilmadi |

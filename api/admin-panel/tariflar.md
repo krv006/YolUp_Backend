@@ -22,7 +22,7 @@ Tarif limitlari hisobot va ogohlantirish uchun.
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Noma'lum tarif; narx yoki limit qiymati noto'g'ri; `trialDays` faqat demo uchun |
+| 400 | Noma'lum tarif; narx yoki limit qiymati noto'g'ri; `limits` obyekt emas; `trialDays` faqat demo uchun |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q) |
 | 404 | Tarif topilmadi |
@@ -33,3 +33,9 @@ Tarif limitlari hisobot va ogohlantirish uchun.
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
 - [Modul indeksi](README.md)
+
+## Eslatmalar (2026-12-06)
+
+- `PUT /plans`: `limits` yoki uning ichidagi kalit (`maxStudents`, `maxGroups`, `groupSize`) yuborilmasa, o'sha limit **o'zgarmaydi**. Limitni olib tashlash uchun kalitni aniq `null` bilan yuboring.
+- `stats.revenueMonthly` endi faqat to'lovi amaldagi (`activeUntil` o'tmagan) obunalar bo'yicha, umumiy `mrr` bilan bir xil qoida.
+- Tarif statistikasi (`teacherCount`, `students`, ...) faqat faol va tasdiqlangan o'qituvchilar bo'yicha sanaladi, dashboard bilan bir xil.

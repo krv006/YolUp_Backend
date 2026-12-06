@@ -33,7 +33,7 @@ Ikki bosqichli himoya yoqilgan akkauntda token o'rniga:
 
 So'ng `POST /api/v1/auth/2fa/login/` `{challenge_token, code}` yuboriladi, javob `{access, refresh}`.
 
-Ketma-ket ko'p xato urinishda kirish `429` qaytaradi; bu javob oddiy `{"detail": "..."}` ko'rinishida (umumiy konvertda emas).
+Ketma-ket ko'p xato urinishda kirish `429` qaytaradi; bu javob oddiy `{"detail": "..."}` ko'rinishida (umumiy konvertda emas). Cheklov ikki xil: bitta qurilma/IP dan bitta loginga (10 ta xato, 10 daqiqa) va qaysi IP dan bo'lishidan qat'i nazar bitta loginga (20 ta xato, 15 daqiqa).
 
 Mobil ilova login so'rovida `X-Device-Name: <qurilma modeli>` sarlavhasini yuborsa, kirish tarixi va seanslar ro'yxatida shu nom ko'rinadi.
 

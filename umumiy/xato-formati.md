@@ -43,6 +43,8 @@ Bir necha joyda oddiy `{"detail": "..."}` qaytadi. Frontend ikkala shaklni ham o
 
 ## Funksiya fayllaridagi "Xatolar" jadvali
 
+Filtr yoki so'rov parametridagi noto'g'ri id (masalan `?course=abc`) ham `400 invalid` qaytaradi (2026-12-06 gacha `500` edi).
+
 Har bir funksiya faylida shu funksiyaga xos holatlar sanalgan. Maydon tekshiruvi xatolari (`400 invalid`) va chastota cheklovi (`429 throttled`, [cheklovlar](cheklovlar.md)) istalgan endpointda kelishi mumkin.
 
 ## Bog'liq hujjatlar

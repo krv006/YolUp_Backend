@@ -34,3 +34,7 @@ O'quvchini yozish va chiqarish, ro'yxat va qidiruv.
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
 - [Modul indeksi](README.md)
+
+## O'qituvchi qo'shganda (2026-12-06)
+
+O'qituvchining `enroll` so'rovi har doim ham darhol `approved` emas: notanish o'quvchi uchun bu taklif (`status: "pending"`, `invited: true`), o'quvchi yoki tasdiqlangan ota-ona qabul qiladi. Batafsil: [O'qituvchi taklifi](oqituvchi-taklifi.md).

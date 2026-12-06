@@ -6,10 +6,10 @@ Unutilgan parolni kod orqali tiklash va kirgan holda almashtirish.
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| POST | `/api/v1/auth/password/reset/request/` | hammaga | `{phone}` yoki `{email}`. Noma'lum telefon `404`; yuborish xizmati ulanmagan bo'lsa `503` |
+| POST | `/api/v1/auth/password/reset/request/` | hammaga | `{phone}` yoki `{email}`. Faqat tasdiqlangan telefon yoki email bo'yicha; noma'lum yoki tasdiqlanmagan telefon `404`; yuborish xizmati ulanmagan bo'lsa `503` |
 | POST | `/api/v1/auth/password/reset/verify/` | hammaga | `{phone \| email, code}` -> `{reset_token, expires_in}` |
 | POST | `/api/v1/auth/password/reset/confirm/` | hammaga | `{reset_token, password}` -> `{ok}` |
-| POST | `/api/v1/auth/password/change/` | kirgan | `{current_password, new_password}` -> `{password_changed_at}` |
+| POST | `/api/v1/auth/password/change/` | kirgan | `{current_password, new_password}` -> `{password_changed_at}`. Joriy qurilmadan boshqa hamma seanslar yopiladi (ular `session_revoked` oladi) |
 
 ## Xatolar
 

@@ -7,6 +7,7 @@ Guruh (kurs) va dars bilan bog'liq hamma funksiyalar.
 | [jadval.md](jadval.md) | Jadval. Darslar va guruhga berilgan testlar bitta jadvalda. |
 | [guruhlar.md](guruhlar.md) | Guruhlar (kurslar). Guruh ro'yxati, yaratish, tahrirlash, o'chirish va fanlar. |
 | [guruhga-qoshilish.md](guruhga-qoshilish.md) | Guruhga qo'shilish va taklif havolasi. Katalog, kod bilan qo'shilish, so'rovlarni tasdiqlash, taklif havolasi. |
+| [oqituvchi-taklifi.md](oqituvchi-taklifi.md) | O'qituvchi taklifi. O'qituvchi qo'shgan o'quvchi taklifni qabul qiladi yoki rad etadi. |
 | [guruh-oquvchilari.md](guruh-oquvchilari.md) | Guruh o'quvchilari. O'quvchini yozish va chiqarish, ro'yxat va qidiruv. |
 | [oquv-natijalari.md](oquv-natijalari.md) | Guruh va o'quvchi natijalari. O'qituvchi uchun guruh bo'yicha va bitta o'quvchi bo'yicha ko'rsatkichlar. |
 | [tolovlar.md](tolovlar.md) | Oylik to'lov belgilari. O'qituvchi o'quvchining oylik to'lovini belgilaydi yoki belgini olib tashlaydi. |

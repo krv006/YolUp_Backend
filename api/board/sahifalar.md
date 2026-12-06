@@ -26,3 +26,7 @@ Yangi sahifa, nomini o'zgartirish va joriy sahifani belgilash.
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
 - [Modul indeksi](README.md)
+
+## Chegara (2026-12-06)
+
+Bitta darsda ko'pi bilan 200 sahifa (`index` 0..199). Undan keyin yangi sahifa ochish `400` qaytaradi.

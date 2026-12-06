@@ -7,7 +7,7 @@ O'quvchi tugagan darsga baho qo'yadi.
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | POST | `/api/v1/lessons/<id>/rate/` | `lesson.rate` | `{stars: 1-5, description?}` -> `201` yoki `200` |
-| GET | `/api/v1/lessons/<id>/ratings/` | kirgan | |
+| GET | `/api/v1/lessons/<id>/ratings/` | kirgan | Kurs o'qituvchisi va admin — hamma baholar; o'quvchi — faqat o'zi qo'ygan baho; ota-ona — tasdiqlangan farzandlariniki (2026-12-06) |
 
 ## Xatolar
 
