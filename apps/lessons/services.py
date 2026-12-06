@@ -54,6 +54,39 @@ def schedule_lesson(*, teacher: User, course: Course, request=None, quiz=None, *
     return lesson
 
 
+def is_today(lesson: Lesson) -> bool:
+    return timezone.localtime(lesson.starts_at).date() == timezone.localdate()
+
+
+def notify_today_lesson(*, teacher: User, lesson: Lesson, request=None) -> int:
+    """Bugunga qo'shilgan bitta dars (2026-12-06): o'qituvchi formada "o'quvchilarga xabar berish"ni belgilasa, guruhning
+    tasdiqlangan o'quvchilariga bildirishnoma + push: "Bugun 18:30 da «Algebra» darsi bo'ladi." Dars bugun bo'lmasa
+    yuborilmaydi. Qaytaradi: nechta o'quvchiga yuborildi. Xato dars yaratishni to'xtatmaydi."""
+    if not is_today(lesson):
+        return 0
+    try:
+        from apps.notifications.services import send_event
+
+        students = [e.student for e in lesson.course.enrollments.filter(
+            status=Enrollment.Status.APPROVED, student__is_active=True,
+        ).select_related('student')]
+        if not students:
+            return 0
+        title = lesson.title or lesson.course.title
+        at = timezone.localtime(lesson.starts_at).strftime('%H:%M')
+        send_event(
+            sender=teacher, recipients=students, kind='lesson.scheduled_today',
+            description=_("Bugun {time} da «{title}» darsi bo'ladi.").format(time=at, title=title),
+            data={'lesson_id': str(lesson.id), 'course_id': str(lesson.course_id), 'starts_at': lesson.starts_at.isoformat()},
+            link_type='lesson', link_id=str(lesson.id), request=request,
+        )
+        return len(students)
+    except Exception:  # noqa: BLE001
+        import logging
+        logging.getLogger('apps').exception('today lesson notification failed (%s)', lesson.id)
+        return 0
+
+
 def schedule_series_from(*, teacher: User, course: Course, starts_at, duration_min: int, recurrence: dict,
                          title: str = '', note: str = '', request=None) -> list:
     """`POST /lessons/` ga `recurrence` berilganda: shu dars (starts_at) hafta kuni va soatida `weeks` hafta davomida

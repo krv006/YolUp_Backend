@@ -323,6 +323,10 @@ def _students_with_presence_rows(request, course) -> list:
     return rows
 
 
+def _truthy(value) -> bool:
+    return value is True or str(value).strip().lower() in ('true', '1', 'yes')
+
+
 class LessonViewSet(viewsets.ModelViewSet):
     serializer_class = LessonSerializer
     filterset_class = LessonFilter  # course, status, student (ota-ona: farzand), starts_at__gte / starts_at__lte
@@ -382,6 +386,18 @@ class LessonViewSet(viewsets.ModelViewSet):
         serializer.instance = services.schedule_lesson(
             teacher=self.request.user, course=course, request=self.request, **data,
         )
+        # Bugunga bitta dars (2026-12-06): formada "o'quvchilarga xabar berilsinmi?" — `notify_students: true` bo'lsa
+        if _truthy(self.request.data.get('notify_students')):
+            self._students_notified = services.notify_today_lesson(
+                teacher=self.request.user, lesson=serializer.instance, request=self.request,
+            )
+
+    def create(self, request, *args, **kwargs):
+        self._students_notified = None
+        response = super().create(request, *args, **kwargs)
+        if self._students_notified is not None:
+            response.data['students_notified'] = self._students_notified
+        return response
 
     BULK_MAX = 50
 
