@@ -7,7 +7,7 @@ Dars ro'yxati, yaratish, ko'rish, tahrirlash va o'chirish.
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | GET | `/api/v1/lessons/` | kirgan | Sahifalangan. `?course=&status=&student=&starts_at__gte=&starts_at__lte=&ordering=`; standart tartib `-starts_at` (yangisi birinchi); `ordering=relevance`: hozirgi dars tepada (pastga qarang) |
-| POST | `/api/v1/lessons/` | `lesson.schedule` | `{course, title, note, starts_at, duration_min, quiz?, recurrence?}` |
+| POST | `/api/v1/lessons/` | `lesson.schedule` | `{course, title, note, starts_at, duration_min, quiz?, recurrence?, notify_students?}` ([bugungi dars haqida xabar](bugungi-dars-bildirishnomasi.md)) |
 | GET | `/api/v1/lessons/<id>/` | kirgan | |
 | PUT, PATCH | `/api/v1/lessons/<id>/?scope=one\|series` | `lesson.edit` | |
 | DELETE | `/api/v1/lessons/<id>/?scope=one\|series` | `lesson.edit` | |
