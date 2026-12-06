@@ -12,7 +12,7 @@ admin.site.index_title = "Platforma ma'lumotlari"
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/health/', HealthView.as_view(), name='health'),
-    path('api/copy-code/', copy_code_page, name='copy-code'),  # email: "Nusxalash" tugmasi
+    path('api/copy-code/', copy_code_page, name='copy-code'),  # eski xatlardagi "Nusxalash" havolasi uchun (2026-12-06 dan yangi xatlarda yo'q)
     path('api/v1/batch/', BatchView.as_view(), name='batch'),  # bir nechta GET bitta so'rovda
     path('api/admin/v1/batch', BatchView.as_view(), name='admin-batch'),  # admin panel: bir nechta GET bitta so'rovda
     path('api/admin/v1/', include('apps.adminpanel.urls')),  # admin panel (stats-yolup)

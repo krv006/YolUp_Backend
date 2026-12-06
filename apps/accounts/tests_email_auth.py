@@ -67,19 +67,16 @@ class RegisterEmailTests(EmailCase):
         self.assertIn('YolUp&#x27;ga xush kelibsiz!', html)  # sarlavha maqsadga qarab (ro'yxatdan o'tish)
         self.assertIn('Kod 2 daqiqa davomida amal qiladi', html)
         self.assertRegex(html, rf'user-select:all;">{code}</td>')  # kod xatning o'zida ham belgilanadi
-        # "Nusxalash" tugmasi kodni o'zi nusxalaydigan sahifaga; kod `#` dan keyin (serverga yuborilmaydi)
-        self.assertIn(f'href="https://api.example.uz/api/copy-code/#{code}"', html)
-        self.assertTrue(message.subject.startswith(f'{code} '))  # Gmail/iPhone "Nusxalash" tugmasi uchun
+        # nusxalash xatning o'zida: boshqa sahifaga olib ketadigan havola-tugma yo'q (2026-12-06)
+        self.assertNotIn('copy-code', html)
+        self.assertNotIn('<a ', html)
+        self.assertTrue(message.subject.startswith(f'{code} '))  # Gmail/iPhone/Outlook "Kodni nusxalash" tugmasi uchun
+        self.assertIn(f'Tasdiqlash kodingiz: {code}', html)  # preheader
         self.assertNotIn('Yordam markazi', html)  # yordam markazi havolasi xatda kerak emas
-        self.assertIn('Nusxalash', html)
+        self.assertIn('Nusxalash uchun kodni bosib turing', html)
         self.assertNotIn('<', message.body)  # oddiy matnli varianti HTML'siz
 
-    @override_settings(PUBLIC_BASE_URL='')
-    def test_without_a_public_url_there_is_no_copy_button(self):
-        self.assertEqual(self.post('register/email/request', {'email': EMAIL}).status_code, 200)
-        self.assertNotIn('copy-code', mail.outbox[-1].alternatives[0][0])
-
-    def test_copy_page_is_public_and_keeps_nothing(self):
+    def test_copy_page_still_works_for_already_sent_mails(self):
         resp = self.client.get('/api/copy-code/')
         self.assertEqual(resp.status_code, 200)
         self.assertIn('navigator.clipboard', resp.content.decode())
