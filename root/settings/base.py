@@ -10,6 +10,8 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-dev-only-key-change-me')
 # Vergul bilan: `ALLOWED_HOSTS=backend.yolup.uz,localhost`. Berilmasa '*' (dev). Prodda Caddy ham faqat o'z domenlarini
 # o'tkazadi, bu ikkinchi himoya: soxta `Host` sarlavhasi `build_absolute_uri` havolalariga tushmasin.
 ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', '').split(',') if h.strip()] or ['*']
+if '*' not in ALLOWED_HOSTS:  # konteyner healthcheck'i va ichki so'rovlar (127.0.0.1:8000) doim o'tsin
+    ALLOWED_HOSTS += [h for h in ('127.0.0.1', 'localhost') if h not in ALLOWED_HOSTS]
 
 INSTALLED_APPS = [
     'daphne',  # runserver'ni ASGI (WebSocket) qiladi — staticfiles'dan OLDIN turishi shart
