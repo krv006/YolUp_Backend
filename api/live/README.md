@@ -12,6 +12,7 @@ Video aloqa LiveKit orqali: backend token va server manzilini beradi, mijoz Live
 | [taklif-va-chetlatish.md](taklif-va-chetlatish.md) | Darsga taklif va chetlatish. O'quvchini darsga chaqirish, chetlatish va qaytarish. |
 | [qurilma-holati.md](qurilma-holati.md) | Qurilma holati hisoboti. Mijoz dars davomida qurilma va video sifati ko'rsatkichlarini yuboradi. |
 | [tashkilotchi.md](tashkilotchi.md) | Tashkilotchi. O'qituvchi chiqib ketayotganda boshqaruvni o'quvchiga topshirish va qaytib kirib qaytarib olish. |
+| [dars-ichida-chat.md](dars-ichida-chat.md) | Dars ichida guruh chati. Meeting ichidagi panelda guruh chatini ochish (xabar, fayl, rasm). |
 
 Ovozli xonalar: [../voice-rooms/README.md](../voice-rooms/README.md). Doska: [../board/README.md](../board/README.md).
 

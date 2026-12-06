@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-06 | Jonli dars ichida guruh chati: token javobida `chat_room_id` | main | [ochish](changelog/2026-12-06-dars-ichida-chat.md) |
 | 2026-12-06 | Jonli darsda boshqaruvni o'quvchiga topshirish va qaytarib olish (tashkilotchi): `/api/v1/live/host/transfer/`, `/api/v1/live/host/reclaim/`, `host_changed` | main | [ochish](changelog/2026-12-06-tashkilotchi.md) |
 | 2026-12-06 | Guruhga qo'shilish so'rovi tasdiqlansa/rad etilsa o'quvchiga bildirishnoma (`enrollment.approved`, `enrollment.declined`) | main | [ochish](changelog/2026-12-06-guruh-sorovi-tasdiqi-bildirishnomasi.md) |
 | 2026-12-05 | Murojaatlar real vaqtda: `support_ticket` (ilova) va `supportTicket` (admin panel) | main | [ochish](changelog/2026-12-05-murojaatlar-real-vaqtda.md) |
