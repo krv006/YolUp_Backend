@@ -90,7 +90,14 @@ if os.getenv('REDIS_URL'):
     CHANNEL_LAYERS = {
         'default': {
             'BACKEND': 'channels_redis.core.RedisChannelLayer',
-            'CONFIG': {'hosts': [os.getenv('REDIS_URL')]},
+            'CONFIG': {
+                'hosts': [os.getenv('REDIS_URL')],
+                # (2026-12-06) standart 100: typing/presence/doska hodisalari ko'p bo'lganda bitta ulanish navbati to'lib,
+                # guruh xabarlari jimgina tushib qolardi
+                'capacity': int(os.getenv('WS_CHANNEL_CAPACITY', '1500')),
+                # standart 1 kun: undan uzoq ochiq turgan ulanish guruhdan "chiqib", hodisalarni olmay qolardi
+                'group_expiry': int(os.getenv('WS_GROUP_EXPIRY', str(7 * 24 * 3600))),
+            },
         }
     }
 else:

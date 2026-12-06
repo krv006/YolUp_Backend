@@ -15,18 +15,19 @@ Server -> client:
     {"type": "presence", "user_id": "...", "is_online": true|false, "last_seen_at": "..."} — 1:1 suhbatdoshingiz onlayn/oflayn bo'ldi
 
 Client -> server:
+    {"type": "ping", "ts": <ixtiyoriy>} -> {"type": "pong", "ts": ...} — heartbeat (har ~25 s; javob kelmasa qayta ulaning)
     {"type": "presence", "state": "away"|"active"} — web: tab yashirildi/ochildi (`visibilitychange`), mobil: ilova fonga
         o'tdi/qaytdi. Ochiq ulanish onlayn sanaladi; hamma ulanishlar "away" yoki yopiq bo'lsa — oflayn (`last_seen_at`).
 """
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from apps.chat.presence import PresenceMixin
-from apps.chat.ws_auth import SessionBoundMixin
+from apps.chat.ws_auth import ResilientJsonMixin, SessionBoundMixin
 
 from .realtime import group_name
 
 
-class NotificationConsumer(PresenceMixin, SessionBoundMixin, AsyncJsonWebsocketConsumer):
+class NotificationConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJsonWebsocketConsumer):
     async def connect(self):
         user = self.scope['user']
         if not getattr(user, 'is_authenticated', False):

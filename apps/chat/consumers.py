@@ -34,7 +34,7 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from .presence import PresenceMixin
-from .ws_auth import SessionBoundMixin
+from .ws_auth import ResilientJsonMixin, SessionBoundMixin
 
 TYPING_KINDS = ('text', 'voice')
 TYPING_FANOUT_SECONDS = 2        # bir kishining "yozmoqda"si chat ro'yxatiga shuncha soniyada bir marta uzatiladi
@@ -51,7 +51,7 @@ def user_group_name(user_id) -> str:
     return f'chat_user_{user_id}'
 
 
-class ChatConsumer(PresenceMixin, SessionBoundMixin, AsyncJsonWebsocketConsumer):
+class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJsonWebsocketConsumer):
     async def connect(self):
         user = self.scope['user']
         room_id = self.scope['url_route']['kwargs']['room_id']

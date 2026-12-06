@@ -90,6 +90,43 @@ async def _logged(inner, scope, receive, send):
         )
 
 
+class ResilientJsonMixin:
+    """Barcha WS consumer'lar uchun (2026-12-06): ulanish bitta noto'g'ri xabardan yiqilmasin va mijoz uning tirikligini
+    tekshira olsin.
+
+    - Heartbeat: `{"type": "ping"}` (yoki oddiy `ping` matni) -> `{"type": "pong", "ts": <yuborilgan ts>}`. Mijoz har ~25
+      soniyada yuboradi; javob ~10 soniyada kelmasa ulanish o'lik (tarmoq almashgan, uyqu rejimi) — qayta ulanadi.
+    - JSON bo'lmagan matn, obyekt bo'lmagan JSON va binar xabar e'tiborsiz qoldiriladi (ilgari consumer xato bilan
+      yiqilib, ulanish 1011 bilan uzilardi).
+    - Bitta xabarni qayta ishlashdagi kutilmagan xato log'ga yoziladi, ulanish ochiq qoladi.
+    """
+
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        if text_data is None:
+            return
+        raw = text_data.strip()
+        if raw.lower() in ('ping', '"ping"'):
+            await self.send_json({'type': 'pong'})
+            return
+        try:
+            content = await self.decode_json(raw)
+        except ValueError:
+            return
+        if not isinstance(content, dict):
+            return
+        if content.get('type') == 'ping':
+            await self.send_json({'type': 'pong', 'ts': content.get('ts')})
+            return
+        try:
+            await self.receive_json(content, **kwargs)
+        except Exception as exc:  # noqa: BLE001
+            from channels.exceptions import StopConsumer
+
+            if isinstance(exc, StopConsumer):
+                raise
+            logging.getLogger('apps').exception('websocket xabari qayta ishlanmadi: %s', self.scope.get('path', ''))
+
+
 class SessionBoundMixin:
     """WS consumer'lar uchun: ulanish o'z seansi guruhiga qo'shiladi va seans yopilganda (`sessions.revoke`) server uni
     4401 kodi bilan yopadi — chiqarilgan qurilma keyingi API so'rovini kutmasdan darhol chiqadi."""

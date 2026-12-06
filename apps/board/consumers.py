@@ -22,12 +22,12 @@ Server -> client (barcha ishtirokchilarga):
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
-from apps.chat.ws_auth import SessionBoundMixin
+from apps.chat.ws_auth import ResilientJsonMixin, SessionBoundMixin
 
 from .realtime import group_name, user_group_name
 
 
-class BoardConsumer(SessionBoundMixin, AsyncJsonWebsocketConsumer):
+class BoardConsumer(ResilientJsonMixin, SessionBoundMixin, AsyncJsonWebsocketConsumer):
     async def connect(self):
         user = self.scope['user']
         lesson_id = self.scope['url_route']['kwargs']['lesson_id']
