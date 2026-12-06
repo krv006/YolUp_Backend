@@ -39,8 +39,19 @@
 		respond 404
 	}
 
+	# Sertifikatlar ochiq (o'qituvchi profilida ko'rinadi), lekin faqat PDF va rasm. Boshqa kengaytmadagi eski yuklamalar
+	# (masalan .html) berilmaydi: API domenida skript ishlab ketmasin.
+	@certificate_unsafe {
+		path /media/certificates/*
+		not path *.pdf *.png *.jpg *.jpeg *.webp *.PDF *.PNG *.JPG *.JPEG *.WEBP
+	}
+	handle @certificate_unsafe {
+		respond 404
+	}
+
 	# Qolgan yuklamalar (rasm, avatar) — backend bilan umumiy volume
 	handle /media/* {
+		header X-Content-Type-Options nosniff
 		root * /srv
 		file_server
 	}

@@ -17,8 +17,7 @@ if SERVER_ROLE != 'media' and not os.getenv('VAPID_PRIVATE_KEY'):  # noqa: F405 
     raise RuntimeError('PROD: VAPID_PRIVATE_KEY .env da berilishi shart (kod ichidagi standart kalit ochiq repoda).')
 # API hujjati prodda sukut bo'yicha yopiq (xodim /admin/ orqali kirgach ochiladi); ochiq qilish: API_DOCS_PUBLIC=1
 API_DOCS_PUBLIC = os.getenv('API_DOCS_PUBLIC', '0') == '1'
-# ALLOWED_HOSTS = ['*'] — Caddy faqat bizning domenlarni backendga o'tkazadi,
-# host filtri proxy darajasida hal bo'lgan
+# ALLOWED_HOSTS — .env dagi `ALLOWED_HOSTS` (base.py). Caddy faqat bizning domenlarni o'tkazadi; env bilan Django ham tekshiradi.
 
 # Static — whitenoise (gunicorn orqali beriladi, Caddy /static ni backendga proxy qiladi)
 MIDDLEWARE.insert(  # noqa: F405

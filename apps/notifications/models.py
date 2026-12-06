@@ -8,10 +8,13 @@ kerak, shuning uchun umumiy last_read_at emas, har kishiga alohida yozuv).
 from django.conf import settings
 from django.db.models import (
     CASCADE,
+    SET_NULL,
     CharField,
     DateTimeField,
     ForeignKey,
+    Index,
     JSONField,
+    Q,
     TextChoices,
     TextField,
     URLField,
@@ -68,6 +71,10 @@ class NotificationRecipient(TimeStampedUUIDModel):
         constraints = [
             UniqueConstraint(fields=['notification', 'user'], name='unique_notification_recipient'),
         ]
+        indexes = [  # ro'yxat (yangisi birinchi) va tez-tez so'raladigan `unread-count`
+            Index(fields=['user', '-created_at'], name='notif_rcpt_user_created'),
+            Index(fields=['user'], condition=Q(read_at__isnull=True), name='notif_rcpt_user_unread'),
+        ]
 
     def __str__(self):
         state = "o'qildi" if self.read_at else "o'qilmadi"
@@ -94,6 +101,8 @@ class PushDevice(TimeStampedUUIDModel):
     token = CharField(max_length=512)
     platform = CharField(max_length=16, choices=Platform.choices)
     app_version = CharField(max_length=32, blank=True)
+    # Qaysi login seansidan ro'yxatga olingan: seans yopilsa (boshqa qurilmadan chiqarish, parol tiklash) qurilma ham o'chadi
+    session = ForeignKey('accounts.UserSession', SET_NULL, null=True, blank=True, related_name='push_devices')
 
     class Meta:
         constraints = [

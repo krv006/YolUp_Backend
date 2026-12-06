@@ -114,6 +114,9 @@ class Enrollment(TimeStampedUUIDModel):
     # O'quvchi/ota-ona so'rovi PENDING bo'lib turadi — kurs o'qituvchisi tasdiqlaganda APPROVED.
     # O'qituvchi o'zi biriktirsa darhol APPROVED (default mavjud yozuvlar uchun ham).
     status = CharField(max_length=10, choices=Status.choices, default=Status.APPROVED, db_index=True)
+    # O'qituvchi TAKLIFI (2026-12-06 audit): o'qituvchi notanish o'quvchini qo'shsa yozuv PENDING bo'ladi va o'quvchi yoki
+    # tasdiqlangan ota-onasi qabul qilguncha guruhga kirmaydi. NULL — o'quvchining o'zi so'ragan (yoki eski yozuv).
+    invited_by = ForeignKey(settings.AUTH_USER_MODEL, SET_NULL, null=True, blank=True, related_name='+')
 
     class Meta:
         constraints = [

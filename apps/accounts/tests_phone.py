@@ -84,7 +84,7 @@ class ChangePhoneTests(SmsTestCase):
         self.client.force_authenticate(self.user)
 
     def test_change_flow_replaces_number_and_verifies(self):
-        self.assertEqual(self.client.post('/api/v1/auth/me/phone/request/', {'phone': NEW_PHONE}).status_code, 200)
+        self.assertEqual(self.client.post('/api/v1/auth/me/phone/request/', {'phone': NEW_PHONE, 'password': PASSWORD}).status_code, 200)
         self.assertEqual(sms.sent[-1][0], '998935556677')
         self.user.refresh_from_db()
         self.assertEqual(self.user.phone, PHONE)  # tasdiqlanguncha o'zgarmaydi
@@ -96,13 +96,13 @@ class ChangePhoneTests(SmsTestCase):
         self.assertEqual(self.user.phone, NEW_PHONE)
 
     def test_wrong_code_keeps_old_number(self):
-        self.client.post('/api/v1/auth/me/phone/request/', {'phone': NEW_PHONE})
+        self.client.post('/api/v1/auth/me/phone/request/', {'phone': NEW_PHONE, 'password': PASSWORD})
         self.assertEqual(self.client.post('/api/v1/auth/me/phone/confirm/', {'phone': NEW_PHONE, 'code': '00000'}).status_code, 400)
         self.user.refresh_from_db()
         self.assertEqual(self.user.phone, PHONE)
 
     def test_code_for_other_user_does_not_work(self):
-        self.client.post('/api/v1/auth/me/phone/request/', {'phone': NEW_PHONE})
+        self.client.post('/api/v1/auth/me/phone/request/', {'phone': NEW_PHONE, 'password': PASSWORD})
         code = last_code()
         intruder = make('intruder', phone='+998901112222')
         other = APIClient()
@@ -112,12 +112,15 @@ class ChangePhoneTests(SmsTestCase):
     def test_requires_login(self):
         self.assertEqual(APIClient().post('/api/v1/auth/me/phone/request/', {'phone': NEW_PHONE}).status_code, 401)
 
-    def test_patch_phone_resets_verification(self):
+    def test_patch_cannot_change_the_phone_and_request_needs_the_password(self):
         self.user.phone_verified = True
         self.user.save()
         response = self.client.patch('/api/v1/auth/me/', {'phone': NEW_PHONE}, format='json')
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.json()['phone_verified'])
+        self.assertEqual((response.json()['phone'], response.json()['phone_verified']), (PHONE, True))  # faqat OTP bilan
+        resp = self.client.post('/api/v1/auth/me/phone/request/', {'phone': NEW_PHONE, 'password': 'wrong'})
+        self.assertEqual((resp.status_code, list(resp.json()['error']['details'])), (400, ['password']))
+        self.assertEqual(self.client.post('/api/v1/auth/me/phone/request/', {'phone': NEW_PHONE}).status_code, 400)
 
 
 class AvatarAndUsernameTests(SmsTestCase):

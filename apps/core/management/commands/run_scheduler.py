@@ -41,6 +41,7 @@ JOBS = [
     ('expire_link_requests', 'expire_link_requests', (), 3600),  # javobsiz ota-ona so'rovlari 7 kundan keyin yopiladi
     ('push_attention', 'push_attention', (), 2),  # vaqti kelgan diqqat tekshiruvi o'quvchiga socket orqali (mijoz so'ramaydi)
     ('prune_client_health', 'prune_client_health', (), 24 * 3600),  # mijoz salomatlik hisobotlari 14 kun saqlanadi
+    ('prune_notifications', 'prune_notifications', ('--apply',), 24 * 3600),  # 180 kundan eski bildirishnomalar (jadval cheksiz o'smasin)
     ('snapshot_plans', 'snapshot_plans', (), 24 * 3600),  # admin panel: tarif/MRR kunlik snapshot ("o'tgan oyga nisbatan" farqlar)
     ('watchdog', 'watchdog', (), 60),  # ikkinchi serverni tekshiradi, yiqilsa/tiklansa Telegram/webhook (apps/monitoring/.../watchdog.py)
 ]

@@ -222,6 +222,7 @@ def revoke(session: UserSession) -> None:
     if newly:
         session.revoked_at = timezone.now()
         session.save(update_fields=['revoked_at', 'updated_at'])
+        _forget_push_devices(session=session)
     _mark_revoked(session.id)
     if newly:
         _broadcast_revoked(session)
@@ -241,6 +242,19 @@ def revoke_by_token(refresh_token: str) -> None:
 def revoke_all(user) -> None:
     for session in UserSession.objects.filter(user=user, revoked_at__isnull=True):
         revoke(session)
+    _forget_push_devices(user=user)  # hamma seans yopildi — seanssiz (eski) qurilmalar va brauzer obunalari ham
+
+
+def _forget_push_devices(*, session=None, user=None) -> None:
+    """Yopilgan seansning mobil qurilmasiga bildirishnoma matni kelib turmasin (2026-12-06 audit). Ilova qayta kirganda o'zi qayta
+    ro'yxatdan o'tadi."""
+    from apps.notifications.models import PushDevice, PushSubscription
+
+    if session is not None:
+        PushDevice.objects.filter(session=session).delete()
+    if user is not None:
+        PushDevice.objects.filter(user=user).delete()
+        PushSubscription.objects.filter(user=user).delete()
 
 
 class SessionTokenObtainPairSerializer(TokenObtainPairSerializer):

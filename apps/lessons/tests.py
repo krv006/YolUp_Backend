@@ -79,11 +79,23 @@ class CourseLessonFlowTests(APITestCase):
         resp = self.client.post('/api/v1/live/token/', {'lesson_id': self.lesson_id})
         self.assertEqual(resp.status_code, 200)
 
-    def test_teacher_direct_enroll_is_approved(self):
+    def test_teacher_enroll_of_a_stranger_is_an_invitation_the_family_accepts(self):
         self.auth(self.teacher_token)
         resp = self.client.post(f'/api/v1/courses/{self.course_id}/enroll/', {'student': 's1'})
         self.assertEqual(resp.status_code, 201)
-        self.assertEqual(resp.json()['status'], 'approved')
+        self.assertEqual((resp.json()['status'], resp.json()['invited']), ('pending', True))
+        enrollment_id = resp.json()['id']
+        # o'qituvchi o'z taklifini o'zi tasdiqlay olmaydi va u "so'rovlar" ro'yxatida yo'q
+        self.assertEqual(self.client.get('/api/v1/courses/requests/').json()['count'], 0)
+        respond = self.client.post('/api/v1/courses/requests/respond/', {'enrollment_id': enrollment_id, 'action': 'approve'})
+        self.assertEqual(respond.status_code, 400)
+        self.auth(self.parent_token)  # tasdiqlangan ota-ona taklifni ko'radi va qabul qiladi
+        listed = self.client.get('/api/v1/courses/invitations/').json()['results']
+        self.assertEqual([row['id'] for row in listed], [enrollment_id])
+        resp = self.client.post('/api/v1/courses/invitations/respond/', {'enrollment_id': enrollment_id, 'action': 'accept'})
+        self.assertEqual((resp.status_code, resp.json()['status']), (200, 'approved'))
+        self.auth(self.child_token)
+        self.assertEqual(self.client.get('/api/v1/courses/invitations/').json()['count'], 0)
 
     def test_teacher_gets_one_in_app_notification_when_lesson_finishes(self):
         from unittest.mock import patch

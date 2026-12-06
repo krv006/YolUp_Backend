@@ -315,7 +315,7 @@ class EmailResetTests(EmailCase):
         from apps.core import sms
 
         sms.sent.clear()
-        make('ali01', phone='+998901234567')
+        make('ali01', phone='+998901234567', phone_verified=True)
         self.assertEqual(self.post('password/reset/request', {'phone': '+998901234567'}).status_code, 200)
         code = re.search(r'\b(\d{5})\b', sms.sent[-1][1]).group(1)
         token = self.post('password/reset/verify', {'phone': '+998901234567', 'code': code}).json()['reset_token']
@@ -333,7 +333,7 @@ class ProfileEmailTests(EmailCase):
         self.client.force_authenticate(self.user)
 
     def test_adding_an_email_needs_the_code_sent_to_the_new_address(self):
-        self.assertEqual(self.post('me/email/request', {'email': EMAIL}).status_code, 200)
+        self.assertEqual(self.post('me/email/request', {'email': EMAIL, 'password': PASSWORD}).status_code, 200)
         self.assertEqual(mail.outbox[-1].to, [EMAIL])
         self.user.refresh_from_db()
         self.assertEqual((self.user.email, self.user.email_verified), ('', False))  # kod tasdiqlanguncha o'zgarmaydi
@@ -344,12 +344,12 @@ class ProfileEmailTests(EmailCase):
         self.assertTrue(self.user.email_verified)
 
     def test_a_code_sent_to_one_address_does_not_confirm_another(self):
-        self.post('me/email/request', {'email': EMAIL})
+        self.post('me/email/request', {'email': EMAIL, 'password': PASSWORD})
         resp = self.post('me/email/confirm', {'email': 'other@example.com', 'code': mailed_code()})
         self.assertEqual(resp.status_code, 400)
 
     def test_another_users_code_does_not_work(self):
-        self.post('me/email/request', {'email': EMAIL})
+        self.post('me/email/request', {'email': EMAIL, 'password': PASSWORD})
         code = mailed_code()
         mallory = make('mallory')
         client = APIClient()

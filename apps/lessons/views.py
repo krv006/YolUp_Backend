@@ -1,6 +1,6 @@
 """Lessons views — yupqa qatlam: HTTP <-> service/selector."""
 from django.db.models import Q
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -205,12 +205,27 @@ class CourseViewSet(viewsets.ModelViewSet):
         """O'qituvchi kurslariga kelgan kutilayotgan yozilish so'rovlari — panel xabarnomasi."""
         qs = (
             Enrollment.objects
-            .filter(course__teacher=request.user, status=Enrollment.Status.PENDING)
+            .filter(course__teacher=request.user, status=Enrollment.Status.PENDING, invited_by__isnull=True)
             .select_related('student', 'course')
             .order_by('created_at')
         )
         page = self.paginate_queryset(qs)
         return self.get_paginated_response(EnrollmentSerializer(page, many=True).data)
+
+    @action(detail=False, methods=['get'])
+    def invitations(self, request):
+        """O'quvchi/ota-onaga kelgan o'qituvchi takliflari (javob kutayotgan) — `invited_by` o'qituvchi, `course_title`."""
+        qs = services.invitations_for(request.user)
+        page = self.paginate_queryset(qs)
+        return self.get_paginated_response(EnrollmentSerializer(page, many=True).data)
+
+    @action(detail=False, methods=['post'], url_path='invitations/respond')
+    def respond_invitation(self, request):
+        """`{enrollment_id, action: accept | decline}` — o'quvchi yoki tasdiqlangan ota-ona."""
+        enrollment = services.respond_invitation(
+            user=request.user, enrollment_id=request.data.get('enrollment_id'), action=request.data.get('action'), request=request,
+        )
+        return Response(EnrollmentSerializer(enrollment).data)
 
     @action(detail=False, methods=['post'], url_path='requests/respond')
     def respond_request(self, request):
@@ -446,6 +461,10 @@ class LessonViewSet(viewsets.ModelViewSet):
         scope = self.request.query_params.get('scope', 'one')
         if scope not in ('one', 'series'):
             raise ValidationError({'scope': _("'one' yoki 'series' bo'lishi kerak.")})
+        new_course = serializer.validated_data.get('course')
+        if new_course is not None and new_course.id != serializer.instance.course_id                 and new_course.teacher_id != self.request.user.id:
+            # darsni faqat o'z kursingizga ko'chirish mumkin (2026-12-06 audit)
+            raise ValidationError({'course': _("Darsni faqat o'z kursingizga ko'chira olasiz.")})
         old_start = serializer.instance.starts_at
         lesson = serializer.save()
         if scope == 'series' and lesson.recurrence_id:
@@ -585,6 +604,15 @@ class LessonViewSet(viewsets.ModelViewSet):
     def ratings(self, request, pk=None):
         lesson = self.get_object()
         qs = lesson.ratings.select_related('student').order_by('-created_at')
+        user = request.user
+        if lesson.course.teacher_id != user.id and user.role != User.Role.ADMIN:
+            # baho va izohni sinfdoshlar ko'rmaydi: o'quvchiga faqat o'zi qo'ygani, ota-onaga — bolalariniki (2026-12-06)
+            if user.role == User.Role.PARENT:
+                from apps.accounts.selectors import approved_children
+
+                qs = qs.filter(student__in=approved_children(user))
+            else:
+                qs = qs.filter(student=user)
         page = self.paginate_queryset(qs)
         return self.get_paginated_response(LessonRatingSerializer(page, many=True).data)
 
@@ -725,7 +753,10 @@ def _ranged_video_response(request, path):
     size = path.stat().st_size
     range_header = request.META.get('HTTP_RANGE', '')
     match = re.match(r'bytes=(\d+)-(\d*)', range_header)
-    if match:
+    if size == 0:  # bo'sh fayl: `seek(-1)` 500 bermasin
+        response = HttpResponse(b'', content_type=content_type)
+        response['Content-Length'] = '0'
+    elif match:
         start = int(match.group(1))
         end = min(int(match.group(2)) if match.group(2) else size - 1, size - 1)
         start = min(start, size - 1)

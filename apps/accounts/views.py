@@ -172,7 +172,9 @@ class MeEmailRequestView(APIView):
     throttle_scope = 'auth'
 
     def post(self, request):
-        return Response(services.email_change_request(user=request.user, email=request.data.get('email')))
+        return Response(services.email_change_request(
+            user=request.user, email=request.data.get('email'), password=request.data.get('password'),
+        ))
 
 
 class MeEmailConfirmView(APIView):
@@ -195,7 +197,9 @@ class MePhoneRequestView(APIView):
     throttle_scope = 'auth'
 
     def post(self, request):
-        return Response(services.phone_change_request(user=request.user, phone=request.data.get('phone')))
+        return Response(services.phone_change_request(
+            user=request.user, phone=request.data.get('phone'), password=request.data.get('password'),
+        ))
 
 
 class MePhoneConfirmView(APIView):
@@ -229,12 +233,20 @@ class MeAvatarView(APIView):
 # shuning uchun har bir (IP + login) juftligi uchun muvaffaqiyatsiz urinishlar alohida sanaladi.
 LOGIN_FAIL_LIMIT = 10
 LOGIN_FAIL_WINDOW = 600  # soniya
+# Hisob bo'yicha (IP dan qat'i nazar): IP almashtirib bitta akkauntga cheksiz parol sinab bo'lmasin (2026-12-06 audit)
+ACCOUNT_FAIL_LIMIT = 20
+ACCOUNT_FAIL_WINDOW = 900
 
 
 def _login_fail_key(request) -> str:
     data = request.data if hasattr(request.data, 'get') else {}
     username = services.canonical_login(str(data.get('username', '')).strip()[:150])
     return f'login_fail:{BaseThrottle().get_ident(request)}:{username}'
+
+
+def _account_fail_key(request) -> str:
+    data = request.data if hasattr(request.data, 'get') else {}
+    return f'login_fail_acct:{services.canonical_login(str(data.get("username", "")).strip()[:150])}'
 
 
 class LoginView(TokenObtainPairView):
@@ -245,16 +257,21 @@ class LoginView(TokenObtainPairView):
     serializer_class = sessions.SessionTokenObtainPairSerializer
 
     @staticmethod
-    def _count_failure(fail_key):
-        cache.add(fail_key, 0, LOGIN_FAIL_WINDOW)
+    def _count_failure(fail_key, window=LOGIN_FAIL_WINDOW):
+        cache.add(fail_key, 0, window)
         try:
             cache.incr(fail_key)
         except ValueError:
-            cache.set(fail_key, 1, LOGIN_FAIL_WINDOW)
+            cache.set(fail_key, 1, window)
+
+    def _count_failures(self, fail_key, account_key):
+        self._count_failure(fail_key)
+        self._count_failure(account_key, ACCOUNT_FAIL_WINDOW)
 
     def post(self, request, *args, **kwargs):
         fail_key = _login_fail_key(request)
-        if cache.get(fail_key, 0) >= LOGIN_FAIL_LIMIT:
+        account_key = _account_fail_key(request)
+        if cache.get(fail_key, 0) >= LOGIN_FAIL_LIMIT or cache.get(account_key, 0) >= ACCOUNT_FAIL_LIMIT:
             return Response(
                 {'detail': _("Juda ko'p muvaffaqiyatsiz urinish. Bir necha daqiqadan keyin qayta urinib ko'ring.")},
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -263,12 +280,12 @@ class LoginView(TokenObtainPairView):
             response = super().post(request, *args, **kwargs)
         except APIException as exc:  # noto'g'ri login/parol shu yerda istisno bo'lib chiqadi (DRF uni keyin javobga aylantiradi)
             if exc.status_code in (status.HTTP_400_BAD_REQUEST, status.HTTP_401_UNAUTHORIZED):
-                self._count_failure(fail_key)
+                self._count_failures(fail_key, account_key)
             raise
         if response.status_code in (status.HTTP_400_BAD_REQUEST, status.HTTP_401_UNAUTHORIZED):
-            self._count_failure(fail_key)
+            self._count_failures(fail_key, account_key)
         elif response.status_code == status.HTTP_200_OK:
-            cache.delete(fail_key)
+            cache.delete_many([fail_key, account_key])
         if response.status_code != 200 or 'access' not in response.data:
             return response  # 2FA yoqilgan bo'lsa bu yerda hali token yo'q — `two_factor_required`
 
@@ -429,11 +446,8 @@ class SessionLogoutOthersView(APIView):
         current = (request.auth or {}).get('sid')
         if not current:
             raise ValidationError({'detail': _('Joriy seans aniqlanmadi — qayta kiring.')})
-        others = UserSession.objects.filter(user=request.user, revoked_at__isnull=True).exclude(pk=current)
-        count = 0
-        for session in others:
-            sessions.revoke(session)
-            count += 1
+        count = services.end_other_sessions(request.user, request=request)
+        services.detach_foreign_links([request.user], request=request)  # "begona qurilmalarni chiqarish" — begona bog'lanishlar ham
         return Response({'revoked': count})
 
 
@@ -591,6 +605,8 @@ class SwitchAccountView(APIView):
 
     def post(self, request, pk):
         target = services.switch_account(current_user=request.user, target_id=pk, request=request)
+        if target.two_factor_enabled:  # 2FA li akkaunt: SMS kod, so'ng `/auth/2fa/login/` (login bilan bir xil)
+            return Response(services.two_factor_challenge(target))
         refresh = sessions.issue_refresh(target, request)
         return Response({
             'access': str(refresh.access_token),
@@ -610,6 +626,8 @@ class SwitchRoleView(APIView):
     def post(self, request):
         role = (request.data.get('role') or '').strip()
         target = services.switch_or_provision_role(current_user=request.user, role=role, request=request)
+        if target.two_factor_enabled:
+            return Response(services.two_factor_challenge(target))
         refresh = sessions.issue_refresh(target, request)
         return Response({
             'access': str(refresh.access_token),
@@ -637,6 +655,17 @@ class AccountLinkView(APIView):
             'account': {'id': str(target.pk), 'username': target.username, 'role': target.role},
             'linked_accounts': LinkedAccountSerializer(selectors.linked_accounts(request.user), many=True).data,
         }, status=status.HTTP_201_CREATED)
+
+
+class AccountUnlinkView(APIView):
+    """`DELETE /auth/account-links/<id>/` — bog'langan rol-akkauntni ajratish (endi parolsiz o'tib bo'lmaydi).
+    Javob: qolgan `linked_accounts`."""
+
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, pk):
+        services.unlink_account(current_user=request.user, target_id=pk, request=request)
+        return Response({'linked_accounts': LinkedAccountSerializer(selectors.linked_accounts(request.user), many=True).data})
 
 
 class ChildCreateView(APIView):

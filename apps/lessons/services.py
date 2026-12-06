@@ -8,7 +8,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
 from apps.accounts import selectors as account_selectors
 from apps.accounts.models import User
@@ -352,6 +352,9 @@ def join_by_code(*, student: User, code: str, request=None) -> dict:
         raise ValidationError({'detail': _('Taklif havolasining muddati tugagan.')})
     target = Enrollment.Status.PENDING if course.invite_requires_approval else Enrollment.Status.APPROVED
     enrollment, created = Enrollment.objects.get_or_create(course=course, student=student, defaults={'status': target})
+    if enrollment.status == Enrollment.Status.PENDING and enrollment.invited_by_id:  # o'qituvchi taklif qilgan — havola rozilik
+        enrollment.status = Enrollment.Status.APPROVED
+        enrollment.save(update_fields=['status'])
     if enrollment.status == Enrollment.Status.DECLINED:
         raise PermissionDenied(_("Bu guruhga qo'shilish so'rovingiz rad etilgan."))
     if created:
@@ -423,30 +426,140 @@ def _resolve_enroll_target(*, course: Course, by_user: User, student_id=None, st
 
 
 @transaction.atomic
-def enroll(*, course_id, by_user: User, student_id=None, student_ref=None, request=None) -> tuple[Enrollment, bool]:
-    """O'quvchi/ota-ona yozilish SO'ROVI yuboradi (pending), o'qituvchi o'z kursiga
-    biriktirsa darhol tasdiqlanadi. O'quvchi darsga faqat APPROVED bo'lgach kiradi."""
+def _teacher_knows(teacher: User, student: User) -> bool:
+    """O'quvchi shu o'qituvchining boshqa guruhida allaqachon (APPROVED) o'qiydi — u bilan munosabat bor."""
+    return Enrollment.objects.filter(course__teacher=teacher, student=student, status=Enrollment.Status.APPROVED).exists()
+
+
+def enroll(
+    *, course_id, by_user: User, student_id=None, student_ref=None, request=None, trusted: bool = False,
+) -> tuple[Enrollment, bool]:
+    """O'quvchi/ota-ona yozilish SO'ROVI yuboradi (pending, o'qituvchi tasdiqlaydi). O'qituvchi qo'shsa (2026-12-06 audit):
+    o'quvchi uning boshqa guruhida o'qisa, o'zi so'rov yuborgan bo'lsa yoki hisobni o'qituvchining o'zi yaratgan bo'lsa (`trusted`) —
+    darhol APPROVED; aks holda TAKLIF (`PENDING` + `invited_by`): o'quvchi yoki tasdiqlangan ota-onasi qabul qilguncha o'quvchi
+    guruhga kirmaydi va o'qituvchi unga so'rovsiz yoza olmaydi. O'quvchi taklif qilingan guruhga o'zi yozilsa — taklif qabul qilinadi."""
     course = _get_course(course_id)
     student = _resolve_enroll_target(
         course=course, by_user=by_user, student_id=student_id, student_ref=student_ref,
     )
-    target_status = (
-        Enrollment.Status.APPROVED if by_user.role == User.Role.TEACHER
-        else Enrollment.Status.PENDING
-    )
-    enrollment, created = Enrollment.objects.get_or_create(
-        course=course, student=student, defaults={'status': target_status},
-    )
-    if not created and enrollment.status != Enrollment.Status.APPROVED and enrollment.status != target_status:
-        # rad etilgan so'rov qayta yuborilsa yana pending; o'qituvchi biriktirsa approved
-        enrollment.status = target_status
-        enrollment.save(update_fields=['status'])
+    existing = Enrollment.objects.select_for_update().filter(course=course, student=student).first()
+    if existing is not None and existing.status == Enrollment.Status.APPROVED:
+        return existing, False
+    pending = existing is not None and existing.status == Enrollment.Status.PENDING
+    invited_by = None
+    if by_user.role == User.Role.TEACHER:
+        student_asked = pending and existing.invited_by_id is None
+        if trusted or student_asked or _teacher_knows(by_user, student):
+            target_status = Enrollment.Status.APPROVED
+        elif existing is not None and existing.status == Enrollment.Status.DECLINED and existing.invited_by_id:
+            raise ValidationError({'detail': _("O'quvchi taklifni rad etgan. U guruhga taklif havolasi orqali qo'shilishi mumkin.")})
+        else:
+            target_status, invited_by = Enrollment.Status.PENDING, by_user
+    elif pending and existing.invited_by_id:  # o'qituvchi taklif qilgan guruhga o'quvchi/ota-ona o'zi yozilyapti — rozilik
+        target_status, invited_by = Enrollment.Status.APPROVED, existing.invited_by
+    else:
+        target_status = Enrollment.Status.PENDING
+    created = existing is None
     if created:
+        enrollment = Enrollment.objects.create(course=course, student=student, status=target_status, invited_by=invited_by)
         audit.record(
             action='course.enroll', actor=by_user, target=course,
-            meta={'student_id': str(student.id), 'status': enrollment.status}, request=request,
+            meta={'student_id': str(student.id), 'status': enrollment.status, 'invited': invited_by is not None}, request=request,
         )
+    else:
+        enrollment = existing
+        if (enrollment.status, enrollment.invited_by_id) != (target_status, getattr(invited_by, 'pk', None)):
+            # rad etilgan so'rov qayta yuborilsa yana pending; o'qituvchi biriktirsa approved yoki taklif
+            enrollment.status, enrollment.invited_by = target_status, invited_by
+            enrollment.save(update_fields=['status', 'invited_by'])
+    if enrollment.status == Enrollment.Status.PENDING and enrollment.invited_by_id and (created or not pending):
+        transaction.on_commit(lambda: _notify_invited(enrollment))
     return enrollment, created
+
+
+def _invitation_audience(student: User) -> list:
+    """Taklif kimga ko'rinadi va kim javob bera oladi: o'quvchining o'zi va tasdiqlangan ota-onalari."""
+    from apps.accounts.models import ParentChildLink
+
+    parents = ParentChildLink.objects.filter(student=student, status=ParentChildLink.Status.APPROVED).values_list('parent_id', flat=True)
+    return [student.pk, *parents]
+
+
+def _notify_invited(enrollment: Enrollment) -> None:
+    from apps.notifications.services import send_event
+
+    teacher = enrollment.invited_by
+    name = (teacher.get_full_name() or teacher.username) if teacher else ''
+    try:
+        send_event(
+            sender=teacher, recipients=User.objects.filter(pk__in=_invitation_audience(enrollment.student), is_active=True),
+            kind='enrollment.invited',
+            description=str(_("%(teacher)s o'qituvchi %(student)s ni «%(title)s» guruhiga taklif qildi.") % {
+                'teacher': name, 'student': enrollment.student.get_full_name() or enrollment.student.username,
+                'title': enrollment.course.title,
+            }),
+            data={'enrollment_id': str(enrollment.pk), 'course_id': str(enrollment.course_id)},
+            link_type='enrollment_invitation', link_id=str(enrollment.pk),
+        )
+    except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
+        logging.getLogger('apps').warning('enrollment.invited bildirishnomasi yuborilmadi', exc_info=True)
+
+
+def invitations_for(user: User):
+    """O'quvchiga (o'ziga) yoki ota-onaga (tasdiqlangan farzandlariga) kelgan, javob kutayotgan o'qituvchi takliflari."""
+    from apps.accounts.models import ParentChildLink
+
+    qs = Enrollment.objects.filter(status=Enrollment.Status.PENDING, invited_by__isnull=False, course__is_active=True)
+    if user.role == User.Role.STUDENT:
+        qs = qs.filter(student=user)
+    elif user.role == User.Role.PARENT:
+        qs = qs.filter(student_id__in=ParentChildLink.objects.filter(
+            parent=user, status=ParentChildLink.Status.APPROVED).values('student_id'))
+    else:
+        return Enrollment.objects.none()
+    return qs.select_related('course', 'course__teacher', 'student', 'invited_by').order_by('-created_at')
+
+
+@transaction.atomic
+def respond_invitation(*, user: User, enrollment_id, action: str, request=None) -> Enrollment:
+    """O'quvchi yoki tasdiqlangan ota-ona o'qituvchi taklifini qabul qiladi (`accept`) yoki rad etadi (`decline`)."""
+    if action not in ('accept', 'decline'):
+        raise ValidationError({'action': _("accept yoki decline bo'lishi kerak.")})
+    enrollment = invitations_for(user).select_for_update(of=('self',)).filter(pk=enrollment_id).first() \
+        if _is_uuid(enrollment_id) else None
+    if enrollment is None:
+        raise NotFound(_('Taklif topilmadi.'))
+    enrollment.status = Enrollment.Status.APPROVED if action == 'accept' else Enrollment.Status.DECLINED
+    enrollment.save(update_fields=['status'])
+    audit.record(
+        action=f'course.invitation_{action}', actor=user, target=enrollment.course,
+        meta={'student_id': str(enrollment.student_id)}, request=request,
+    )
+    from apps.notifications.models import Notification
+    from apps.notifications.services import send_notification
+
+    who = enrollment.student.get_full_name() or enrollment.student.username
+    text = (_("%(student)s «%(title)s» guruhiga taklifni qabul qildi.") if action == 'accept'
+            else _("%(student)s «%(title)s» guruhiga taklifni rad etdi.")) % {'student': who, 'title': enrollment.course.title}
+    try:
+        send_notification(
+            sender=user, target_type=Notification.Target.USER, user_id=enrollment.course.teacher_id,
+            kind=f'enrollment.invitation_{"accepted" if action == "accept" else "declined"}', description=str(text),
+            link_type='course', link_id=str(enrollment.course_id),
+        )
+    except Exception:  # noqa: BLE001
+        logging.getLogger('apps').warning('taklif javobi bildirishnomasi yuborilmadi', exc_info=True)
+    return enrollment
+
+
+def _is_uuid(value) -> bool:
+    import uuid
+
+    try:
+        uuid.UUID(str(value))
+        return True
+    except (ValueError, TypeError):
+        return False
 
 
 @transaction.atomic
@@ -458,6 +571,8 @@ def respond_enrollment(*, teacher: User, enrollment_id, action: str, request=Non
         raise NotFound(_("So'rov topilmadi."))
     if enrollment.course.teacher_id != teacher.id:
         raise PermissionDenied(_("Faqat kurs o'qituvchisi so'rovga javob beradi."))
+    if enrollment.invited_by_id and enrollment.status == Enrollment.Status.PENDING:
+        raise ValidationError({'detail': _("Bu sizning taklifingiz: o'quvchi yoki ota-onasi javob beradi.")})
     if action not in ('approve', 'decline'):
         raise NotFound(_("Amal noto'g'ri: approve yoki decline."))
     new_status = Enrollment.Status.APPROVED if action == 'approve' else Enrollment.Status.DECLINED
@@ -589,6 +704,8 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
     video yozuv to'xtatilib O'QITUVCHI BERGAN NOM bilan guruh chatga e'lon qilinadi."""
     if lesson.course.teacher_id != teacher.id:
         raise PermissionDenied(_("Faqat o'qituvchi darsni tugata oladi."))
+    if lesson.status == Lesson.Status.CANCELLED:
+        raise ValidationError({'detail': _("Bekor qilingan darsni tugatib bo'lmaydi.")})
     was_finished = lesson.status == Lesson.Status.FINISHED
     lesson.status = Lesson.Status.FINISHED
     lesson.host_delegate = None  # tashkilotchi faqat jonli dars davomida
@@ -825,20 +942,25 @@ def send_lesson_reminders(*, now=None) -> int:
         .select_related('course', 'course__teacher')
     )
     sent = 0
+    lessons = list(lessons)
+    lesson_ids = [lesson.id for lesson in lessons]
     personal = set(ReminderPref.objects.filter(
-        kind=ReminderPref.Kind.LESSON, target_id__in=[lesson.id for lesson in lessons],
+        kind=ReminderPref.Kind.LESSON, target_id__in=lesson_ids,
     ).values_list('target_id', 'user_id'))
+    # Har daqiqada ishlaydi: o'quvchilar va yuborilganlar bitta-bitta so'rov bilan oldindan (dars x o'quvchi so'rovlari o'rniga)
+    reminded = set(LessonReminder.objects.filter(lesson_id__in=lesson_ids).values_list('lesson_id', 'user_id'))
+    students = {}
+    for enrollment in Enrollment.objects.filter(
+        course_id__in={lesson.course_id for lesson in lessons}, status=Enrollment.Status.APPROVED,
+    ).select_related('student'):
+        students.setdefault(enrollment.course_id, []).append(enrollment.student)
     for lesson in lessons:
-        participants = [lesson.course.teacher] + list(
-            User.objects.filter(
-                enrollments__course=lesson.course, enrollments__status=Enrollment.Status.APPROVED,
-            )
-        )
+        participants = [lesson.course.teacher] + students.get(lesson.course_id, [])
         for user in participants:
             if (lesson.id, user.id) in personal:
                 continue  # shaxsiy eslatma shu dars uchun umumiy sozlamani almashtiradi (pastda yuboriladi)
             remind_at = lesson.starts_at - timedelta(minutes=user.lesson_reminder_minutes)
-            if now < remind_at or LessonReminder.objects.filter(lesson=lesson, user=user).exists():
+            if now < remind_at or (lesson.id, user.id) in reminded:
                 continue
             try:
                 send_notification(
@@ -976,11 +1098,15 @@ def notify_absent_students(lesson: Lesson) -> int:
     absent = User.objects.filter(
         enrollments__course=lesson.course, enrollments__status=Enrollment.Status.APPROVED,
     ).exclude(pk__in=joined).distinct()
+    # allaqachon xabar berilganlar bitta so'rov bilan (har o'quvchi uchun JSON maydon bo'yicha qidiruv o'rniga)
+    notified = {
+        str((data or {}).get('student_id')) for data in Notification.objects.filter(
+            kind='attendance.missed', link_type='lesson', link_id=str(lesson.pk),
+        ).values_list('data', flat=True)
+    }
     sent = 0
     for student in absent:
-        if Notification.objects.filter(
-            kind='attendance.missed', link_type='lesson', link_id=str(lesson.pk), data__student_id=str(student.pk),
-        ).exists():
+        if str(student.pk) in notified:
             continue
         sent += _attendance_event(
             lesson=lesson, student=student, kind='attendance.missed', data={},
@@ -1314,6 +1440,44 @@ def delete_recording(*, teacher: User, lesson: Lesson) -> None:
 
 AUDIO_CHUNK_MAX_MB = 10  # 30-60s audio uchun me'yordan ancha katta — xato/suiiste'moldan himoya
 VIDEO_CHUNK_MAX_MB = 50  # 30-60s ekran video uchun me'yordan ancha katta
+# Kvota (2026-12-06 audit): bitta dars xom faylining eng katta hajmi = daqiqasiga MB x max(rejadagi davomiylik x 2, 120 daqiqa);
+# tugagan darsga bo'lak faqat fayl oxirgi marta yozilganidan LATE_CHUNK_GRACE soniya ichida; diskda RECORDING_MIN_FREE_MB qolishi shart
+RECORDING_MB_PER_MINUTE = {'audio': 2, 'video': 40}
+LATE_CHUNK_GRACE = 2 * 3600
+
+
+class InsufficientStorage(APIException):
+    status_code = 507
+    default_code = 'insufficient_storage'
+    default_detail = _("Serverda yozuv uchun joy qolmadi. Administratorga xabar bering.")
+
+
+def _check_chunk_quota(*, kind: str, lesson: Lesson, path, incoming: int) -> None:
+    import shutil
+    import time
+
+    from django.conf import settings
+
+    if lesson.status in (Lesson.Status.SCHEDULED, Lesson.Status.CANCELLED):
+        raise ValidationError({'detail': _("Dars jonli emas: yozuv qabul qilinmaydi.")})
+    size = path.stat().st_size if path.exists() else 0
+    if path.exists():
+        last_write = path.stat().st_mtime
+    else:
+        last_write = ((lesson.live_started_at or lesson.starts_at) + timedelta(minutes=lesson.duration_min or 45)).timestamp()
+    if lesson.status == Lesson.Status.FINISHED and time.time() - last_write > LATE_CHUNK_GRACE:
+        raise ValidationError({'detail': _("Dars allaqachon tugagan: yozuv qabul qilinmaydi.")})
+    minutes = max((lesson.duration_min or 45) * 2, 120)
+    if size + incoming > RECORDING_MB_PER_MINUTE[kind] * minutes * 1024 * 1024:
+        raise ValidationError({'detail': _("Dars yozuvi uchun hajm chegarasi tugadi.")})
+    min_free = int(getattr(settings, 'RECORDING_MIN_FREE_MB', 2048) or 0) * 1024 * 1024
+    try:
+        free = shutil.disk_usage(settings.RECORDINGS_DIR).free
+    except OSError:
+        return
+    if min_free and free - incoming < min_free:
+        logging.getLogger('apps').error('recording: diskda joy qolmadi (%s MB)', free // (1024 * 1024))
+        raise InsufficientStorage()
 
 
 LATE_CHUNK_WARNING = "Yakunlash boshlangandan keyin %s bo'lagi keldi, yakuniy faylga kirmagan bo'lishi mumkin"
@@ -1368,6 +1532,7 @@ def _append_chunk(*, kind: str, teacher: User, lesson: Lesson, chunk, started_at
                 recording.status = LessonRecording.Status.RECORDING
                 fields.append('status')
         path = settings.RECORDINGS_DIR / getattr(recording, file_field)
+        _check_chunk_quota(kind=kind, lesson=lesson, path=path, incoming=chunk.size)
         if session and index is not None:
             started = list(getattr(recording, sessions_field) or [])
             if getattr(recording, session_field) == session:

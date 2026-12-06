@@ -101,6 +101,34 @@ def _eskiz_send(phone: str, text: str) -> None:
         return
 
 
+class SmsBlocked(APIException):
+    status_code = 400
+    default_code = 'sms_blocked'
+    default_detail = _("Bu raqamga SMS yuborib bo'lmaydi.")
+
+
+def _guard_spend(phone: str) -> None:
+    """SMS pumping'dan himoya (2026-12-06 audit): faqat ruxsat etilgan davlat kodlari (`SMS_ALLOWED_PREFIXES`, standart 998)
+    va butun platforma bo'yicha kunlik chegara (`SMS_DAILY_BUDGET`, 0 — cheksiz). Raqam bo'yicha chegara `accounts.otp` da."""
+    from django.utils import timezone
+
+    prefixes = [p.strip() for p in (getattr(settings, 'SMS_ALLOWED_PREFIXES', '') or '').split(',') if p.strip()]
+    if prefixes and not phone.startswith(tuple(prefixes)):
+        logger.warning('SMS rad etildi: ruxsat etilmagan davlat kodi (%s)', mask_phone(phone))
+        raise SmsBlocked()
+    budget = int(getattr(settings, 'SMS_DAILY_BUDGET', 0) or 0)
+    if budget > 0:
+        key = f'sms:budget:{timezone.localdate().isoformat()}'
+        cache.add(key, 0, 2 * 24 * 3600)
+        try:
+            used = cache.incr(key)
+        except ValueError:
+            used = 1
+        if used > budget:
+            logger.error('SMS kunlik chegarasi (%s) tugadi', budget)
+            raise SmsFailed()
+
+
 def send_sms(raw_phone: str, text: str) -> None:
     """SMS yuboradi. Provayder yo'q — `SmsNotConfigured` (503); provayder xatosi — `SmsFailed` (502)."""
     phone = normalize_phone(raw_phone)
@@ -113,6 +141,7 @@ def send_sms(raw_phone: str, text: str) -> None:
         return
     if name != 'eskiz':
         raise SmsNotConfigured()
+    _guard_spend(phone)
     try:
         _eskiz_send(phone, text)
     except SmsFailed:

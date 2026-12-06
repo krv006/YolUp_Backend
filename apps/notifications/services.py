@@ -90,6 +90,7 @@ def push_title(notification: Notification) -> str:
 
 # Faqat ilova ichida ko'rinadigan turlar: push (brauzer/telefon) va email ketmaydi
 IN_APP_ONLY_KINDS = frozenset({'lesson.finished'})
+BROADCAST_INLINE_LIMIT = 50  # shundan ko'p oluvchiga WS tarqatish fonda
 
 
 @transaction.atomic
@@ -114,7 +115,7 @@ def send_notification(
     elif target_type == Notification.Target.COURSE:
         recipients = _resolve_course(course_id, include_parents)
     else:
-        recipients = list(User.objects.exclude(pk=sender.pk))
+        recipients = list(User.objects.filter(is_active=True).exclude(pk=sender.pk))  # nofaol hisoblarga ham ketardi
 
     if kind:  # foydalanuvchi o'chirib qo'ygan turdagi xabar unga yaratilmaydi (auth/me `muted_kinds`)
         recipients = [u for u in recipients if kind not in (u.muted_kinds or [])]
@@ -138,7 +139,10 @@ def send_notification(
         NotificationRecipient(notification=notification, user=u) for u in recipients
     ])
 
-    transaction.on_commit(lambda: realtime.broadcast_notification(notification, recipients))
+    if len(recipients) > BROADCAST_INLINE_LIMIT:  # ko'p oluvchi: WS tarqatish so'rovni ushlab turmasin (2026-12-06 audit)
+        transaction.on_commit(lambda: background.run(realtime.broadcast_notification, notification, recipients))
+    else:
+        transaction.on_commit(lambda: realtime.broadcast_notification(notification, recipients))
     # Push tashqi xizmatlarga (brauzer/FCM) har qurilmaga alohida so'rov yuboradi: so'rov ichida emas, fonda (sekin qurilma xabar yuborishni to'xtatmasin)
     if kind not in IN_APP_ONLY_KINDS:
         transaction.on_commit(lambda: background.run(send_web_push, notification, recipients))
@@ -343,16 +347,24 @@ def send_web_push(notification: Notification, recipients: list[User], title: str
 # ── Mobil push (FCM) — PUSH-BACKEND.md ──────────────────────────────────────
 
 def register_push_device(
-    *, user: User, token: str, platform: str, device_id: str, app_version: str = '',
+    *, user: User, token: str, platform: str, device_id: str, app_version: str = '', session_id=None,
 ) -> PushDevice:
     """Mobil ilova HAR OCHILGANDA token yuboradi (FCM tavsiyasi) — shuning
     uchun `update_or_create`, takroriy so'rov xato emas, normal holat.
     Kalit `(user, device_id)`: token o'zgaruvchan, device_id barqaror."""
     device, _created = PushDevice.objects.update_or_create(
         user=user, device_id=device_id,
-        defaults={'token': token, 'platform': platform, 'app_version': app_version},
+        defaults={'token': token, 'platform': platform, 'app_version': app_version, 'session_id': _own_session(user, session_id)},
     )
     return device
+
+
+def _own_session(user: User, session_id):
+    from apps.accounts.models import UserSession
+
+    if not session_id:
+        return None
+    return UserSession.objects.filter(pk=session_id, user=user, revoked_at__isnull=True).values_list('pk', flat=True).first()
 
 
 def remove_push_device(*, user: User, device_id: str) -> bool:

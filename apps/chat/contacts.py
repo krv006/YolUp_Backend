@@ -31,9 +31,12 @@ def own_student_ids(teacher: User) -> set:
 def writable_student_ids(teacher: User) -> set:
     """O'qituvchi so'rovsiz yoza oladigan o'quvchilar: guruhiga qo'shilgan (APPROVED) yoki qo'shilish uchun so'rov
     yuborgan (PENDING — masalan tasdiq talab qiladigan taklif havolasi orqali). Rad etilgan (DECLINED) kirmaydi."""
+    from django.db.models import Q
+
+    # o'qituvchining o'z TAKLIFI (`invited_by`) kirmaydi: o'quvchi qabul qilguncha unga so'rovsiz yozib bo'lmaydi (2026-12-06 audit)
     return set(
-        Enrollment.objects.filter(
-            course__teacher=teacher, status__in=(Enrollment.Status.APPROVED, Enrollment.Status.PENDING),
+        Enrollment.objects.filter(course__teacher=teacher).filter(
+            Q(status=Enrollment.Status.APPROVED) | Q(status=Enrollment.Status.PENDING, invited_by__isnull=True),
         ).values_list('student_id', flat=True)
     )
 

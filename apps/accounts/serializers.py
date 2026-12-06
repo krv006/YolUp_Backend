@@ -165,8 +165,9 @@ class MeSerializer(UserSerializer):
             'grade', 'must_change_password', 'notify_child_absent', 'notify_child_new_device', 'notify_homework_due',
             'muted_kinds', 'can_create_tests', 'email_setup_required', 'email_setup_deadline',
         ]
+        # `phone` — faqat `me/phone/request|confirm` (joriy parol + SMS kod) orqali o'zgaradi (2026-12-06 audit)
         read_only_fields = UserSerializer.Meta.read_only_fields + [
-            'parent_phone', 'password_changed_at', 'two_factor_enabled', 'email_verified', 'phone_verified',
+            'phone', 'parent_phone', 'password_changed_at', 'two_factor_enabled', 'email_verified', 'phone_verified',
             'phone_verified_at', 'must_change_password', 'can_create_tests',
         ]
 

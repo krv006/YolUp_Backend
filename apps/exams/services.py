@@ -555,7 +555,7 @@ def results_visible(exam: Exam, attempt: ExamAttempt | None, now=None) -> bool:
     return now >= exam.ends_at or bool(attempt and attempt.finished_at)
 
 
-def list_results(*, user: User, exam: Exam) -> dict:
+def list_results(*, user: User, exam: Exam, with_average: bool = True) -> dict:
     """Rolga qarab: o'qituvchi/admin — hamma o'quvchilar (kelmaganlar ham);
     o'quvchi — o'zi; ota-ona — bolalari. O'quvchi/ota-ona uchun natija imtihon
     tugagach (yoki o'quvchi o'zi yakunlagach) ko'rinadi."""
@@ -585,7 +585,7 @@ def list_results(*, user: User, exam: Exam) -> dict:
             items.append(computed[student.id])
     return {
         'exam': exam.id, 'engine': exam.scoring.get('type') or 'percent',
-        'state': exam_state(exam, now), 'group_average': group_average(exam, now), 'results': items,
+        'state': exam_state(exam, now), 'group_average': group_average(exam, now) if with_average else None, 'results': items,
     }
 
 
@@ -605,7 +605,7 @@ def group_average(exam: Exam, now=None):
 def child_result(exam: Exam, parent: User, student: User):
     """Ota-ona ro'yxati uchun farzandning natijasi: `{participated, score, max, band, label, teacher_comment}`; imtihon
     tugamagan/natija yashirin bo'lsa `None`. `band` — faqat IELTS (umumiy band), boshqa dvigatellarda `None`."""
-    for item in list_results(user=parent, exam=exam)['results']:
+    for item in list_results(user=parent, exam=exam, with_average=False)['results']:  # ro'yxat kartasi: guruh o'rtachasi kerak emas
         if item['student']['id'] != student.id:
             continue
         if item.get('hidden'):
@@ -624,7 +624,7 @@ def child_result(exam: Exam, parent: User, student: User):
 
 def my_total(exam: Exam, user: User):
     """O'quvchining o'z natijasi ro'yxat kartasi uchun: `{score, max, label}` yoki None (yashirin/qatnashmagan)."""
-    for item in list_results(user=user, exam=exam)['results']:
+    for item in list_results(user=user, exam=exam, with_average=False)['results']:
         if item.get('participated') and not item.get('hidden') and item.get('total'):
             return {key: item['total'].get(key) for key in ('score', 'max', 'label')}
     return None

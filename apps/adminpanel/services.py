@@ -156,13 +156,15 @@ def plan_teacher(teacher: User, sub: TeacherSubscription, metrics: dict) -> dict
 
 
 def plan_dict(plan: Plan, subs: list, metrics: dict) -> dict:
-    """`subs` — shu tarifdagi obunalar."""
+    """`subs` — shu tarifdagi obunalar. Faqat faol va tasdiqlangan o'qituvchilar sanaladi (umumiy ko'rinish bilan bir xil)."""
+    counted = set(teachers_qs().values_list('pk', flat=True))
+    subs = [s for s in subs if s.teacher_id in counted]
     teacher_ids = [s.teacher_id for s in subs]
     students = sum(metrics[t]['students'] for t in teacher_ids)
     minutes = sum(metrics[t]['minutes'] for t in teacher_ids)
     stats = {
         'teacherCount': len(subs), 'activeGroups': sum(metrics[t]['groups'] for t in teacher_ids), 'students': students,
-        'hoursTaught': hours(minutes), 'revenueMonthly': len(subs) * plan.price_monthly, 'activeTrials': 0, 'conversionRate': None,
+        'hoursTaught': hours(minutes), 'revenueMonthly': mrr_of({s.teacher_id: s for s in subs}), 'activeTrials': 0, 'conversionRate': None,
     }
     if plan.key == 'demo':
         stats['activeTrials'] = sum(1 for s in subs if s.trial_ends_at and s.trial_ends_at >= today())
@@ -413,8 +415,9 @@ def _username_for(name: str) -> str:
 @transaction.atomic
 def create_demo_teacher(*, data: dict) -> tuple:
     """Demo o'qituvchi yaratadi. Qaytaradi: (PlanTeacher dict, login, parol) — parol faqat SMS uchun, javobga kirmaydi."""
-    name = (data.get('name') or '').strip()
-    subject = (data.get('subject') or '').strip()
+    name = data.get('name') if isinstance(data.get('name'), str) else ''
+    subject = data.get('subject') if isinstance(data.get('subject'), str) else ''
+    name, subject = name.strip(), subject.strip()
     if len(name) < 3:
         raise ValidationError({'name': _("Kamida 3 belgi.")})
     if len(subject) < 2:
@@ -423,7 +426,7 @@ def create_demo_teacher(*, data: dict) -> tuple:
     trial_days = data.get('trialDays')
     if isinstance(trial_days, bool) or not isinstance(trial_days, int) or not 1 <= trial_days <= 90:
         raise ValidationError({'trialDays': _("1 dan 90 gacha butun son bo'lishi kerak.")})
-    source = data.get('source') if data.get('source') in SOURCES else 'other'
+    source = data.get('source') if isinstance(data.get('source'), str) and data.get('source') in SOURCES else 'other'
     if User.objects.filter(phone=phone).exists():
         raise Conflict(_('Bu telefon raqami band.'))
     first, _sep, last = name.partition(' ')
@@ -512,9 +515,14 @@ def update_plans(payload) -> None:
                 raise ValidationError({f'{key}.trialDays': _("Musbat butun son bo'lishi kerak.")})
         elif trial is not None:
             raise ValidationError({f'{key}.trialDays': _("Faqat demo uchun; boshqalarda null.")})
-        limits = data.get('limits') or {}
+        limits = data.get('limits')
+        if limits is not None and not isinstance(limits, dict):
+            raise ValidationError({f'{key}.limits': _("Obyekt bo'lishi kerak.")})
+        limits = limits or {}
         values = {}
         for src, field in (('maxStudents', 'max_students'), ('maxGroups', 'max_groups'), ('groupSize', 'group_size')):
+            if src not in limits:  # yuborilmagan limit o'zgarmaydi (avval null bo'lib o'chib ketardi)
+                continue
             v = limits.get(src)
             if v is not None and (isinstance(v, bool) or not isinstance(v, int) or v < 1):
                 raise ValidationError({f'{key}.limits.{src}': _("Musbat butun son yoki null.")})

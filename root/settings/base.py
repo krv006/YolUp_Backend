@@ -7,7 +7,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-dev-only-key-change-me')
 
-ALLOWED_HOSTS = ['*']
+# Vergul bilan: `ALLOWED_HOSTS=backend.yolup.uz,localhost`. Berilmasa '*' (dev). Prodda Caddy ham faqat o'z domenlarini
+# o'tkazadi, bu ikkinchi himoya: soxta `Host` sarlavhasi `build_absolute_uri` havolalariga tushmasin.
+ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', '').split(',') if h.strip()] or ['*']
 
 INSTALLED_APPS = [
     'daphne',  # runserver'ni ASGI (WebSocket) qiladi — staticfiles'dan OLDIN turishi shart
@@ -326,6 +328,9 @@ SMS_BACKEND = os.getenv('SMS_BACKEND', '')
 ESKIZ_EMAIL = os.getenv('ESKIZ_EMAIL', '')
 ESKIZ_PASSWORD = os.getenv('ESKIZ_PASSWORD', '')
 ESKIZ_FROM = os.getenv('ESKIZ_FROM', '4546')
+# SMS pumping'dan himoya: ruxsat etilgan davlat kodlari (vergul bilan; bo'sh — hammasi) va platforma bo'yicha kunlik chegara (0 — cheksiz)
+SMS_ALLOWED_PREFIXES = os.getenv('SMS_ALLOWED_PREFIXES', '998')
+SMS_DAILY_BUDGET = int(os.getenv('SMS_DAILY_BUDGET', '3000'))
 SMS_CODE_TEMPLATE = os.getenv('SMS_CODE_TEMPLATE', 'YolUp tasdiqlash kodi: {code}. Hech kimga bermang.')
 
 # Email (tasdiqlash kodi, bildirishnoma xatlari). EMAIL_HOST bo'sh = ulanmagan: tasdiqlash 503 beradi, xatnoma jim o'tkazib yuboriladi.

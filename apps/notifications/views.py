@@ -161,7 +161,9 @@ class NotificationViewSet(mixins.ListModelMixin, mixins.DestroyModelMixin, views
 
         serializer = PushDeviceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        services.register_push_device(user=request.user, **serializer.validated_data)
+        services.register_push_device(
+            user=request.user, session_id=(request.auth or {}).get('sid'), **serializer.validated_data,
+        )
         return Response({'ok': True}, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=['post'], url_path='push/test')

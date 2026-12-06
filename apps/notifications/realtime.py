@@ -17,6 +17,12 @@ def group_name(user_id) -> str:
     return f'notifications_{user_id}'
 
 
+async def _send_all(layer, user_ids, payload) -> None:
+    """Bitta event loop'da hammasiga (har foydalanuvchiga alohida `async_to_sync` qimmat edi)."""
+    for user_id in user_ids:
+        await layer.group_send(group_name(user_id), {'type': 'notification.new', 'notification': payload})
+
+
 def broadcast_notification(notification, recipients) -> None:
     """Xato ko'tarilmaydi (log'ga yoziladi): bu `on_commit` zanjirining birinchi bo'g'ini, yiqilsa push va email ham
     ketmay qolardi."""
@@ -29,10 +35,6 @@ def broadcast_notification(notification, recipients) -> None:
         if layer is None:
             return
         payload = json.loads(JSONRenderer().render(NotificationSerializer(notification).data))
-        for user in recipients:
-            async_to_sync(layer.group_send)(group_name(user.id), {
-                'type': 'notification.new',
-                'notification': payload,
-            })
+        async_to_sync(_send_all)(layer, [user.id for user in recipients], payload)
     except Exception:  # noqa: BLE001
         logger.exception('notification broadcast failed: %s', notification.pk)

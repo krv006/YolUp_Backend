@@ -6,8 +6,9 @@ Kutilmagan (500) xatolar log'ga to'liq yoziladi, mijozga ichki tafsilot chiqmayd
 """
 import logging
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext_lazy as _
-from rest_framework.exceptions import Throttled
+from rest_framework.exceptions import Throttled, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
@@ -30,6 +31,9 @@ def _first_message(data) -> str:
 
 
 def custom_exception_handler(exc, context):
+    if isinstance(exc, DjangoValidationError):
+        # Model/ORM darajasidagi validatsiya (masalan `?course=abc` UUID maydonga) — mijoz xatosi, 500 emas
+        exc = ValidationError({'detail': exc.messages or [_("Noto'g'ri qiymat.")]})
     response = drf_exception_handler(exc, context)
 
     if response is None:

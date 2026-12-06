@@ -368,10 +368,16 @@ class ScheduleLessonsSerializer(serializers.Serializer):
 class EnrollmentSerializer(serializers.ModelSerializer):
     student = UserSerializer(read_only=True)
     course_title = serializers.CharField(source='course.title', read_only=True)
+    # `invited: true` + `status: pending` — o'qituvchi taklifi, o'quvchi/ota-ona javobini kutyapti
+    invited = serializers.SerializerMethodField()
+    invited_by = UserSerializer(read_only=True)
 
     class Meta:
         model = Enrollment
-        fields = ['id', 'course', 'course_title', 'student', 'status', 'created_at']
+        fields = ['id', 'course', 'course_title', 'student', 'status', 'invited', 'invited_by', 'created_at']
+
+    def get_invited(self, obj) -> bool:
+        return obj.invited_by_id is not None
 
 
 class AttendanceSerializer(serializers.ModelSerializer):

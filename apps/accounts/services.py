@@ -204,7 +204,7 @@ def create_child(*, creator: User, username: str, password: str, request=None, c
     if course is not None:
         from apps.lessons import services as lesson_services
 
-        lesson_services.enroll(course_id=course.id, by_user=creator, student_id=child.id, request=request)
+        lesson_services.enroll(course_id=course.id, by_user=creator, student_id=child.id, request=request, trusted=True)
         child.enrolled_course_id = course.id
     if creator.role == User.Role.PARENT:
         ParentChildLink.objects.create(
@@ -233,7 +233,25 @@ def change_password(*, user: User, current_password: str, new_password: str, req
     user.must_change_password = False
     user.save(update_fields=['password', 'password_changed_at', 'must_change_password'])
     audit.record(action='auth.password_change', actor=user, request=request)
+    end_other_sessions(user, request=request)  # parol o'zgardi — boshqa qurilmalardagi seanslar yopiladi (joriysi qoladi)
+    detach_foreign_links([user], request=request)
     return user.password_changed_at
+
+
+def end_other_sessions(user: User, *, request=None) -> int:
+    """Joriy seansdan (`request.auth['sid']`) boshqa hamma seanslarni yopadi. Qaytaradi: yopilganlar soni."""
+    from .models import UserSession
+    from . import sessions
+
+    current = (getattr(request, 'auth', None) or {}).get('sid') if request is not None else None
+    others = UserSession.objects.filter(user=user, revoked_at__isnull=True)
+    if current:
+        others = others.exclude(pk=current)
+    count = 0
+    for session in others:
+        sessions.revoke(session)
+        count += 1
+    return count
 
 
 # ---------------------------------------------------------------------------
@@ -245,9 +263,13 @@ RESET_TOKEN_TTL = 600
 def _accounts_by_phone(raw_phone: str):
     from apps.core import sms
 
-    users = User.objects.filter(phone__in=sms.phone_variants(raw_phone), is_active=True)
+    """Parol tiklash uchun: raqami TASDIQLANGAN akkauntlar va ularga bog'langan, shu raqamdagi rol-akkauntlar (rol ochilganda raqam
+    nusxalanadi, tasdiq belgisi emas). Tasdiqlanmagan raqam yozib qo'yib birovning akkauntini tiklab bo'lmaydi (2026-12-06 audit)."""
     digits = sms.normalize_phone(raw_phone)
-    return [u for u in users if sms.normalize_phone(u.phone) == digits]
+    candidates = [u for u in User.objects.filter(phone__in=sms.phone_variants(raw_phone), is_active=True)
+                  if sms.normalize_phone(u.phone) == digits]
+    groups = {u.link_group for u in candidates if u.phone_verified and u.link_group}
+    return [u for u in candidates if u.phone_verified or (u.link_group and u.link_group in groups)]
 
 
 def _accounts_by_email(email: str):
@@ -379,6 +401,8 @@ def password_reset_confirm(*, reset_token: str, password: str, request=None) -> 
             for token in OutstandingToken.objects.filter(user=user):
                 BlacklistedToken.objects.get_or_create(token=token)
             audit.record(action='auth.password_reset', actor=user, target=user, request=request)
+        # Parolni bilmay, avval bog'lab qo'yilgan begona akkauntlar endi `switch` bilan qaytib kira olmaydi
+        detach_foreign_links(users, request=request)
     return {'ok': True}
 
 
@@ -407,6 +431,7 @@ def two_factor_confirm(*, user: User, code: str, request=None) -> dict:
     user.two_factor_enabled = True
     user.save(update_fields=['two_factor_enabled'])
     audit.record(action='auth.2fa_enable', actor=user, target=user, request=request)
+    detach_foreign_links([user], request=request)
     return {'enabled': True}
 
 
@@ -553,12 +578,20 @@ def consume_phone_token(token: str, phone) -> bool:
     return True
 
 
-def phone_change_request(*, user: User, phone: str) -> dict:
-    """Raqamni o'zgartirish: YANGI raqamga kod yuboriladi (raqam tasdiqlangunga qadar eskisi o'zgarmaydi)."""
+def _require_current_password(user: User, password) -> None:
+    """Tiklash kanali (telefon/email) o'zgarishidan oldin joriy parol: ochiq qolgan seans egasi o'z raqamini yozib, keyin parolni
+    tiklab akkauntni egallab olmasin (2026-12-06 audit). Paroli yo'q (Google/Apple) akkauntda talab qilinmaydi."""
+    if user.has_usable_password() and not user.check_password(password or ''):
+        raise ValidationError({'password': _("Joriy parol noto'g'ri.")})
+
+
+def phone_change_request(*, user: User, phone: str, password: str | None = None) -> dict:
+    """Raqamni o'zgartirish: joriy parol + YANGI raqamga kod (raqam tasdiqlangunga qadar eskisi o'zgarmaydi)."""
     from apps.core.sms import normalize_phone
 
     from . import otp
 
+    _require_current_password(user, password)
     phone = _clean_phone_input(phone)
     return otp.issue(scope='phone-change', phone=phone, payload={'user': str(user.id), 'phone': normalize_phone(phone)})
 
@@ -619,10 +652,11 @@ def consume_email_token(token: str, email) -> bool:
     return True
 
 
-def email_change_request(*, user: User, email: str) -> dict:
-    """Profildagi emailni qo'shish/o'zgartirish: YANGI manzilga kod yuboriladi (tasdiqlanguncha eskisi o'zgarmaydi)."""
+def email_change_request(*, user: User, email: str, password: str | None = None) -> dict:
+    """Profildagi emailni qo'shish/o'zgartirish: joriy parol + YANGI manzilga kod (tasdiqlanguncha eskisi o'zgarmaydi)."""
     from . import otp
 
+    _require_current_password(user, password)
     email = _clean_email_input(email)
     if email_taken(email, exclude=user, verified_only=True):
         raise ValidationError({'email': EMAIL_TAKEN_MESSAGE})
@@ -742,6 +776,9 @@ def _student_by_username(username: str) -> User:
     raise NotFound(_("Bunday o'quvchi topilmadi."))
 
 
+LINK_RETRY_AFTER = 24 * 3600  # rad etilgan so'rovni qayta yuborishgacha (soniya)
+
+
 @transaction.atomic
 def request_link(
     *, parent: User, invite_code: str | None = None, username: str | None = None, request=None,
@@ -762,6 +799,13 @@ def request_link(
         defaults={'status': ParentChildLink.Status.PENDING},
     )
     if not created and link.status == ParentChildLink.Status.DECLINED:
+        # rad etilgan so'rovni darhol qayta-qayta yuborib o'quvchini bezovta qilib bo'lmaydi (2026-12-06 audit)
+        since = timezone.now() - link.responded_at if link.responded_at else None
+        if since is not None and since.total_seconds() < LINK_RETRY_AFTER:
+            raise Throttled(
+                wait=int(LINK_RETRY_AFTER - since.total_seconds()),
+                detail=str(_("O'quvchi so'rovni rad etgan. Qayta so'rovni keyinroq yuborish mumkin.")),
+            )
         link.status = ParentChildLink.Status.PENDING
         link.responded_at = None
         link.save(update_fields=['status', 'responded_at'])
@@ -1278,6 +1322,30 @@ def end_all_child_sessions(*, parent: User, student_id, request=None) -> int:
     return len(active)
 
 
+CERTIFICATE_TYPES = {  # kengaytma -> fayl boshidagi imzo(lar); boshqa turlar (html, svg, ...) qabul qilinmaydi
+    '.pdf': (b'%PDF',),
+    '.png': (b'\x89PNG\r\n\x1a\n',),
+    '.jpg': (b'\xff\xd8\xff',),
+    '.jpeg': (b'\xff\xd8\xff',),
+    '.webp': (b'RIFF',),
+}
+CERTIFICATE_MAX_MB = 10
+
+
+def _validate_certificate_file(file) -> None:
+    """Sertifikat faqat PDF yoki rasm (PNG/JPG/WEBP): kengaytma va fayl boshidagi imzo tekshiriladi (2026-12-06 audit)."""
+    name = getattr(file, 'name', '') or ''
+    suffix = '.' + name.rsplit('.', 1)[-1].lower() if '.' in name else ''
+    if suffix not in CERTIFICATE_TYPES:
+        raise ValidationError({'file': [_('Faqat PDF, PNG, JPG yoki WEBP fayl yuklash mumkin.')]})
+    if (getattr(file, 'size', 0) or 0) > CERTIFICATE_MAX_MB * 1024 * 1024:
+        raise ValidationError({'file': [_('Fayl %(mb)s MB dan katta.') % {'mb': CERTIFICATE_MAX_MB}]})
+    head = file.read(12)
+    file.seek(0)
+    if not head.startswith(CERTIFICATE_TYPES[suffix]) or (suffix == '.webp' and head[8:12] != b'WEBP'):
+        raise ValidationError({'file': [_('Fayl mazmuni kengaytmasiga mos emas.')]})
+
+
 def upload_certificate(*, teacher: User, file, title: str = '', issuer: str = '', issued_year=None) -> TeacherCertificate:
     """Sertifikat yuklash. 2026-11-10: admin tasdig'i amalda ishlatilmagani uchun sertifikat doim "Tekshirilmoqda" bo'lib qolardi
     (Trello: "profile qismda xato") — endi yuklangan zahoti `verified`. Admin baribir rad eta oladi (`review_certificate`).
@@ -1285,6 +1353,7 @@ def upload_certificate(*, teacher: User, file, title: str = '', issuer: str = ''
     from django.conf import settings
     from django.utils import timezone
 
+    _validate_certificate_file(file)
     auto = getattr(settings, 'CERTIFICATES_AUTO_VERIFY', True)
     certificate = TeacherCertificate.objects.create(
         teacher=teacher, file=file, title=title, issuer=issuer, issued_year=issued_year,
@@ -1362,6 +1431,8 @@ def switch_account(*, current_user: User, target_id, request=None) -> User:
         target = User.objects.get(pk=target_id, is_active=True)
     except (User.DoesNotExist, ValueError, TypeError):
         raise NotFound(_('Akkaunt topilmadi.'))
+    if target.two_factor_enabled:  # 2FA li akkauntga o'tishda ham SMS kod: view `two_factor_challenge` qaytaradi
+        return target
     audit.record(
         action='auth.switch', actor=current_user, target=target,
         meta={'from_user_id': str(current_user.pk)}, request=request,
@@ -1410,6 +1481,72 @@ def _link_accounts(first: User, second: User) -> uuid.UUID:
     return group
 
 
+def _same_person(user: User, other: User) -> bool:
+    """Bog'langan guruhdagi `other` — shu odamning o'z rol-akkaunti (telefon raqami yoki tasdiqlangan emaili bir xil)."""
+    from apps.core.sms import normalize_phone
+
+    phone = normalize_phone(user.phone or '')
+    if phone and normalize_phone(other.phone or '') == phone:
+        return True
+    email = (user.email or '').strip().lower()
+    return bool(email and user.email_verified and other.email_verified and (other.email or '').strip().lower() == email)
+
+
+def _dissolve_lonely_groups(groups) -> None:
+    """Bitta a'zosi qolgan guruh — bog'lanish emas: `link_group` tozalanadi."""
+    from django.db.models import Count
+
+    lonely = (User.objects.filter(link_group__in=[g for g in groups if g]).values('link_group')
+              .annotate(n=Count('id')).filter(n=1).values_list('link_group', flat=True))
+    User.objects.filter(link_group__in=list(lonely)).update(link_group=None)
+
+
+def detach_foreign_links(users, *, request=None) -> int:
+    """`users` (bitta odamning akkauntlari) guruhidan shu odamniki bo'lmagan akkauntlarni ajratadi: parol tiklanganda,
+    o'zgartirilganda, 2FA yoqilganda va "boshqa seanslardan chiqish"da. Ajratilganlar o'zaro bog'langan holda qoladi
+    (begona odamning o'z rol-akkauntlari). Qaytaradi: ajratilganlar soni (2026-12-06 audit)."""
+    users = [u for u in users if u.link_group]
+    if not users:
+        return 0
+    groups = {u.link_group for u in users}
+    keep = {u.pk for u in users}
+    members = list(User.objects.filter(link_group__in=groups).exclude(pk__in=keep))
+    foreign = [m for m in members if not any(_same_person(u, m) for u in users)]
+    if not foreign:
+        return 0
+    with transaction.atomic():
+        User.objects.filter(pk__in=[m.pk for m in foreign]).update(link_group=uuid.uuid4() if len(foreign) > 1 else None)
+        _dissolve_lonely_groups(groups)
+        for member in foreign:
+            audit.record(action='auth.account_unlinked', actor=users[0], target=member, meta={'reason': 'security'}, request=request)
+    for u in users:
+        u.refresh_from_db(fields=['link_group'])
+    return len(foreign)
+
+
+@transaction.atomic
+def unlink_account(*, current_user: User, target_id, request=None) -> None:
+    """Bog'langan rol-akkauntni ajratish (`DELETE /auth/linked-accounts/<id>/`): ikkalasi bir-biriga parolsiz o'ta olmaydi."""
+    from . import selectors
+
+    target = selectors.linked_accounts(current_user).filter(pk=target_id).first() if _is_uuid(target_id) else None
+    if target is None:
+        raise NotFound(_('Bog\'langan akkaunt topilmadi.'))
+    group = current_user.link_group
+    User.objects.filter(pk=target.pk).update(link_group=None)
+    _dissolve_lonely_groups([group])
+    current_user.refresh_from_db(fields=['link_group'])
+    audit.record(action='auth.account_unlinked', actor=current_user, target=target, request=request)
+
+
+def _is_uuid(value) -> bool:
+    try:
+        uuid.UUID(str(value))
+        return True
+    except (ValueError, TypeError):
+        return False
+
+
 @transaction.atomic
 def switch_or_provision_role(*, current_user: User, role: str, request=None) -> User:
     """Boshqa rolga (masalan o'qituvchi -> kuzatuvchi) parolsiz o'tish — faqat joriy akkauntga ANIQ bog'langan
@@ -1455,6 +1592,8 @@ def switch_or_provision_role(*, current_user: User, role: str, request=None) -> 
             username=_generate_unique_username(f'{current_user.username}_{role}'),
             role=role,
             phone=current_user.phone,
+            phone_verified=current_user.phone_verified,  # o'sha odamning o'sha raqami
+            phone_verified_at=current_user.phone_verified_at,
             email=current_user.email if verified_email else '',
             email_verified=current_user.email_verified if verified_email else False,
             email_exempt=current_user.email_exempt if verified_email else False,
@@ -1472,6 +1611,8 @@ def switch_or_provision_role(*, current_user: User, role: str, request=None) -> 
             meta={'role': role}, request=request,
         )
 
+    if target.two_factor_enabled:  # view `two_factor_challenge` qaytaradi
+        return target
     audit.record(
         action='auth.switch', actor=current_user, target=target,
         meta={'from_user_id': str(current_user.pk), 'auto_provisioned': auto_provisioned},

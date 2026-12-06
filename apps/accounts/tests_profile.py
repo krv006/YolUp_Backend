@@ -54,7 +54,7 @@ class ProfileFieldsTests(APITestCase):
         resp = self.patch(parent_phone='+998900000000', password_changed_at='2020-01-01T00:00:00Z', first_name='Ali', phone='+998901112233')
         self.assertEqual(resp.status_code, 200, resp.content)
         body = resp.json()
-        self.assertEqual((body['parent_phone'], body['password_changed_at'], body['first_name'], body['phone']), ('', None, 'Ali', '+998901112233'))
+        self.assertEqual((body['parent_phone'], body['password_changed_at'], body['first_name'], body['phone']), ('', None, 'Ali', None))  # telefon faqat OTP bilan
 
     def test_private_fields_are_not_in_the_public_user_serializer(self):
         from apps.accounts.serializers import UserSerializer

@@ -1,9 +1,11 @@
 """Doska service layer — chizish, o'chirish (sabab bilan), ruxsat, PDF -> chat."""
+import json
 import uuid
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db import transaction
+from django.db import connection, transaction
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -17,6 +19,25 @@ from .models import SHEET_H, SHEET_W, BoardErase, BoardGrant, BoardSheet
 
 MAX_STROKE_POINTS = 2000
 MAX_STROKES_PER_SHEET = 3000
+MAX_SHEETS = 200  # bitta darsda (cheksiz sahifa ochib bazani to'ldirib bo'lmasin, 2026-12-06 audit)
+
+
+def _sheet_index(value) -> int:
+    """Sahifa raqami: 0..MAX_SHEETS-1. Noto'g'ri/manfiy qiymat 400 (avval 500 berardi)."""
+    try:
+        index = int(value or 0)
+    except (TypeError, ValueError):
+        raise ValidationError({'sheet': _("Sahifa raqami butun son bo'lishi kerak.")}) from None
+    if not 0 <= index < MAX_SHEETS:
+        raise ValidationError({'sheet': _("Sahifa raqami 0 dan %(n)s gacha.") % {'n': MAX_SHEETS - 1}})
+    return index
+
+
+def _width(stroke: dict) -> int:
+    try:
+        return max(1, min(24, int(float(stroke.get('width', 3)))))
+    except (TypeError, ValueError, OverflowError):
+        raise ValidationError({'stroke': _("Chiziq qalinligi son bo'lishi kerak.")}) from None
 MAX_CODE_CHARS = 6000
 
 
@@ -262,7 +283,7 @@ def _validate_stroke(stroke: dict) -> dict:
         clean = {
             'type': kind,
             'color': str(stroke.get('color', '#1c1e3a'))[:9],
-            'width': max(1, min(24, int(stroke.get('width', 3)))),
+            'width': _width(stroke),
         }
         if kind == 'line':
             clean.update(
@@ -290,7 +311,7 @@ def _validate_stroke(stroke: dict) -> dict:
             raise ValidationError({'stroke': _("Nuqta formati noto'g'ri.")})
         clean.append([round(max(0, min(SHEET_W, x)), 1), round(max(0, min(SHEET_H, y)), 1)])
     color = str(stroke.get('color', '#1c1e3a'))[:9]
-    width = max(1, min(24, int(stroke.get('width', 3))))
+    width = _width(stroke)
     result = {'points': clean, 'color': color, 'width': width}
     # Marker (highlighter) — shaffof qalam: front globalAlpha bilan chizadi,
     # PDF'da ham xuddi shu shaffoflik qo'llanadi
@@ -308,17 +329,28 @@ def add_stroke(*, user: User, lesson_id, sheet_index: int, stroke: dict) -> dict
     lesson = _get_lesson(lesson_id)
     if not can_draw(user, lesson):
         raise PermissionDenied(_("Chizish uchun o'qituvchidan ruxsat oling."))
-    sheet, _created = BoardSheet.objects.select_for_update().get_or_create(
-        lesson=lesson, index=int(sheet_index or 0),
-    )
-    if len(sheet.strokes) >= MAX_STROKES_PER_SHEET:
-        raise ValidationError(_("Bu sheet to'ldi — yangisini oching."))
+    index = _sheet_index(sheet_index)
     clean = _validate_stroke(stroke)
     clean['id'] = uuid.uuid4().hex[:12]
     clean['by'] = user.first_name or user.username
     clean['by_id'] = str(user.id)
-    sheet.strokes = [*sheet.strokes, clean]
-    sheet.save(update_fields=['strokes', 'updated_at'])
+    # `strokes` (megabaytlab JSON) Python'ga yuklanmaydi: qator qulflanadi, PostgreSQL'da chiziq `||` bilan oxiriga qo'shiladi
+    sheet, _created = BoardSheet.objects.select_for_update().only('id', 'index', 'lesson_id').get_or_create(lesson=lesson, index=index)
+    if connection.vendor == 'postgresql':
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f'UPDATE {BoardSheet._meta.db_table} SET strokes = strokes || %s::jsonb, updated_at = %s '
+                'WHERE id = %s AND jsonb_array_length(strokes) < %s',
+                [json.dumps([clean]), timezone.now(), sheet.pk, MAX_STROKES_PER_SHEET],
+            )
+            if cursor.rowcount == 0:
+                raise ValidationError(_("Bu sheet to'ldi — yangisini oching."))
+    else:
+        sheet.refresh_from_db(fields=['strokes'])
+        if len(sheet.strokes) >= MAX_STROKES_PER_SHEET:
+            raise ValidationError(_("Bu sheet to'ldi — yangisini oching."))
+        sheet.strokes = [*sheet.strokes, clean]
+        sheet.save(update_fields=['strokes', 'updated_at'])
     # Real-time: barcha ulangan ishtirokchilarga bir zumda (WS, polling emas)
     transaction.on_commit(
         lambda: realtime.broadcast_stroke(lesson.id, sheet.index, clean)
@@ -391,7 +423,7 @@ def update_stroke(*, user: User, lesson_id, sheet_index, stroke_id, changes=None
     if not changes and not move:
         raise ValidationError({'changes': _("Nima o'zgarishi ko'rsatilmadi.")})
     try:
-        sheet = BoardSheet.objects.select_for_update().get(lesson=lesson, index=int(sheet_index or 0))
+        sheet = BoardSheet.objects.select_for_update().get(lesson=lesson, index=_sheet_index(sheet_index))
     except BoardSheet.DoesNotExist:
         raise NotFound(_('Sheet topilmadi.'))
     position = next((i for i, item in enumerate(sheet.strokes) if item.get('id') == stroke_id), None)
@@ -430,6 +462,8 @@ def add_sheet(*, user: User, lesson_id, title: str = '') -> int:
     title = _clean_title(title)
     last = lesson.board_sheets.order_by('-index').first()
     index = (last.index + 1) if last else 0
+    if index >= MAX_SHEETS:
+        raise ValidationError({'detail': _("Doskada sahifalar soni chegarasiga yetdi.")})
     BoardSheet.objects.create(lesson=lesson, index=index, title=title)
     transaction.on_commit(lambda: realtime.broadcast_sheet(lesson.id, index, title))
     return index
@@ -450,7 +484,7 @@ def rename_sheet(*, user: User, lesson_id, index: int, title) -> dict:
     if not _is_teacher(user, lesson):
         raise PermissionDenied(_("Sahifa nomini faqat o'qituvchi o'zgartiradi."))
     title = _clean_title(title)
-    sheet, _created = BoardSheet.objects.get_or_create(lesson=lesson, index=int(index))
+    sheet, _created = BoardSheet.objects.get_or_create(lesson=lesson, index=_sheet_index(index))
     sheet.title = title
     sheet.save(update_fields=['title', 'updated_at'])
     transaction.on_commit(lambda: realtime.broadcast_sheet_renamed(lesson.id, sheet.index, title))
@@ -468,7 +502,7 @@ def erase_strokes(*, user: User, lesson_id, sheet_index: int, stroke_ids: list, 
     if not can_draw(user, lesson):
         raise PermissionDenied(_("O'chirish uchun ruxsat yo'q."))
     try:
-        sheet = BoardSheet.objects.select_for_update().get(lesson=lesson, index=int(sheet_index or 0))
+        sheet = BoardSheet.objects.select_for_update().get(lesson=lesson, index=_sheet_index(sheet_index))
     except BoardSheet.DoesNotExist:
         raise NotFound(_('Sheet topilmadi.'))
     ids = set(stroke_ids)
@@ -538,7 +572,7 @@ def replace_stroke(*, user: User, lesson_id, sheet_index, stroke_id, pieces) -> 
     if len(pieces) > MAX_REPLACE_PIECES:
         raise ValidationError({'pieces': _("Bo'laklar juda ko'p.")})
     try:
-        sheet = BoardSheet.objects.select_for_update().get(lesson=lesson, index=int(sheet_index or 0))
+        sheet = BoardSheet.objects.select_for_update().get(lesson=lesson, index=_sheet_index(sheet_index))
     except (BoardSheet.DoesNotExist, TypeError, ValueError):
         raise NotFound(_('Sheet topilmadi.'))
     position = next((i for i, item in enumerate(sheet.strokes) if item.get('id') == stroke_id), None)

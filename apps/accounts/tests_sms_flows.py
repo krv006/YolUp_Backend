@@ -16,6 +16,8 @@ PHONE = '+998901234567'
 
 
 def make(username, role=User.Role.STUDENT, **extra):
+    if extra.get('phone'):
+        extra.setdefault('phone_verified', True)  # parol tiklash faqat tasdiqlangan raqam bilan (2026-12-06)
     user = User(username=username, role=role, **extra)
     user.set_password(PASSWORD)
     user.save()

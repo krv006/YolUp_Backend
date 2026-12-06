@@ -57,14 +57,14 @@ class UniqueEmailTests(EmailCase):
         make('owner', email=EMAIL, email_verified=True)
         other = make('other')
         self.client.force_authenticate(other)
-        resp = self.client.post('/api/v1/auth/me/email/request/', {'email': EMAIL}, format='json')
+        resp = self.client.post('/api/v1/auth/me/email/request/', {'email': EMAIL, 'password': PASSWORD}, format='json')
         self.assertEqual(resp.status_code, 400, resp.content)
         self.assertEqual(len(mail.outbox), 0)
 
     def test_email_change_confirm_is_refused_if_the_email_was_taken_meanwhile(self):
         other = make('other')
         self.client.force_authenticate(other)
-        self.assertEqual(self.client.post('/api/v1/auth/me/email/request/', {'email': EMAIL}, format='json').status_code, 200)
+        self.assertEqual(self.client.post('/api/v1/auth/me/email/request/', {'email': EMAIL, 'password': PASSWORD}, format='json').status_code, 200)
         code = mailed_code()
         make('owner', email=EMAIL, email_verified=True)
         resp = self.client.post('/api/v1/auth/me/email/confirm/', {'email': EMAIL, 'code': code}, format='json')
