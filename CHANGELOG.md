@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-06 | Kod xatida nusxalash boshqa sahifaga olib ketmaydi (havola-tugma olib tashlandi, nusxalash xatning o'zida) | main | [ochish](changelog/2026-12-06-email-nusxalash-redirectsiz.md) |
 | 2026-12-06 | WebSocket uzilishlari: `ping`/`pong` heartbeat, noto'g'ri xabar ulanishni uzmaydi, qayta ulanish qoidalari | main | [ochish](changelog/2026-12-06-websocket-heartbeat.md) |
 | 2026-12-06 | Bugunga bitta dars qo'shilganda o'qituvchi tanlasa o'quvchilarga xabar (`notify_students`, `lesson.scheduled_today`) | main | [ochish](changelog/2026-12-06-bugungi-dars-bildirishnomasi.md) |
 | 2026-12-06 | Admin panel: e'lonni bir nechta tanlangan foydalanuvchiga, barcha o'qituvchilarga yoki o'quvchilarga yuborish (`users`, `teachers`, `students`) | main | [ochish](changelog/2026-12-06-elon-bir-nechta-foydalanuvchiga.md) |
