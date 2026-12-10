@@ -5,7 +5,9 @@ RJalol'ning **AI-home-checker** xizmatida; bizda faqat integratsiya (`apps/homew
 kutadigan shaklga keltiradi, yuboradi va natijani olib keladi. Xizmat ishlamasa ham platforma ishlayveradi: uy vazifasi
 o'qituvchiga qo'lda baholashga tushadi. **Yakuniy bahoni doim o'qituvchi tasdiqlaydi.**
 
-- Repo: `RJalol/AI-home-checker-multi-model-qwen-gemini-` (`main`; serverda commit `1513b3c`, 2026-11-21 production-hardened versiya).
+- Repo: `RJalol/AI-home-checker-multi-model-qwen-gemini-` Versiya **`CHECKER_COMMIT`** faylida qotirilgan
+  (hozir `561ed25`, 2026-12-09: byudjet to'sig'i, `QWEN_BASE_URL`, har bir AI chaqiruvi sarfi logi, audit tuzatishlari).
+  Serverda kod shu commit'da turadi; versiyani o'zgartirish faqat shu fayl orqali.
 - Serverda: `/var/www/ai-home-checker` (kod + `.env`), compose: shu papkadagi `docker-compose.ai.yml`.
 - Tashqariga port ochilmagan: xizmatga faqat backend ichki Docker tarmog'i orqali (`http://checker-api:8000`) murojaat qiladi.
 
@@ -22,12 +24,28 @@ Bundan tashqari: vazifa sharti (`task_text`, vazifa bo'yicha bir marta saqlanadi
 (`extra_instructions`, 4000 belgigacha) va — o'zbekchadan boshqa bo'lsa — javob tili yuboriladi.
 Natijani `manage.py sync_homework_ai` (cron, har daqiqa) olib keladi.
 
+## Private repo: serverga deploy key (bir marta)
+
+Repo endi **private** — server uni faqat o'qish huquqli SSH deploy key bilan oladi (shaxsiy token/parol emas):
+
+```bash
+ssh-keygen -t ed25519 -N "" -C "yolup-app-server" -f ~/.ssh/ai_checker_deploy
+cat ~/.ssh/ai_checker_deploy.pub      # shu ochiq kalitni repo egasi qo'shadi:
+                                      # GitHub -> repo -> Settings -> Deploy keys -> Add (Allow write access — O'CHIQ)
+cat >> ~/.ssh/config <<'CFG'
+Host github.com
+  IdentityFile ~/.ssh/ai_checker_deploy
+  IdentitiesOnly yes
+CFG
+# Avval https orqali clone qilingan bo'lsa — remote'ni SSH ga o'tkazish:
+git -C /var/www/ai-home-checker remote set-url origin git@github.com:RJalol/AI-home-checker-multi-model-qwen-gemini-.git
+```
+
 ## Serverga o'rnatish (bir marta)
 
 ```bash
-# 1. Kod (ommaviy repo, token kerak emas)
-git clone https://github.com/RJalol/AI-home-checker-multi-model-qwen-gemini-.git /var/www/ai-home-checker
-cd /var/www/ai-home-checker && git checkout 1513b3c
+# 1. Kod (private repo: avval yuqoridagi deploy key). update.sh papka bo'lmasa o'zi clone qiladi.
+git clone git@github.com:RJalol/AI-home-checker-multi-model-qwen-gemini-.git /var/www/ai-home-checker
 ```
 
 2. `/var/www/ai-home-checker/.env` (faqat serverda, `chmod 600`):
@@ -38,13 +56,15 @@ CHECKER_OPENAI_API_KEY=...    # ixtiyoriy (zaxira daraja)
 INTERNAL_API_KEY=...          # openssl rand -hex 24
 WEBHOOK_SIGNING_SECRET=...    # openssl rand -hex 24  (INTERNAL_API_KEY dan BOSHQA bo'lishi shart)
 CHECKER_DB_PASSWORD=...       # openssl rand -hex 24
-# ixtiyoriy: QWEN_API_KEY, GLM_API_KEY, ANTHROPIC_API_KEY, FEEDBACK_LANGUAGE, CHECKER_MONTHLY_BUDGET_USD
+# ixtiyoriy: QWEN_API_KEY, QWEN_BASE_URL (Qwen workspace, https://), GLM_API_KEY, ANTHROPIC_API_KEY, FEEDBACK_LANGUAGE
+# xarajat (USD): CHECKER_DAILY_BUDGET_USD, CHECKER_MONTHLY_BUDGET_USD — 80%/100% da ogohlantirish;
+#   CHECKER_BUDGET_HARD_STOP=1 — byudjet tugagach yangi baholash boshlanmaydi (vazifa o'qituvchiga qo'lda tushadi)
+# faqat sinov: CHECKER_PRESET=openai (+ CHECKER_PRESET_MODEL, CHECKER_ALLOW_SAME_VENDOR_VERIFY=1)
 ```
 
 ```bash
-# 3. Ishga tushirish
-cd /var/www/edu_platform && docker compose -f deploy/ai-home-checker/docker-compose.ai.yml \
-    --env-file /var/www/ai-home-checker/.env up -d --build
+# 3. Ishga tushirish (kodni CHECKER_COMMIT ga o'tkazadi, quradi, sog'lomligini va backend ulanishini tekshiradi)
+cd /var/www/edu_platform && bash deploy/ai-home-checker/update.sh
 
 # 4. Tashkilotni ro'yxatdan o'tkazish (bir marta; javobdagi `api_key` (hwck_...) faqat bir marta ko'rsatiladi)
 docker compose -f deploy/ai-home-checker/docker-compose.ai.yml --env-file /var/www/ai-home-checker/.env exec -T checker-api python -c "
@@ -72,11 +92,14 @@ cd /var/www/edu_platform/deploy/app_server && docker compose up -d --force-recre
 
 - Holat: `docker compose -f deploy/ai-home-checker/docker-compose.ai.yml --env-file /var/www/ai-home-checker/.env ps`
 - Xato bo'lsa: `... logs checker-worker --tail 50`
-- Yangi versiya: `cd /var/www/ai-home-checker && git fetch && git checkout <commit>`, so'ng 3-qadamdagi buyruq.
+- Yangi versiya: `CHECKER_COMMIT` ga yangi commit yoziladi va commit qilinadi; serverda `git pull`, so'ng
+  `bash deploy/ai-home-checker/update.sh`. Serverdagi kod papkasida qo'lda o'zgarish bo'lsa skript to'xtaydi.
+- Ortga qaytish: skript oxirida oldingi commit chiqadi — `CHECKER_COMMIT_OVERRIDE=<commit> bash deploy/ai-home-checker/update.sh`.
 - Zaxira nusxa: `checker_pgdata` volume (Postgres) — o'quvchi fayllari `checker_uploads` da, 90 kundan keyin avtomatik o'chadi.
-- Xarajat: modellar narxi xizmatning o'z hisobida (`HWCHECKER_MONTHLY_BUDGET_USD` — ogohlantirish yozadi, baholashni to'xtatmaydi).
+- Xarajat: modellar narxi xizmatning o'z hisobida (`CHECKER_*_BUDGET_USD` — ogohlantirish; `CHECKER_BUDGET_HARD_STOP=1` bo'lsa limitda to'xtaydi).
 
 ## Xavfsizlik
 
+- Provayder kalitlari faqat serverdagi `.env` da turadi — hech qachon repo'ga (xizmatning o'z repo'siga ham) yozilmaydi.
 - Tashqi API `INTERNAL_API_KEY` va tashkilot kaliti bilan himoyalangan; port ochilmagan.
 - Topshiriqlar (audio ham) Gemini/OpenAI (Google/OpenAI) ga yuboriladi: maktab ma'lumoti uchun **pullik (billing yoqilgan)** kalit ishlating.

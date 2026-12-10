@@ -2,3 +2,4 @@
 *.sh text eol=lf
 Caddyfile text eol=lf
 Dockerfile text eol=lf
+deploy/ai-home-checker/CHECKER_COMMIT text eol=lf

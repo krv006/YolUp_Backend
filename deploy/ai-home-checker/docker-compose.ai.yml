@@ -1,10 +1,12 @@
-# AI-home-checker (RJalol/AI-home-checker-multi-model-qwen-gemini-, `main`, 2026-11-21 production-hardened versiya) —
+# AI-home-checker (RJalol/AI-home-checker-multi-model-qwen-gemini-, versiya `CHECKER_COMMIT` faylida qotirilgan) —
 # uy vazifasini (matn, rasm, PDF, DOCX va Speaking AUDIO) AI bilan tekshiruvchi ALOHIDA xizmat.
 # AI shu xizmatning ichida; bizning backend (`apps/homework/ai_client.py`) uni faqat HTTP orqali chaqiradi.
 # Asosiy docker-compose'dan mustaqil: bu xizmat ishlamasa ham platforma ishlayveradi
 # (uy vazifasi o'qituvchiga qo'lda baholashga tushadi).
 #
-# Ishga tushirish (APP serverda, /var/www/edu_platform ichida):
+# Ishga tushirish / yangilash (APP serverda, /var/www/edu_platform ichida):
+#   bash deploy/ai-home-checker/update.sh     — kodni CHECKER_COMMIT ga o'tkazadi, quradi va tekshiradi
+# yoki faqat qayta qurish:
 #   docker compose -f deploy/ai-home-checker/docker-compose.ai.yml \
 #       --env-file /var/www/ai-home-checker/.env up -d --build
 # To'liq qadamlar: deploy/ai-home-checker/README.md
@@ -40,8 +42,17 @@ x-checker: &checker
     COLLECT_TRAINING_DATA: "false"
     # Speaking har doim Gemini'ga yo'naltiriladi (boshqa provayderlar audioni o'qiy olmaydi)
     FORCE_GEMINI_FOR_SPEAKING: "true"
-    # Oylik xarajat kuzatuvchisi (faqat ogohlantirish yozadi, baholashni to'xtatmaydi); 0 — o'chiq
+    # Qwen workspace manzili (Model Studio, faqat https://); bo'sh — standart DashScope international
+    QWEN_BASE_URL: ${QWEN_BASE_URL:-}
+    # Xarajat kuzatuvchisi (USD, UTC kun/oy): 80% va 100% da ogohlantirish; 0 — o'chiq
+    HWCHECKER_DAILY_BUDGET_USD: ${CHECKER_DAILY_BUDGET_USD:-0}
     HWCHECKER_MONTHLY_BUDGET_USD: ${CHECKER_MONTHLY_BUDGET_USD:-0}
+    # 1 — byudjet tugagach yangi baholash BOSHLANMAYDI (topshiriq o'qituvchiga qo'lda baholashga tushadi)
+    HWCHECKER_BUDGET_HARD_STOP: ${CHECKER_BUDGET_HARD_STOP:-0}
+    # Faqat sinov: HWCHECKER_PRESET=openai — hamma daraja bitta OpenAI kaliti bilan (audio baribir Gemini)
+    HWCHECKER_PRESET: ${CHECKER_PRESET:-}
+    HWCHECKER_PRESET_MODEL: ${CHECKER_PRESET_MODEL:-}
+    HWCHECKER_ALLOW_SAME_VENDOR_VERIFY: ${CHECKER_ALLOW_SAME_VENDOR_VERIFY:-}
   volumes:
     - checker_uploads:/app/uploads
     - checker_reports:/app/reports
