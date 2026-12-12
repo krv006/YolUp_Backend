@@ -17,10 +17,11 @@ O'qituvchi tasdiqlamaguncha ball, baho, `teacher_comment` va natija o'quvchidan 
 
 ## Topshiriq maydonlari
 
-`id, assignment_id, student_id, student_name, file_name, files [{name, size, mime, index}], comment, status, overall_score, grade, grade_value, grading, max_score, share_with_parent, teacher_comment, resubmit_comment, error, is_late, created_at, checked_at`, shuningdek `result, answers` (ko'rinish huquqiga qarab).
+`id, assignment_id, student_id, student_name, file_name, files [{name, size, mime, index}], comment, status, overall_score, grade, grade_value, grading, max_score, share_with_parent, teacher_comment, resubmit_comment, can_resubmit, error, is_late, created_at, checked_at`, shuningdek `result, answers` (ko'rinish huquqiga qarab).
 
 Faqat o'qituvchiga: `reviewed_at, reviewed_by, ai_overall_score, ai_grade_value, ai_grade, ai_state (checking \| unscored \| ready \| failed \| none), ai_summary (matn yoki null), ai_checking_since, ai_result, focus`.
 
+- `can_resubmit`: "Qayta topshirish" tugmasini faqat `true` bo'lganda yoqing — o'qituvchi qayta topshirishni so'ragan (yoki texnik xato) va bu o'quvchining eng so'nggi topshirig'i.
 - Foydalanuvchiga bahoni `grade_value` (1-5) bilan ko'rsating. `overall_score` va `ai_overall_score` ichki foiz.
 - `ai_grade_value`: AI taklif qilgan baho (1-5). AI natijasi kelganda `grade_value` ham shu taklif bilan to'ldiriladi, o'quvchiga tasdiqlanguncha ko'rinmaydi.
 - AI xulosasining to'liq tuzilmasi `ai_result.summary` da.

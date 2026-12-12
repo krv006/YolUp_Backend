@@ -26,6 +26,7 @@ Tasdiqlangan (`done`) natijani ham tuzatish mumkin: o'quvchiga "natija yangiland
 
 ## Bog'liq hujjatlar
 
+- [AI izohini tahrirlash](ai-izohni-tahrirlash.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)

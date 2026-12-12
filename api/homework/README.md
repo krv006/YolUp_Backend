@@ -13,6 +13,8 @@ AI taklif qilgan bahoni o'qituvchi tasdiqlaydi (faqat test savollaridan iborat v
 | [diqqat-nazorati.md](diqqat-nazorati.md) | Vazifa bajarishda diqqat nazorati. Sahifadan chiqish va qaytish hodisalari. |
 | [topshiriqlar.md](topshiriqlar.md) | Topshiriq natijasi. Bitta topshiriqni va yuborilgan faylni olish; holatlar va maydonlar. |
 | [baholash.md](baholash.md) | Baholash va qayta topshirishga qaytarish. O'qituvchi bahoni tasdiqlaydi yoki qayta topshirishni so'raydi. |
+| [ai-izohni-tahrirlash.md](ai-izohni-tahrirlash.md) | AI izohini tahrirlash. O'qituvchi AI yozgan tahlil, xatolar va xulosani tuzatadi. |
+| [oqituvchiga-yozish.md](oqituvchiga-yozish.md) | O'qituvchiga yozish. O'quvchi topshiriq bo'yicha savolini o'qituvchining shaxsiy chatiga yuboradi. |
 | [ai-tekshiruv.md](ai-tekshiruv.md) | AI tekshiruv. AI qayta tekshiruvi, AI banneri statistikasi va guruh bo'yicha xulosa. |
 | [eslatmalar.md](eslatmalar.md) | Vazifa eslatmalari. O'qituvchi topshirmaganlarga, ota-ona farzandiga eslatma yuboradi. |
 | [hisobot.md](hisobot.md) | O'zlashtirish hisoboti. Fanlar bo'yicha topshirish foizi va o'rtacha ball. |

@@ -23,7 +23,7 @@ Yaratish maydonlari: `course_id` (bo'sh bo'lsa vazifalar bankiga), `title, descr
 Javob maydonlari: `id, status, published, announce_in_chat, allow_late, ai_check, grading, max_score, course_id, course_title, subject, is_bank, source_id, google_form_url, title, description, body, attachment_name, attachment_size, has_attachment, voice, due_at, skill_key, lesson_id, lesson_title, lesson_starts_at, created_at`; savollar bilan: `questions, has_questions, questions_points`.
 
 - O'qituvchi ro'yxatida qo'shimcha: `submissions_count, students_count, submitted_count, pending_review_count, graded_count, student_ids`.
-- O'quvchida: `my_submission`.
+- O'quvchida: `my_submission`, `can_submit` (ro'yxatda ham, bitta vazifada ham). `can_submit=false` bo'lsa topshirish tugmasini ko'rsatmang: vazifa topshirilgan va o'qituvchi qayta topshirishni so'ramagan.
 - Ota-onada: `student_id, my_submission, group_stats {average, rank, total}`.
 
 ## Baholash tamoyili
