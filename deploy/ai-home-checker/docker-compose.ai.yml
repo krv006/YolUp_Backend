@@ -56,6 +56,9 @@ x-checker: &checker
   volumes:
     - checker_uploads:/app/uploads
     - checker_reports:/app/reports
+    # AI sarf logi (training_data/token_usage_log.jsonl: model, token, narx, vaqt). Volume'siz konteyner qayta
+    # qurilganda yo'qolardi. COLLECT_TRAINING_DATA=false — o'quvchi ishlari bu yerga yozilmaydi.
+    - checker_training:/app/training_data
   depends_on:
     checker-db:
       condition: service_healthy
@@ -125,6 +128,7 @@ volumes:
   checker_pgdata:
   checker_redis:
   checker_uploads:
+  checker_training:
   checker_reports:
 
 networks:

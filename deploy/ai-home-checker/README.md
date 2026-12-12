@@ -96,6 +96,8 @@ cd /var/www/edu_platform/deploy/app_server && docker compose up -d --force-recre
   `bash deploy/ai-home-checker/update.sh`. Serverdagi kod papkasida qo'lda o'zgarish bo'lsa skript to'xtaydi.
 - Ortga qaytish: skript oxirida oldingi commit chiqadi — `CHECKER_COMMIT_OVERRIDE=<commit> bash deploy/ai-home-checker/update.sh`.
 - Zaxira nusxa: `checker_pgdata` volume (Postgres) — o'quvchi fayllari `checker_uploads` da, 90 kundan keyin avtomatik o'chadi.
+- AI sarf logi: `checker_training` volume'dagi `token_usage_log.jsonl` (har chaqiruv: model, token, taxminiy narx, vaqt).
+  Olish: `docker exec ai_checker-checker-worker-1 cat /app/training_data/token_usage_log.jsonl > token_usage_log.jsonl`.
 - Xarajat: modellar narxi xizmatning o'z hisobida (`CHECKER_*_BUDGET_USD` — ogohlantirish; `CHECKER_BUDGET_HARD_STOP=1` bo'lsa limitda to'xtaydi).
 
 ## Xavfsizlik
