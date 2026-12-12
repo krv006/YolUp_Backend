@@ -21,6 +21,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import ParentChildLink, User
+from apps.core import audit
 from apps.lessons.models import Course, Enrollment, Lesson
 
 from apps.quizzes import ai_usage, llm
@@ -397,6 +398,10 @@ def _submission_dict(s: Submission, include_result: bool = True, is_teacher: boo
         'share_with_parent': s.share_with_parent,
         'teacher_comment': '' if hide_result else s.teacher_comment,
         'resubmit_comment': s.resubmit_comment if s.status == Submission.Status.RESUBMIT_REQUESTED else '',
+        # "Qayta topshirish" tugmasi faqat shunda yonadi: o'qituvchi qayta topshirishni so'ragan (yoki texnik xato)
+        'can_resubmit': s.status in RESUBMITTABLE and not Submission.objects.filter(
+            assignment_id=s.assignment_id, student_id=s.student_id, created_at__gt=s.created_at,
+        ).exists(),  # undan keyin yangi topshiriq yuborilgan bo'lsa eski qator tugmani yoqmaydi
         'error': '' if for_parent else s.error,  # ichki xato matni ("AI baholay olmadi") ota-onaga ko'rsatilmaydi
         'is_late': bool(due and s.created_at and s.created_at > due),
         'created_at': s.created_at,
@@ -951,6 +956,8 @@ def _list_course_assignments(*, user: User, course: Course, status=None) -> list
             item['my_submission'] = (
                 _submission_dict(last, include_result=False, for_parent=user.role == 'parent') if last else None
             )
+            if user.role == User.Role.STUDENT:  # topshirish tugmasi: hali topshirmagan yoki o'qituvchi qayta so'ragan
+                item['can_submit'] = last is None or last.status in RESUBMITTABLE
         result.append(item)
     return result
 
@@ -1205,12 +1212,24 @@ def get_assignment(*, user: User, assignment_id) -> dict:
             _submission_dict(s, include_result=False, for_parent=user.role == 'parent')
             for s in a.submissions.filter(student_id__in=student_ids).select_related('student')
         ]
+        if user.role == User.Role.STUDENT:
+            data['can_submit'] = can_submit(user, a)
     return data
 
 
 # ── topshirish va o'qituvchi baholashi ──────────────────────────────────────────────
 MAX_SUBMISSION_FILES = 5
 MAX_SUBMISSION_COMMENT = 10000  # izohga yoki javob matniga yozilgan belgilar (uzun insho/ko'p savolli javob 2000 ga sig'masdi)
+
+
+RESUBMITTABLE = (Submission.Status.RESUBMIT_REQUESTED, Submission.Status.ERROR)
+
+
+def can_submit(student: User, assignment: Assignment) -> bool:
+    """O'quvchi bu vazifaga (yangi) topshiriq yubora oladimi: hali topshirmagan bo'lsa yoki oxirgi topshirig'ini o'qituvchi
+    qayta topshirishga qaytargan (yoki u texnik xato bilan tugagan) bo'lsa. Muddat alohida tekshiriladi."""
+    last = Submission.objects.filter(assignment=assignment, student=student).order_by('-created_at').only('status').first()
+    return last is None or last.status in RESUBMITTABLE
 
 
 def _heic_to_jpeg(item):
@@ -1266,6 +1285,13 @@ def submit(*, student: User, assignment_id, upload, extra_uploads=(), comment: s
             raise ValidationError({'file': _('Fayl %(size).1f MB; chegara %(max_mb)s MB.') % {
                 'size': item.size / 1024 / 1024, 'max_mb': rules.MAX_FILE_SIZE_MB,
             }})
+
+    # Bir marta topshiriladi (2026-12-12): har topshiriq AI tekshiruviga ketadi, cheksiz qayta topshirish AI limitini yeydi.
+    # Yangi topshiriq faqat o'qituvchi qayta topshirishni so'raganda (yoki oldingisi texnik xato bilan tugaganda) qabul qilinadi.
+    if not can_submit(student, a):
+        raise ValidationError({'detail': _(
+            "Bu vazifani allaqachon topshirgansiz. Qayta topshirish faqat o'qituvchi so'raganda mumkin."
+        )})
 
     hour_ago = timezone.now() - timedelta(hours=1)
     recent = Submission.objects.filter(student=student, created_at__gte=hour_ago)
@@ -1616,6 +1642,143 @@ def request_resubmit(*, teacher: User, submission_id, comment: str = '') -> dict
     except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
         logger.warning('homework_resubmit bildirishnomasi yuborilmadi', exc_info=True)
     return _submission_dict(s, is_teacher=True)
+
+
+# ── o'qituvchi AI natijasini tahrirlaydi ──────────────────────────────────────
+RESULT_TEXT_FIELDS = ('analysis', 'expected_solution', 'correct_answer', 'student_answer')
+RESULT_LIST_FIELDS = ('mistakes', 'suggestions')
+SUMMARY_KEYS = ('strengths', 'weaknesses', 'topics_to_review', 'recommendations')
+RESULT_TEXT_MAX = 5000
+RESULT_LIST_MAX = 30
+
+
+def _clean_text(value, field: str) -> str:
+    if not isinstance(value, str):
+        raise ValidationError({field: _("Matn bo'lishi kerak.")})
+    return value.strip()[:RESULT_TEXT_MAX]
+
+
+def _clean_lines(value, field: str) -> list:
+    if not isinstance(value, list) or len(value) > RESULT_LIST_MAX:
+        raise ValidationError({field: _("Ko'pi bilan %(n)s ta matndan iborat ro'yxat bo'lishi kerak.") % {'n': RESULT_LIST_MAX}})
+    return [line for line in (_clean_text(item, field) for item in value) if line]
+
+
+@transaction.atomic
+def edit_result(*, teacher: User, submission_id, feedback=None, questions=None, summary=None) -> dict:
+    """O'qituvchi AI yozgan izohlarni tahrirlaydi (o'quvchiga ko'rinadigan `result`). Faqat berilgan maydonlar o'zgaradi:
+      - `feedback` — umumiy izoh matni;
+      - `questions` — `[{question_number, analysis?, expected_solution?, correct_answer?, student_answer?, mistakes?, suggestions?}]`;
+      - `summary` — `{strengths?, weaknesses?, topics_to_review?, recommendations?}` (har biri matnlar ro'yxati).
+    Ballar bu yerda o'zgarmaydi (baho — `review/`). AI'ning asl natijasi `ai_result` da o'zgarmay qoladi.
+    Tasdiqlangan topshiriqda o'quvchiga "natija yangilandi" bildirishnomasi boradi."""
+    s = Submission.objects.select_for_update().select_related('assignment__course').filter(pk=submission_id).first()
+    if s is None:
+        raise NotFound(_('Topshiriq topilmadi.'))
+    if s.assignment.course.teacher_id != teacher.id:
+        raise PermissionDenied(_("Faqat kurs o'qituvchisi natijani tahrirlaydi."))
+    if s.status not in (Submission.Status.PENDING_REVIEW, Submission.Status.DONE):
+        raise ValidationError({'detail': _("Natijani faqat baholashni kutayotgan yoki baholangan topshiriqda tahrirlash mumkin.")})
+    if feedback is None and questions is None and summary is None:
+        raise ValidationError({'detail': _("Tahrirlanadigan maydon yuborilmadi (feedback, questions yoki summary).")})
+    result = dict(s.result) if isinstance(s.result, dict) else {}
+    if feedback is not None:
+        result['feedback'] = _clean_text(feedback, 'feedback')
+    if questions is not None:
+        if not isinstance(questions, list):
+            raise ValidationError({'questions': _("Ro'yxat bo'lishi kerak.")})
+        rows = [dict(row) for row in (result.get('questions') or []) if isinstance(row, dict)]
+        by_number = {}
+        for position, row in enumerate(rows, start=1):
+            try:
+                by_number[int(row.get('question_number') or position)] = row
+            except (TypeError, ValueError):
+                by_number[position] = row
+        for edit in questions:
+            if not isinstance(edit, dict):
+                raise ValidationError({'questions': _("Har bir element obyekt bo'lishi kerak.")})
+            try:
+                number = int(edit.get('question_number'))
+            except (TypeError, ValueError):
+                raise ValidationError({'questions': _("`question_number` kerak.")}) from None
+            row = by_number.get(number)
+            if row is None:
+                raise ValidationError({'questions': _("%(n)s-savol natijada yo'q.") % {'n': number}})
+            for key in RESULT_TEXT_FIELDS:
+                if key in edit:
+                    row[key] = _clean_text(edit[key], f'questions.{key}')
+            for key in RESULT_LIST_FIELDS:
+                if key in edit:
+                    row[key] = _clean_lines(edit[key], f'questions.{key}')
+        result['questions'] = rows
+    if summary is not None:
+        if not isinstance(summary, dict):
+            raise ValidationError({'summary': _("Obyekt bo'lishi kerak.")})
+        current = result.get('summary') if isinstance(result.get('summary'), dict) else {}
+        current = dict(current)
+        for key in SUMMARY_KEYS:
+            if key in summary:
+                current[key] = _clean_lines(summary[key], f'summary.{key}')
+        result['summary'] = current
+    result['edited_by_teacher'] = True
+    s.result = result
+    s.save(update_fields=['result', 'updated_at'])
+    audit.record(action='homework.result_edit', actor=teacher, target=s)
+    if s.status == Submission.Status.DONE:
+        transaction.on_commit(lambda: _notify_reviewed(s, teacher, updated=True))
+    return _submission_dict(s, is_teacher=True)
+
+
+# ── o'quvchi baho bo'yicha o'qituvchiga yozadi ────────────────────────────────
+ASK_TEACHER_MAX = 2000
+
+
+@transaction.atomic
+def ask_teacher(*, student: User, submission_id, text: str, request=None) -> dict:
+    """"O'qituvchiga yozish": o'quvchi o'z topshirig'i bo'yicha savolini o'qituvchining SHAXSIY chatiga yozadi (kurs guruhiga
+    emas). Xabarga qaysi vazifa ekani avtomatik qo'shiladi (`assignment` kartasi + sarlavha va baho matnda).
+    Shaxsiy chat bo'lmasa ochiladi: o'quvchi shu o'qituvchining kursida o'qiydi, so'rov kutilmaydi. O'qituvchi chatni
+    bloklagan bo'lsa yozib bo'lmaydi."""
+    from apps.chat import services as chat_services
+    from apps.chat.models import ChatRoom
+    from apps.chat.serializers import MessageSerializer
+
+    s = _get_submission(submission_id)
+    if s.student_id != student.id:
+        raise PermissionDenied(_("Faqat o'z topshirig'ingiz bo'yicha yoza olasiz."))
+    a = s.assignment
+    teacher = a.course.teacher
+    if not _is_enrolled(student, a.course):
+        raise PermissionDenied(_("Bu kursga yozilmagansiz."))
+    body = (text or '').strip() if isinstance(text, str) else ''
+    if not body:
+        raise ValidationError({'text': _("Xabar bo'sh bo'lishi mumkin emas.")})
+    body = body[:ASK_TEACHER_MAX]
+
+    room, created = ChatRoom.objects.select_for_update().get_or_create(
+        kind=ChatRoom.Kind.DIRECT, teacher=teacher, student=student,
+        defaults={'direct_status': ChatRoom.DirectStatus.ACTIVE},
+    )
+    if room.direct_status in (ChatRoom.DirectStatus.BLOCKED, ChatRoom.DirectStatus.SPAM):
+        raise PermissionDenied(_("O'qituvchi bilan shaxsiy chat yopilgan — unga yozib bo'lmaydi."))
+    if room.direct_status != ChatRoom.DirectStatus.ACTIVE:  # kutayotgan so'rov: o'z o'qituvchisi — darhol ochiladi
+        room.direct_status = ChatRoom.DirectStatus.ACTIVE
+        room.save(update_fields=['direct_status', 'updated_at'])
+        created = True
+    if created:
+        room_ref = room
+        transaction.on_commit(lambda: chat_services.realtime.broadcast_direct_room(room_ref, 'direct_open', request))
+
+    grade = ''
+    if s.status == Submission.Status.DONE and s.grade_value is not None:
+        grade = _(' (baho: %(g)s)') % {'g': f'{s.grade_value:g}'}
+    header = _("«%(title)s» uy vazifasi%(grade)s bo'yicha:") % {'title': a.title, 'grade': grade}
+    message, _created = chat_services.send_message_ex(user=student, room_id=room.id, text=f'{header}\n{body}')
+    message.assignment = a  # chatda vazifa kartasi: o'qituvchi qaysi vazifa ekanini bosib ochadi
+    message.save(update_fields=['assignment'])
+    audit.record(action='homework.ask_teacher', actor=student, target=s, request=request)
+    data = MessageSerializer(message, context={'request': request, 'viewer': student, 'room': room}).data
+    return {'room_id': str(room.id), 'message': data}
 
 
 REMIND_COOLDOWN = 10 * 60

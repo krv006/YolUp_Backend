@@ -325,6 +325,33 @@ class RequestResubmitView(APIView):
         return Response({'ok': True})
 
 
+class SubmissionResultView(APIView):
+    """O'qituvchi AI yozgan izohlarni tahrirlaydi (`PATCH`): `{feedback?, questions?: [{question_number, analysis?,
+    expected_solution?, correct_answer?, student_answer?, mistakes?, suggestions?}], summary?: {strengths?, weaknesses?,
+    topics_to_review?, recommendations?}}`. Baho o'zgarmaydi — u `review/` orqali."""
+
+    permission_classes = [RequirePerm('homework.assign')]
+
+    def patch(self, request, submission_id):
+        return Response(services.edit_result(
+            teacher=request.user, submission_id=submission_id, feedback=request.data.get('feedback'),
+            questions=request.data.get('questions'), summary=request.data.get('summary'),
+        ))
+
+
+class AskTeacherView(APIView):
+    """"O'qituvchiga yozish": `{text}` — o'quvchi o'z topshirig'i bo'yicha o'qituvchining shaxsiy chatiga yozadi;
+    xabarga vazifa avtomatik biriktiriladi. Javob: `{room_id, message}`."""
+
+    permission_classes = [RequirePerm('homework.submit')]
+
+    def post(self, request, submission_id):
+        data = services.ask_teacher(
+            student=request.user, submission_id=submission_id, text=request.data.get('text'), request=request,
+        )
+        return Response(data, status=http_status.HTTP_201_CREATED)
+
+
 class RemindView(APIView):
     """Topshirmaganlarga eslatma -> `{notified: n}`."""
 

@@ -92,6 +92,7 @@ class StoredFileNameTests(HomeworkBase):
     def test_same_name_twice_does_not_collide(self):
         assignment_id = self.assignment()
         self.submit(assignment_id, pdf_upload('vazifa.pdf'))
+        Submission.objects.update(status=Submission.Status.RESUBMIT_REQUESTED)
         self.submit(assignment_id, pdf_upload('vazifa.pdf'))
         self.assertEqual(len(set(Submission.objects.values_list('file', flat=True))), 2)
 
@@ -178,6 +179,12 @@ class HomeworkNotificationTests(HomeworkBase):
 
 
 class SubmitThrottleTests(HomeworkBase):
+    """Qayta topshirish faqat o'qituvchi so'raganda mumkin — chegara shu holatdagi qayta topshirishlarga ham ishlaydi."""
+
+    def submit(self, *args, **kwargs):
+        Submission.objects.update(status=Submission.Status.RESUBMIT_REQUESTED)  # o'qituvchi har safar qayta so'ragan
+        return super().submit(*args, **kwargs)
+
     def test_per_assignment_hourly_limit(self):
         from . import services
 

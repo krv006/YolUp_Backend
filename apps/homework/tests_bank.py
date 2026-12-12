@@ -7,7 +7,7 @@ from apps.accounts.models import User
 from apps.lessons.models import Course, Enrollment
 from apps.notifications.models import NotificationRecipient
 
-from .models import Assignment
+from .models import Assignment, Submission
 from .tests import make
 from .tests_hardening import HomeworkBase
 
@@ -275,7 +275,8 @@ class HomeworkCountsTests(BankBase):
         aid = self.api(self.teacher).post('/api/v1/homework/assignments/', {'course_id': str(self.course.id), 'title': 'Hisob'}, format='json').data['id']
         row = self.row(aid)
         self.assertEqual((row['students_count'], row['submitted_count'], row['pending_review_count'], row['graded_count']), (2, 0, 0, 0))
-        for _i in range(2):  # bitta o'quvchi ikki marta topshirsa ham 1 ta
+        for _i in range(2):  # bitta o'quvchi ikki marta topshirsa ham 1 ta (ikkinchisi — o'qituvchi qayta so'ragandan keyin)
+            Submission.objects.filter(assignment_id=aid).update(status=Submission.Status.RESUBMIT_REQUESTED)
             self.api(self.student).post(f'/api/v1/homework/assignments/{aid}/submit/', {'comment': 'javob'}, format='multipart')
         row = self.row(aid)
         self.assertEqual((row['students_count'], row['submitted_count'], row['pending_review_count'], row['submissions_count']), (2, 1, 1, 2))
