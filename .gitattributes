@@ -3,3 +3,4 @@
 Caddyfile text eol=lf
 Dockerfile text eol=lf
 deploy/ai-home-checker/CHECKER_COMMIT text eol=lf
+deploy/test-creator/TC_COMMIT text eol=lf

@@ -1,10 +1,12 @@
-# Test-creator (RJalol/Test-creator, 2026-12-02 versiyasi, commit 14341f0) — standartga asoslangan savollar banki va test generatori.
+# Test-creator (RJalol/Test-creator, versiya `TC_COMMIT` faylida qotirilgan) — standartga asoslangan savollar banki va test generatori.
 # ALOHIDA, ICHKI xizmat: asosiy docker-compose.prod.yml'dan mustaqil (u ishlamasa platforma ishlayveradi).
 # Foydalanuvchi unga hech qachon to'g'ridan-to'g'ri kirmaydi — o'qituvchi platformaning o'zidagi
 # "AI bilan test yaratish" sahifasida "Test banki" tanlovini ishlatadi, bizning backend
 # (`apps/quizzes/tc_client.py`) uni ichki tarmoq orqali chaqiradi:  http://tc-api:8000/api/v1
 #
-# Ishga tushirish (serverda, /var/www/edu_platform ichida):
+# Ishga tushirish / yangilash (serverda, /var/www/edu_platform ichida):
+#   bash deploy/test-creator/update.sh     — kodni TC_COMMIT ga o'tkazadi, quradi va tekshiradi
+# yoki faqat qayta qurish:
 #   docker compose -f deploy/test-creator/docker-compose.tc.yml --env-file /var/www/test-creator/.env up -d --build
 # To'liq qadamlar (kod, .env, xizmat hisobi, platformaga ulash): deploy/test-creator/README.md
 #
@@ -111,6 +113,9 @@ services:
   tc-worker:
     <<: *tc-backend
     command: celery -A app.core.celery_app worker --loglevel=info --concurrency=2
+    # Image'dagi HEALTHCHECK API'ning :8000/health iga qaraydi — worker'da API yo'q, u doim "unhealthy" ko'rinardi
+    healthcheck:
+      disable: true
 
 volumes:
   tc2_pgdata:

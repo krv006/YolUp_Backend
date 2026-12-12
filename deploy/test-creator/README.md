@@ -1,4 +1,4 @@
-# Test-creator — platformaga ulangan "Test banki" (RJalol/Test-creator, 2026-12-02 versiyasi)
+# Test-creator — platformaga ulangan "Test banki" (RJalol/Test-creator, versiya `TC_COMMIT` faylida qotirilgan)
 
 `Test-creator` (RJalol) — material (PDF/Word/PowerPoint/Excel/matn) dan **UZBMB, IELTS Academic, Digital SAT**
 standartlari bo'yicha savollar yaratadigan va savollar bankini yuritadigan xizmat. U **ichki xizmat**: alohida sayti,
@@ -33,22 +33,34 @@ RJalol'ning 2026-11/12 yangilanishlari (tarif/kredit, o'qituvchi tekshiruvi, mas
   matematika/fizika/kimyo uchun), `GET /analytics/ai-spend` sarf hisoboti (RJalol panelida), Gemini narxi `GEMINI_PRICE_*_PER_M`.
 - Migratsiyalar (`alembic upgrade head`) ishga tushirishda o'zi bajariladi; eski testlar `tasdiqlangan` deb belgilanadi.
 
-## 1. Yangi kodni serverga olish (yopiq repo, token serverga yozilmaydi)
+## 2026-12-11 yangilanishi (`773295f`)
 
-O'z kompyuteringizda, PowerShell:
+- **Material tilida yaratib, keyin tarjima:** savollar avval material (kitob) tilida yoziladi va tekshiriladi, so'ng test
+  tiliga tarjima qilinadi (`TRANSLATE_FROM_SOURCE=true` standart). Boshqa tildagi test kitobdan iqtibos bilan asoslanadi.
+- **Hamma fan uchun amaliy masalalar** (matematika, kimyo, dasturlash va boshqalar).
+- **Har test uchun AI tanlash** (`ai_provider`, `ai_model`; Gemini/OpenAI/Claude/Z.ai) va test bo'yicha token hisobi;
+  `GET /tests/ai-providers`. Bizning backend bularni yubormaydi — server standarti (`TC_AI_PROVIDER`) ishlatiladi.
+- `opentelemetry-api==1.45.3` qotirildi (1.46 har so'rovni buzardi); 2 ta yangi migratsiya (faqat ustun qo'shadi).
+- Biz chaqiradigan endpointlar o'zgarmagan.
 
-```powershell
-cd C:\Users\mathu\Desktop\Test-creator
-git pull
-cd ..
-scp -r Test-creator deploy@<SERVER_IP>:/var/www/test-creator-new
-```
+## 1. Kodni serverga olish va yangilash
 
-Serverda eskisini yonida saqlab, yangisini o'rniga qo'ying (`.env` ko'chadi):
+Server kodi `/var/www/test-creator` — git nusxa, versiya `deploy/test-creator/TC_COMMIT` da. Yangilash:
 
 ```bash
-cd /var/www && docker compose -f edu_platform/deploy/test-creator/docker-compose.tc.yml --env-file test-creator/.env down 2>/dev/null; \
-mv test-creator test-creator-old && mv test-creator-new test-creator && cp test-creator-old/.env test-creator/.env && echo "kod almashtirildi"
+cd /var/www/edu_platform && git pull && bash deploy/test-creator/update.sh
+```
+
+Repo **private**: serverga GitHub'dan olish uchun faqat o'qish huquqli SSH deploy key kerak (AI-home-checker README'dagi
+"Private repo" bo'limi bilan bir xil; Test-creator repo'siga alohida kalit qo'shiladi, `~/.ssh/config` da `Host` taxallusi bilan).
+Kalit bo'lmasa, commit'lar boshqa kompyuterdan `git bundle` qilib olib kelinadi — skript commit serverda bo'lsa fetch qilmaydi.
+
+Birinchi marta (papka hali git emas bo'lsa): bundle yoki clone'dan `/var/www/test-creator-new` yarating, `.env` ni
+ko'chiring va papkalarni almashtiring (eskisi `test-creator-old` bo'lib qoladi):
+
+```bash
+cd /var/www && cp test-creator/.env test-creator-new/.env && chmod 600 test-creator-new/.env && \
+mv test-creator test-creator-old && mv test-creator-new test-creator
 ```
 
 ## 2. Test-creator sozlamasi — `/var/www/test-creator/.env`
