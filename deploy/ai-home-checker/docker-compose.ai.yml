@@ -23,6 +23,10 @@ x-checker: &checker
     context: ${CHECKER_SRC:-/var/www/ai-home-checker}
     dockerfile: Dockerfile
   restart: unless-stopped
+  # .env dagi qolgan o'zgaruvchilar ham xizmatga o'tadi: daraja bo'yicha model/provayder almashtirish
+  # (HWCHECKER_<TIER>_PROVIDER / _MODEL / _THINKING, masalan HWCHECKER_FALLBACK_MODEL) shu orqali ishlaydi.
+  # Quyidagi `environment` ro'yxati ustun turadi.
+  env_file: ${CHECKER_ENV_FILE:-/var/www/ai-home-checker/.env}
   environment:
     # APP_ENV=production: xavfsiz bo'lmagan sozlamada xizmat ishga tushmaydi (config.production_config_problems)
     APP_ENV: production
