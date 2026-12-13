@@ -74,6 +74,9 @@ sed -i '/^TC_AI_PROVIDER=/d' /var/www/test-creator/.env && echo "TC_AI_PROVIDER=
 ```
 
 Gemini yoki Claude'ga o'tish: `TC_AI_PROVIDER=gemini` (kalit `GEMINI_API_KEY`) yoki `anthropic` (`ANTHROPIC_API_KEY`).
+Test-creator bir vaqtda bitta provayderda ishlaydi (zaxira modeli yo'q). 2026-12-13 dan: `TC_AI_PROVIDER=gemini`,
+`GEMINI_MODEL=gemini-3.5-flash-lite` (`gemini-3.5-flash` juda sekin — bitta javob ~2 daqiqa). OpenAI kaliti `.env` da
+qoldirilgan: qaytish uchun `TC_AI_PROVIDER=openai`. Tekshirish: `docker exec test_creator-tc-api-1 python -m app.cli check-ai`.
 Kunlik AI chaqiruv chegarasi (xarajat uchun): `TC_AI_DAILY_LIMIT=200` (standart 200; 0 — cheksiz).
 
 ## 3. Ishga tushirish va xizmat hisobi

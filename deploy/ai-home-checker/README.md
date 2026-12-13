@@ -62,6 +62,24 @@ CHECKER_DB_PASSWORD=...       # openssl rand -hex 24
 # faqat sinov: CHECKER_PRESET=openai (+ CHECKER_PRESET_MODEL, CHECKER_ALLOW_SAME_VENDOR_VERIFY=1)
 ```
 
+### Ko'p modelli sozlash (daraja bo'yicha)
+
+Har bir daraja (router, easy, medium, medium_alt, hard, hard_vision, audio, verification, verification_gemini,
+verification_qwen, fallback) o'z provayderida ishlaydi. Kod o'zgarmaydi — `.env` ga yoziladi, compose uni to'liq oladi:
+
+```
+HWCHECKER_<DARAJA>_PROVIDER=gemini   # qwen | gemini | glm | claude | openai (_MODEL bilan birga)
+HWCHECKER_<DARAJA>_MODEL=gemini-3.5-flash-lite
+HWCHECKER_<DARAJA>_THINKING=off      # off | low | medium | high | max | <token> | default
+```
+
+Joriy sxema (2026-12-13): router/easy/medium — Gemini `gemini-3.5-flash-lite`; hard — GLM `glm-5.2`;
+rasm va audio — Gemini `gemini-3.6-flash`; ikkinchi fikr — Claude `claude-haiku-5-5`, keyin Gemini; zaxira — OpenAI `gpt-5.4-mini`
+(`gpt-5-mini` OpenAI'da o'chirilgan, uni qo'ymang). Daraja ishlamasa keyingisiga, oxirida zaxiraga o'tadi.
+
+Kalitlarni tekshirish (har daraja uchun bitta kichik so'rov, kalit chiqmaydi) — modelni almashtirgandan keyin albatta:
+`docker compose ... up -d`, so'ng konteyner ichida `registry.resolve_tier_config(tier)` bo'yicha "Say OK" so'rovi.
+
 ```bash
 # 3. Ishga tushirish (kodni CHECKER_COMMIT ga o'tkazadi, quradi, sog'lomligini va backend ulanishini tekshiradi)
 cd /var/www/edu_platform && bash deploy/ai-home-checker/update.sh
