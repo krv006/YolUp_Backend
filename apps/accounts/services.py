@@ -653,11 +653,11 @@ def consume_email_token(token: str, email) -> bool:
 
 
 def email_change_request(*, user: User, email: str, password: str | None = None) -> dict:
-    """Profildagi emailni qo'shish/o'zgartirish: YANGI manzilga kod (tasdiqlanguncha eskisi o'zgarmaydi). Joriy parol faqat
-    TASDIQLANGAN emailni almashtirishda so'raladi; birinchi marta email qo'shishda shart emas."""
+    """Profildagi emailni qo'shish/o'zgartirish: YANGI manzilga kod (tasdiqlanguncha eskisi o'zgarmaydi). Joriy parol
+    akkauntda bir marta ham tasdiqlangan email bo'lgan bo'lsa so'raladi; birinchi marta email qo'shishda shart emas."""
     from . import otp
 
-    if user.email and user.email_verified:
+    if user.email_ever_verified:
         _require_current_password(user, password)
     email = _clean_email_input(email)
     if email_taken(email, exclude=user, verified_only=True):

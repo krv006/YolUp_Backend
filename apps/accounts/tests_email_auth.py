@@ -356,13 +356,13 @@ class ProfileEmailTests(EmailCase):
         client.force_authenticate(mallory)
         self.assertEqual(self.post('me/email/confirm', {'email': EMAIL, 'code': code}, client=client).status_code, 400)
 
-    def test_changing_the_email_through_the_profile_drops_the_verification(self):
+    def test_the_profile_cannot_change_the_email(self):
         self.user.email, self.user.email_verified = EMAIL, True
         self.user.save()
         resp = self.client.patch('/api/v1/auth/me/', {'email': 'new@example.com'}, format='json')
-        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.status_code, 400, resp.content)
         self.user.refresh_from_db()
-        self.assertFalse(self.user.email_verified)
+        self.assertEqual((self.user.email, self.user.email_verified), (EMAIL, True))
 
     def test_authentication_is_required(self):
         self.assertEqual(self.post('me/email/request', {'email': EMAIL}, client=APIClient()).status_code, 401)

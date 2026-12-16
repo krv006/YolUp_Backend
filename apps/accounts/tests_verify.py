@@ -84,10 +84,11 @@ class VerificationTests(APITestCase):
         self.post('email/send-code')
         old_code = mailed_code()
         self.post('email/verify', {'code': old_code})
-        self.client.patch('/api/v1/auth/me/', {'email': 'new@example.com', 'phone': '+998909999999'}, format='json')
+        self.client.patch('/api/v1/auth/me/', {'phone': '+998909999999'}, format='json')
         self.user.refresh_from_db()
+        self.user.email, self.user.email_verified = 'new@example.com', False
+        self.user.save()
         self.assertEqual((self.user.email_verified, self.user.phone_verified), (False, False))
-        self.client.patch('/api/v1/auth/me/', {'email': 'new@example.com'}, format='json')  # o'zgarmadi
         self.assertEqual(self.post('email/verify', {'code': old_code}).status_code, 400)
 
     def test_without_email_service_nothing_is_pretended_and_cooldown_is_not_burnt(self):

@@ -738,3 +738,6 @@ msgstr "Could not read the iPhone photo (HEIC). Upload a JPG or PNG."
 #: apps/accounts/serializers.py
 msgid "Telefon raqam yoki email kiriting."
 msgstr "Enter a phone number or an email."
+
+msgid "Email faqat tasdiqlash kodi orqali o'zgartiriladi."
+msgstr "Email can only be changed with a confirmation code."

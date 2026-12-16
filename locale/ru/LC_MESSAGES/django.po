@@ -738,3 +738,6 @@ msgstr "Не удалось прочитать фото iPhone (HEIC). Загр�
 #: apps/accounts/serializers.py
 msgid "Telefon raqam yoki email kiriting."
 msgstr "Введите номер телефона или email."
+
+msgid "Email faqat tasdiqlash kodi orqali o'zgartiriladi."
+msgstr "Email изменяется только через код подтверждения."

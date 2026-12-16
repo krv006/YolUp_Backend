@@ -157,9 +157,15 @@ class MeSerializer(UserSerializer):
     bio = serializers.CharField(required=False, allow_blank=True, max_length=1000)
     experience_years = serializers.IntegerField(required=False, allow_null=True, min_value=0, max_value=80)
 
+    # email qo'shish/almashtirish oynasida "Joriy parol" maydoni faqat shu `true` bo'lsa ko'rsatiladi
+    email_password_required = serializers.SerializerMethodField()
+
+    def get_email_password_required(self, obj) -> bool:
+        return bool(obj.email_ever_verified and obj.has_usable_password())
+
     class Meta(UserSerializer.Meta):
         fields = UserSerializer.Meta.fields + [
-            'linked_accounts', 'available_roles', 'role_switch_blocked', 'email', 'middle_name', 'birth_date', 'city', 'bio', 'experience_years', 'subject',
+            'email_password_required', 'linked_accounts', 'available_roles', 'role_switch_blocked', 'email', 'middle_name', 'birth_date', 'city', 'bio', 'experience_years', 'subject',
             'parent_phone', 'password_changed_at', 'two_factor_enabled', 'notify_messages', 'notify_email',
             'email_verified', 'phone_verified', 'phone_verified_at', 'target_band', 'theme', 'text_size',
             'grade', 'must_change_password', 'notify_child_absent', 'notify_child_new_device', 'notify_homework_due',
@@ -192,7 +198,10 @@ class MeSerializer(UserSerializer):
         value = (value or '').strip().lower()
         if value and services.email_taken(value, exclude=self.instance):
             raise serializers.ValidationError(services.EMAIL_TAKEN_MESSAGE)
-        return value
+        # profil orqali email yozilmaydi (parol va kod tekshiruvini aylanib o'tmaslik uchun); o'zgarmagan qiymat qabul qilinadi
+        if value != (self.instance.email or '').strip().lower():
+            raise serializers.ValidationError(_("Email faqat tasdiqlash kodi orqali o'zgartiriladi."))
+        return self.instance.email
 
     def validate_target_band(self, value):
         if value is not None and not 0 <= value <= 1600:
@@ -210,11 +219,9 @@ class MeSerializer(UserSerializer):
         return value
 
     def update(self, instance, validated_data):
-        """Email yoki telefon o'zgarsa yangi manzil/raqam tasdiqlanmagan hisoblanadi."""
+        """Telefon o'zgarsa yangi raqam tasdiqlanmagan hisoblanadi."""
         from apps.core.sms import normalize_phone
 
-        if 'email' in validated_data and validated_data['email'] != instance.email:
-            instance.email_verified = False
         if 'phone' in validated_data and normalize_phone(validated_data['phone'] or '') != normalize_phone(instance.phone or ''):
             instance.phone_verified = False
             instance.phone_verified_at = None

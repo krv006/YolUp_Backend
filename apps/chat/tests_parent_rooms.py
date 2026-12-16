@@ -5,6 +5,7 @@ from apps.accounts.models import ParentChildLink, User
 from apps.lessons.models import Course, Enrollment
 from apps.notifications.models import NotificationRecipient
 
+from . import selectors
 from .models import ChatRoom
 
 
@@ -50,12 +51,27 @@ class ParentRoomsTests(APITestCase):
         ParentChildLink.objects.create(parent=self.parent, student=self.student, status='approved')
         self.assertEqual(ChatRoom.objects.get(student=self.parent).direct_status, 'blocked')
 
-    def test_first_email_needs_no_password_but_changing_verified_one_does(self):
-        self.client.force_authenticate(self.parent)
+    def test_first_email_needs_no_password_but_later_ones_do(self):
+        from rest_framework.exceptions import ValidationError
+
         from apps.accounts import services
         services.email_change_request(user=self.parent, email='a@example.com')
         self.parent.email, self.parent.email_verified = 'a@example.com', True
         self.parent.save()
-        from rest_framework.exceptions import ValidationError
+        self.client.force_authenticate(self.parent)
+        self.assertEqual(self.client.patch('/api/v1/auth/me/', {'email': ''}, format='json').status_code, 400)
+        self.parent.email_verified = False  # tasdiq tushsa ham belgi qoladi
+        self.parent.save()
         with self.assertRaises(ValidationError):
-            services.email_change_request(user=self.parent, email='b@example.com')
+            services.email_change_request(user=self.parent, email='evil@example.com')
+
+    def test_unlinked_parent_cannot_write_to_teacher(self):
+        Enrollment.objects.create(course=self.course, student=self.student, status=Enrollment.Status.APPROVED)
+        link = ParentChildLink.objects.create(parent=self.parent, student=self.student, status='approved')
+        room = ChatRoom.objects.get(student=self.parent)
+        self.assertTrue(selectors.can_write(self.parent, room))
+        link.status = ParentChildLink.Status.DECLINED
+        link.save()
+        room = ChatRoom.objects.get(pk=room.pk)
+        self.assertFalse(selectors.can_write(self.parent, room))
+        self.assertFalse(selectors.can_write(self.teacher, room))
