@@ -26,14 +26,14 @@ class ProfileFieldsTests(APITestCase):
 
     def test_new_profile_fields_are_saved_and_returned(self):
         resp = self.patch(
-            middle_name='Alisher o‘g‘li', birth_date='1990-05-14', email='  Mirkamol@YolUp.uz ', subject='math',
+            middle_name='Alisher o‘g‘li', birth_date='1990-05-14', subject='math',
             city='Toshkent', bio='8 yillik tajriba', experience_years=8,
         )
         self.assertEqual(resp.status_code, 200, resp.content)
         body = self.client.get('/api/v1/auth/me/').json()
         self.assertEqual(
-            (body['middle_name'], body['birth_date'], body['email'], body['subject'], body['city'], body['bio'], body['experience_years']),
-            ('Alisher o‘g‘li', '1990-05-14', 'mirkamol@yolup.uz', 'math', 'Toshkent', '8 yillik tajriba', 8),
+            (body['middle_name'], body['birth_date'], body['subject'], body['city'], body['bio'], body['experience_years']),
+            ('Alisher o‘g‘li', '1990-05-14', 'math', 'Toshkent', '8 yillik tajriba', 8),
         )
 
     def test_invalid_values_are_refused(self):

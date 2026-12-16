@@ -1350,10 +1350,17 @@ def recording_info(*, user: User, lesson: Lesson) -> dict:
         reference = recording.ended_at or recording.updated_at
         if reference and timezone.now() - reference > timedelta(minutes=3):
             recording.status = LessonRecording.Status.FAILED
-            recording.error = (
-                "Yozuv fayli yaratilmadi — darsda video/audio bo'lmagan "
-                "bo'lishi mumkin."
-            )
+            if not (recording.video_file_name or recording.audio_file_name):
+                # Serverga bitta ham bo'lak kelmagan: yozuv brauzerda boshlanmagan (o'qituvchi "Darsni yozib olish" oynasida
+                # "Keyinroq"ni bosgan yoki ekranni ulashmagan) yoki brauzer bo'laklarni yubora olmagan
+                recording.error = (
+                    "Yozuv fayli yaratilmadi: serverga bo'laklar kelmadi — o'qituvchi darsda ekranni ulashmagan (yozuv boshlanmagan) "
+                    "yoki brauzer bo'laklarni yubora olmagan."
+                )
+            else:
+                recording.error = (
+                    "Yozuv bo'laklari keldi, lekin yakuniy fayl yig'ilmadi — yozuv avtomatik qayta tiklanadi."
+                )
             recording.save(update_fields=['status', 'error', 'updated_at'])
 
     from . import transcode

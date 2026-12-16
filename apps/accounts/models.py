@@ -94,6 +94,8 @@ class User(AbstractUser):
     two_factor_enabled = BooleanField(default=False)
     # Email/telefon tasdiqlangan (kod orqali). Manzil/raqam o'zgarsa yana `false` bo'ladi.
     email_verified = BooleanField(default=False)
+    # bir marta ham tasdiqlangan email bo'lganmi — o'chirilmaydi; True bo'lsa email almashtirish joriy parol talab qiladi
+    email_ever_verified = BooleanField(default=False, editable=False)
     # Email talab qilinmaydi: ota-ona/o'qituvchi yaratgan bola hisobi (bolada pochta yo'q) — `create_child` qo'yadi
     email_exempt = BooleanField(default=False)
     phone_verified = BooleanField(default=False)
@@ -135,6 +137,10 @@ class User(AbstractUser):
             while User.objects.filter(invite_code=code).exists():
                 code = generate_invite_code()
             self.invite_code = code
+        if self.email_verified and not self.email_ever_verified:
+            self.email_ever_verified = True
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = {*kwargs['update_fields'], 'email_ever_verified'}
         super().save(*args, **kwargs)
 
     def __str__(self):

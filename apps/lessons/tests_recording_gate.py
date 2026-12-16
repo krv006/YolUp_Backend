@@ -201,3 +201,31 @@ class LoadGuardTests(GateBase):
             self.assertTrue(transcode.system_busy())
         with patch('apps.lessons.transcode.os.getloadavg', return_value=(0.0, 0, 0)):
             self.assertFalse(transcode.system_busy())
+
+
+class NoChunkReasonTests(GateBase):
+    """Yozuv yaratilmaganda xato matni sababni aytadi (2026-12-09): bo'lak umuman kelmaganmi yoki yig'ilmaganmi."""
+
+    def stale(self, **extra):
+        past = timezone.now() - timedelta(minutes=4)
+        recording = self.recording(name='', status=LessonRecording.Status.PENDING, **extra)
+        LessonRecording.objects.filter(pk=recording.pk).update(ended_at=past, updated_at=past)
+        return recording
+
+    def test_no_chunks_at_all_says_the_screen_was_not_shared(self):
+        recording = self.stale()
+        data = self.info(self.teacher, recording).json()
+        self.assertEqual(data['status'], 'failed')
+        self.assertIn("ekranni ulashmagan", data['error'])
+
+    def test_chunks_that_arrived_are_not_reported_as_missing(self):
+        recording = self.stale(video_file_name='lesson-raw-video.webm')
+        data = self.info(self.teacher, recording).json()
+        self.assertEqual(data['status'], 'failed')
+        self.assertIn("bo'laklari keldi", data['error'])
+        self.assertIn("qayta tiklanadi", data['error'])
+
+    def test_a_recent_lesson_is_not_failed_yet(self):
+        recording = self.recording(name='', status=LessonRecording.Status.PENDING)
+        LessonRecording.objects.filter(pk=recording.pk).update(ended_at=timezone.now())
+        self.assertEqual(self.info(self.teacher, recording).json()['status'], 'pending')

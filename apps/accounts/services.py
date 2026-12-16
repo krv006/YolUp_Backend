@@ -653,10 +653,12 @@ def consume_email_token(token: str, email) -> bool:
 
 
 def email_change_request(*, user: User, email: str, password: str | None = None) -> dict:
-    """Profildagi emailni qo'shish/o'zgartirish: joriy parol + YANGI manzilga kod (tasdiqlanguncha eskisi o'zgarmaydi)."""
+    """Profildagi emailni qo'shish/o'zgartirish: YANGI manzilga kod (tasdiqlanguncha eskisi o'zgarmaydi). Joriy parol
+    akkauntda bir marta ham tasdiqlangan email bo'lgan bo'lsa so'raladi; birinchi marta email qo'shishda shart emas."""
     from . import otp
 
-    _require_current_password(user, password)
+    if user.email_ever_verified:
+        _require_current_password(user, password)
     email = _clean_email_input(email)
     if email_taken(email, exclude=user, verified_only=True):
         raise ValidationError({'email': EMAIL_TAKEN_MESSAGE})
@@ -798,6 +800,7 @@ def request_link(
         parent=parent, student=student,
         defaults={'status': ParentChildLink.Status.PENDING},
     )
+    notify = created
     if not created and link.status == ParentChildLink.Status.DECLINED:
         # rad etilgan so'rovni darhol qayta-qayta yuborib o'quvchini bezovta qilib bo'lmaydi (2026-12-06 audit)
         since = timezone.now() - link.responded_at if link.responded_at else None
@@ -809,8 +812,28 @@ def request_link(
         link.status = ParentChildLink.Status.PENDING
         link.responded_at = None
         link.save(update_fields=['status', 'responded_at'])
+        notify = True
     audit.record(action='link.request', actor=parent, target=link, request=request)
+    if notify:
+        _notify_link_request(link, request=request)
     return link, created
+
+
+def _notify_link_request(link: ParentChildLink, *, request=None) -> None:
+    """O'quvchiga yangi bog'lanish so'rovi haqida xabar. Xato so'rovning o'zini to'xtatmaydi."""
+    from apps.notifications import services as notification_services
+
+    name = _display_name(link.parent)
+    try:
+        notification_services.send_event(
+            sender=link.parent, recipients=[link.student], kind='link.request', link_type='link', link_id=str(link.pk),
+            description=f"{name} sizga bog'lanish so'rovini yubordi.",
+            data={'parent_id': str(link.parent_id), 'link_id': str(link.pk), 'name': name}, request=request,
+        )
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger('apps').exception('link.request bildirishnomasi yuborilmadi')
 
 
 @transaction.atomic

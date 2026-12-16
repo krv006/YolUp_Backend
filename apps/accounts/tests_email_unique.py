@@ -77,7 +77,7 @@ class UniqueEmailTests(EmailCase):
         teacher = make('teach', role=User.Role.TEACHER, email=EMAIL, email_verified=True, link_group=group)
         parent = make('teach_parent', role=User.Role.PARENT, link_group=group)
         self.client.force_authenticate(parent)  # bir odamning ikkinchi akkaunti shu emailni qo'sha oladi
-        resp = self.client.patch('/api/v1/auth/me/', {'email': EMAIL}, format='json')
+        resp = self.client.post('/api/v1/auth/me/email/request/', {'email': EMAIL}, format='json')
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(self.post('register/email/request', {'email': EMAIL}).status_code, 400)  # begona esa yo'q
         teacher.refresh_from_db()
