@@ -299,3 +299,6 @@ recordings/
 
 # macOS
 .DS_Store
+
+# graphify (avtomatik hosil bo'ladi, GitHub'ga chiqmaydi)
+graphify-out/
