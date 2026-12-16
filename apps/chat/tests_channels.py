@@ -104,7 +104,7 @@ class ChannelTests(BaseChatRules):
         self.assertTrue(row['can_comment'])
         # ota-ona ham ro'yxatda ko'radi (faqat kanalni)
         parent_rooms = self.api(self.parent).get('/api/v1/chat/rooms/').json()['results']
-        self.assertEqual([r['id'] for r in parent_rooms], [room_id])
+        self.assertEqual([r['id'] for r in parent_rooms if r['kind'] != 'direct'], [room_id])
 
     def test_owner_manages_members_update_and_delete(self):
         room_id = self.create(student_ids=[str(self.student.id)]).data['id']

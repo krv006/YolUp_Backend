@@ -21,10 +21,11 @@ def _safe(fn, *args):
 
 @receiver(post_save, sender=Enrollment)
 def enrollment_saved(sender, instance, **kwargs):
-    from . import channel_service
+    from . import channel_service, parent_rooms
 
     if instance.status == Enrollment.Status.APPROVED:
         _safe(channel_service.sync_student_joined, instance.course_id, instance.student_id)
+        _safe(parent_rooms.open_for_student, instance.student_id)
     else:
         _safe(channel_service.sync_student_left, instance.course_id, instance.student_id)
 
@@ -38,10 +39,11 @@ def enrollment_deleted(sender, instance, **kwargs):
 
 @receiver(post_save, sender=ParentChildLink)
 def link_saved(sender, instance, **kwargs):
-    from . import channel_service
+    from . import channel_service, parent_rooms
 
     if instance.status == ParentChildLink.Status.APPROVED:
         _safe(channel_service.sync_parent_linked, instance.parent_id, instance.student_id)
+        _safe(parent_rooms.open_for_student, instance.student_id)
     else:
         _safe(channel_service.sync_parent_unlinked, instance.parent_id)
 

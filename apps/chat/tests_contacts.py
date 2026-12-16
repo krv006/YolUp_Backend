@@ -80,7 +80,7 @@ class DirectRulesTests(BaseChatRules):
     def test_parent_requests_only_childs_teachers(self):
         ok = self.api(self.parent).post('/api/v1/chat/rooms/direct/request/', {'teacher': str(self.teacher.id)}, format='json')
         self.assertEqual(ok.status_code, 201, ok.content)
-        self.assertEqual(ok.data['direct_status'], 'pending')
+        self.assertEqual(ok.data['direct_status'], 'active')  # farzand o'qituvchisi bilan xona tasdiqdan keyin ochiq
         no = self.api(self.parent).post('/api/v1/chat/rooms/direct/request/', {'teacher': str(self.other_teacher.id)}, format='json')
         self.assertEqual(no.status_code, 403)
         teachers = self.api(self.parent).get('/api/v1/chat/rooms/teachers/').json()
@@ -105,7 +105,8 @@ class PeopleSearchRulesTests(BaseChatRules):
         return r.json()
 
     def direct(self, teacher, other, status=ChatRoom.DirectStatus.ACTIVE):
-        return ChatRoom.objects.create(kind=ChatRoom.Kind.DIRECT, teacher=teacher, student=other, direct_status=status)
+        return ChatRoom.objects.update_or_create(
+            kind=ChatRoom.Kind.DIRECT, teacher=teacher, student=other, defaults={'direct_status': status})[0]
 
     def test_at_search_is_platform_wide_and_keeps_can_message(self):
         by_name = {row['username']: row for row in self.search(self.student, '@c_')}
@@ -205,9 +206,7 @@ class SpamReportTests(BaseChatRules):
 
     def test_student_and_parent_can_report_too(self):
         self.assertEqual(self.report(self.student, reason='insult').status_code, 201)
-        parent_room = ChatRoom.objects.create(
-            kind=ChatRoom.Kind.DIRECT, teacher=self.teacher, student=self.parent, direct_status=ChatRoom.DirectStatus.ACTIVE,
-        )
+        parent_room = ChatRoom.objects.get(kind=ChatRoom.Kind.DIRECT, teacher=self.teacher, student=self.parent)
         r = self.api(self.parent).post(f'/api/v1/chat/rooms/{parent_room.id}/report/', {'reason': 'other'}, format='json')
         self.assertEqual(r.status_code, 201, r.content)
 

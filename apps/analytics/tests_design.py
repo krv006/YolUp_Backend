@@ -141,12 +141,14 @@ class PeopleSearchTests(ScheduleBase):
         return resp.json()
 
     def direct_room(self, other, status=ChatRoom.DirectStatus.ACTIVE):
-        return ChatRoom.objects.create(kind=ChatRoom.Kind.DIRECT, teacher=self.teacher, student=other, direct_status=status)
+        return ChatRoom.objects.update_or_create(
+            kind=ChatRoom.Kind.DIRECT, teacher=self.teacher, student=other, defaults={'direct_status': status})[0]
 
     def test_name_search_covers_direct_partners_only(self):
         parent = make('p1', User.Role.PARENT, first_name='Aziza')
         ParentChildLink.objects.create(parent=parent, student=self.student, status=ParentChildLink.Status.APPROVED)
         stranger = make('s9', User.Role.STUDENT, first_name='Aziza')  # boshqa guruh o'quvchisi
+        ChatRoom.objects.filter(student=parent).delete()  # bog'lanishda ochilgan xona: bu test suhbatsiz holatni tekshiradi
         self.assertEqual(self.search('Aziza'), [])  # guruhdosh bo'lish yetarli emas: 1:1 suhbat kerak
         student_room = self.direct_room(self.student)
         self.direct_room(parent, ChatRoom.DirectStatus.PENDING)
