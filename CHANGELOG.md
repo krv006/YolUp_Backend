@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-16 | Kuzatuvchi: bog'lanish so'rovi bildirishnomasi (`link.request`), birinchi email parolsiz, farzand o'qituvchilari chatda avtomatik | hali main'da emas | [ochish](changelog/2026-12-16-kuzatuvchi-boglanish-email-chat.md) |
 | 2026-12-12 | Uy vazifasi: bir marta topshirish (`can_submit`, `can_resubmit`), AI izohini tahrirlash (`PATCH .../result/`), "O'qituvchiga yozish" shaxsiy chatga (`POST .../ask-teacher/`) | main | [ochish](changelog/2026-12-12-uy-vazifasi-topshirish-va-izoh.md) |
 | 2026-12-06 | O'qituvchi qo'shgan o'quvchi — taklif (`invitations`), bog'langan akkauntni ajratish, 2FA akkauntga o'tishda kod, telefon/email almashtirishda joriy parol va boshqa qoidalar | main | [ochish](changelog/2026-12-06-xavfsizlik-va-ruxsatlar.md) |
 | 2026-12-06 | Chatda yangi fayl turlari: `.md` (ichida ko'riladi), `.rtf .odt .ods .odp`, `.zip .rar .7z` | main | [ochish](changelog/2026-12-06-chat-yangi-fayl-turlari.md) |

@@ -48,6 +48,8 @@ Shu hodisalar bildirishnomalar ro'yxatiga ham yoziladi (web push va mobil push b
 - O'qituvchi kutayotgan (`pending`) yoki o'zi bloklagan (`blocked`) shaxsiy chatga xabar yuborsa, chat ochiladi (`active`) va xabar yuboriladi. Alohida "qabul qilish" shart emas. Spam chat yopiqligicha qoladi.
 - O'quvchi yoki ota-ona kutayotgan chatga yoza olmaydi (`403`), o'qituvchi javob berishini kutadi.
 
+- Ota-onaning bog'lanishi tasdiqlanganda (yoki farzandi yangi guruhga qabul qilinganda) farzand o'qituvchilari bilan shaxsiy chat **ochiq (`active`) holda avtomatik yaratiladi** va `GET /api/v1/chat/rooms/` da ikkala tomonda ko'rinadi (xabarsiz ham). So'rov yuborish shart emas. Bloklangan yoki spam chat o'zgarmaydi. Avvalgi bog'lanishlar uchun xonalar migratsiyada yaratiladi (2026-12-16).
+
 ## Ruxsat
 
 Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik va amal huquqi tekshiriladi. Ota-ona kurs guruhlari chatini ko'rmaydi: unga shaxsiy chat va farzandi orqali a'zo bo'lgan kanallar ochiq. Nima mumkinligini xona va xabardagi `capabilities` dan o'qing, rolga qarab taxmin qilmang.

@@ -18,6 +18,12 @@ So'rov yuborish, javob berish, bekor qilish, eslatish va uzish.
 
 Bog'lanish maydonlari: `id, parent, student, status, created_at, responded_at, grade, courses_count, last_seen_at, is_online, expires_at, reminded_at`.
 
+## Bildirishnoma
+
+Yangi so'rov (yoki rad etilgandan keyin qayta yuborilgan so'rov) o'quvchiga bildirishnoma sifatida keladi: `kind: "link.request"`, `link_type: "link"`, `link_id` — bog'lanish id, `data: {parent_id, link_id, name}`. Kutilayotgan so'rovni takror yuborish yangi bildirishnoma yaratmaydi (buning uchun `remind/`). O'quvchi ilovasi shu bildirishnomadan tasdiqlash oynasiga o'tkazsin.
+
+Taklif kodi (`FK-XXXX`) har o'quvchida alohida va takrorlanmas; o'quvchi profilida (`GET /api/v1/auth/me/`, `invite_code`) keladi, ilovada o'quvchiga ko'rsating.
+
 ## Qoida
 
 Ota-ona faqat bog'lanishi **tasdiqlangan** farzandining ma'lumotlarini ko'radi.
