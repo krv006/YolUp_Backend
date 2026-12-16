@@ -6,7 +6,7 @@ Joriy email/telefonni kod bilan tasdiqlash va yangisiga almashtirish.
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| POST | `/api/v1/auth/me/email/request/` | kirgan | `{email, password?}`: yangi emailga kod. `password` — faqat tasdiqlangan emailni almashtirishda |
+| POST | `/api/v1/auth/me/email/request/` | kirgan | `{email, password?}`: yangi emailga kod. `password` — `email_password_required: true` bo'lsa |
 | POST | `/api/v1/auth/me/email/confirm/` | kirgan | `{email, code}` |
 | POST | `/api/v1/auth/me/phone/request/` | kirgan | `{phone, password}`: yangi raqamga SMS kod. `password` — joriy parol |
 | POST | `/api/v1/auth/me/phone/confirm/` | kirgan | `{phone, code}` |
@@ -17,7 +17,9 @@ Joriy email/telefonni kod bilan tasdiqlash va yangisiga almashtirish.
 
 ## Eslatma
 
-**Joriy parol:** `me/phone/request/` doim, `me/email/request/` esa faqat **tasdiqlangan** emailni almashtirishda joriy parolni talab qiladi; noto'g'ri yoki yuborilmasa `400`, `details.password`. Birinchi marta email qo'shishda (`email_verified: false`) `password` kerak emas, maydonni ko'rsatmang (2026-12-16). Paroli yo'q akkauntda (faqat Google/Apple) talab qilinmaydi.
+**Joriy parol:** `me/phone/request/` doim talab qiladi. `me/email/request/` esa akkauntda avval tasdiqlangan email bo'lgan bo'lsa talab qiladi (`GET auth/me/` dagi `email_password_required: true`); noto'g'ri yoki yuborilmasa `400`, `details.password`. `false` bo'lsa parol maydonini ko'rsatmang (2026-12-16).
+
+**Profil orqali email o'zgarmaydi (2026-12-16):** `PATCH auth/me/` da boshqa yoki bo'sh `email` yuborilsa `400`, `details.email`. Email faqat `me/email/request/` va `me/email/confirm/` orqali o'zgaradi.
 
 **Telefon faqat kod bilan:** `PATCH /auth/me/` dagi `phone` endi faqat o'qish uchun (yuborilsa e'tiborsiz qoldiriladi). Raqam qo'shish va almashtirish faqat `me/phone/request/` + `me/phone/confirm/` orqali.
 

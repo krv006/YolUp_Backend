@@ -16,14 +16,16 @@
 
 ## 2. Birinchi email qo'shishda parol so'ralmaydi
 
-**Endpointlar:** `POST /api/v1/auth/me/email/request/`
+**Endpointlar:** `POST /api/v1/auth/me/email/request/`, `GET/PATCH /api/v1/auth/me/`
 
-**Nima o'zgardi:** tasdiqlangan emaili yo'q foydalanuvchidan joriy parol so'ralmaydi.
+**Nima o'zgardi:** birinchi marta email qo'shayotgan foydalanuvchidan joriy parol so'ralmaydi. Email profil tahriri orqali
+o'zgartirilmaydi.
 
-**So'rov/javob farqi:** `{email, password?}`. `password` faqat tasdiqlangan emailni almashtirishda kerak.
+**So'rov/javob farqi:** **Buzuvchi o'zgarish.** `auth/me/` javobida yangi `email_password_required` (bool). `PATCH auth/me/`
+da boshqa `email` yuborilsa `400` ("Email faqat tasdiqlash kodi orqali o'zgartiriladi.").
 
-**Frontend nima qiladi:** "Emailingizni qo'shing va tasdiqlang" oynasidan "Joriy parol" maydonini olib tashlasin. Profilda
-tasdiqlangan emailni almashtirishda maydon qoladi.
+**Frontend nima qiladi:** "Joriy parol" maydonini faqat `email_password_required: true` bo'lsa ko'rsatsin; emailni profil
+formasidan `PATCH` bilan yubormasin, kod oqimidan foydalansin.
 
 ## 3. Kuzatuvchi chatlarida farzand o'qituvchilari
 
@@ -35,6 +37,8 @@ so'rov yuborib, o'qituvchi qabul qilishi kerak edi.
 **So'rov/javob farqi:** ro'yxatda xabarsiz, `direct_status: "active"` xonalar paydo bo'ladi (kuzatuvchi va o'qituvchi tomonda).
 
 **Frontend nima qiladi:** bo'sh xonalarni ham ro'yxatda ko'rsatsin.
+
+Bog'lanish bekor qilinsa yoki farzand guruhdan chiqsa, bu suhbatda ikkala tomonda ham `can_write: false` bo'ladi.
 
 ## Tegishli hujjatlar
 
