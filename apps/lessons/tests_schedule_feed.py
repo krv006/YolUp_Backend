@@ -58,7 +58,7 @@ class ScheduleFeedTests(HomeworkBase):
     def test_quiz_without_dates_shows_on_the_day_it_was_given(self):
         bank = services.create_quiz(teacher=self.teacher, topic='X', title='Sanasiz', subject='math', questions=Q)
         services.assign_copy(teacher=self.teacher, quiz=bank, course=self.course)
-        today = self.now.date().isoformat()
+        today = timezone.localdate().isoformat()  # jadval sanalari Toshkent vaqtida
         rows = self.feed(self.teacher, **{'from': today, 'to': today}).json()['results']
         self.assertEqual([row['title'] for row in rows], ['Sanasiz'])
         self.assertIsNone(rows[0]['ends_at'])

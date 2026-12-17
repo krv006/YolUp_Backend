@@ -211,6 +211,32 @@ def _create_question(quiz: Quiz, index: int, q_data: dict, groups: list = ()) ->
     return question
 
 
+def unique_title(*, teacher: User, title: str, topic: str = '', exclude=None) -> str:
+    """O'qituvchining testlari bir xil nom bilan saqlanib qolmasin (2026-12-18): ko'rinadigan nom (`title`, bo'sh bo'lsa
+    `topic`) uning boshqa (asl, nusxa emas) testida bor bo'lsa — oxiriga " (2)", " (3)" ... qo'shiladi. Guruhga berilgan
+    nusxalar asl test nomini saqlaydi, ular hisobga olinmaydi. Nom ham, mavzu ham bo'sh bo'lsa — o'zgarishsiz."""
+    base = (title or '').strip() or (topic or '').strip()
+    if not base:
+        return title
+    rows = Quiz.objects.filter(author=teacher, source_quiz__isnull=True)
+    if exclude is not None:
+        rows = rows.exclude(pk=exclude.pk)
+    taken = set()
+    for row_title, row_topic in rows.values_list('title', 'topic'):
+        name = ((row_title or '').strip() or (row_topic or '').strip()).casefold()
+        if name:
+            taken.add(name)
+    if base.casefold() not in taken:
+        return title
+    number = 2
+    while True:
+        suffix = f' ({number})'
+        candidate = base[: 200 - len(suffix)] + suffix
+        if candidate.casefold() not in taken:
+            return candidate
+        number += 1
+
+
 @transaction.atomic
 def create_quiz(
     *, teacher: User, topic: str, questions: list, course: Course | None = None,
@@ -235,6 +261,7 @@ def create_quiz(
         question_count=len(questions), has_groups=any(q.get('group') is not None for q in questions),
         time_limit_minutes=time_limit_minutes, max_attempts=max_attempts, questions_per_attempt=questions_per_attempt,
     )
+    title = unique_title(teacher=teacher, title=title, topic=topic)
     quiz = Quiz.objects.create(
         course=course, author=teacher, subject=subject, lesson=lesson, topic=topic, title=title,
         description=description, due_at=due_at, opens_at=opens_at, status=status,
@@ -454,6 +481,11 @@ def update_quiz(*, teacher: User, quiz: Quiz, **fields) -> Quiz:
     elif groups is not None:
         sync_groups(quiz, groups)
 
+    if ('title' in fields or 'topic' in fields) and quiz.source_quiz_id is None:
+        new_title = fields.get('title', quiz.title)
+        fixed = unique_title(teacher=teacher, title=new_title, topic=fields.get('topic', quiz.topic), exclude=quiz)
+        if fixed != new_title:
+            fields['title'] = fixed
     for field, value in fields.items():
         setattr(quiz, field, value)
     if fields:

@@ -3,10 +3,13 @@
 Biznes-logika services.py da, ko'rish huquqi selectors.py da, ruxsatlar
 apps.core.permissions registry'sida.
 """
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import APIException, NotFound, ValidationError
@@ -410,17 +413,27 @@ class MeView(generics.RetrieveUpdateAPIView):
 
 
 class SessionListView(APIView):
-    """Faol seanslar: `[{id, device, ip, city, last_active, is_current}]` (`city` — GEOIP_CITY_DB sozlangan bo'lsa, aks holda null)."""
+    """Seanslar (qurilmalar): `[{id, device, ip, city, last_active, is_current, active, revoked_at}]` (`city` — GEOIP_CITY_DB
+    sozlangan bo'lsa, aks holda null). Avval faollari, keyin oxirgi 30 kunda yopilganlari (`active: false`) — "hammasidan
+    chiqarish"dan keyin qurilmalar ro'yxatdan yo'qolmay "faol emas" bo'lib turadi (2026-12-18)."""
 
     permission_classes = [IsAuthenticated]
+    ENDED_DAYS = 30
+    ENDED_LIMIT = 30
 
     def get(self, request):
         current = str((request.auth or {}).get('sid') or '')
-        rows = UserSession.objects.filter(user=request.user, revoked_at__isnull=True)
+        active = list(UserSession.objects.filter(user=request.user, revoked_at__isnull=True))
+        ended = list(
+            UserSession.objects.filter(
+                user=request.user, revoked_at__gte=timezone.now() - timedelta(days=self.ENDED_DAYS),
+            ).order_by('-revoked_at')[: self.ENDED_LIMIT]
+        )
         return Response([{
             'id': str(s.id), 'device': s.device, 'ip': s.ip, 'city': s.city or None,
-            'last_active': s.last_active, 'is_current': str(s.id) == current,
-        } for s in rows])
+            'last_active': s.last_active, 'is_current': s.revoked_at is None and str(s.id) == current,
+            'active': s.revoked_at is None, 'revoked_at': s.revoked_at,
+        } for s in active + ended])
 
 
 class SessionDetailView(APIView):
