@@ -12,6 +12,10 @@ from django.utils import timezone
 from .models import Question, QuestionGroup
 from .tests_question_types import QuizTestBase
 
+import itertools
+
+_NAMES = itertools.count(1)  # o'qituvchida bir xil nomli test bo'lmaydi — har yordamchi testga yangi nom
+
 SINGLE = {'type': 'single', 'points': 2, 'options': [
     {'text': "to'g'ri", 'is_correct': True}, {'text': 'xato', 'is_correct': False}]}
 
@@ -35,7 +39,7 @@ class GroupTestBase(QuizTestBase):
     def create_grouped(self, **extra):
         self.auth(self.teacher_token)
         resp = self.client.post('/api/v1/quizzes/', {
-            'course': self.course_id, 'topic': 'Reading', 'title': 'R1',
+            'course': self.course_id, 'topic': 'Reading', 'title': f'R{next(_NAMES)}',
             'groups': [
                 {'title': 'Passage 1', 'passage': "Birinchi matn parchasi."},
                 {'title': 'Passage 2', 'passage': 'Ikkinchi parcha.'},

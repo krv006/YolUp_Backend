@@ -5,6 +5,10 @@ from apps.accounts.tests import login, register
 
 from .models import Question
 
+import itertools
+
+_NAMES = itertools.count(1)  # o'qituvchida bir xil nomli test bo'lmaydi — har yordamchi testga yangi nom
+
 
 class QuizTestBase(APITestCase):
     def setUp(self):
@@ -32,7 +36,7 @@ class QuizTestBase(APITestCase):
     def make_quiz(self, questions):
         self.auth(self.teacher_token)
         return self.client.post('/api/v1/quizzes/', {
-            'course': self.course_id, 'topic': 'Mavzu', 'title': 'T', 'questions': questions}, format='json')
+            'course': self.course_id, 'topic': 'Mavzu', 'title': f'T{next(_NAMES)}', 'questions': questions}, format='json')
 
     def take(self, quiz_id):
         self.auth(self.child_token)
@@ -229,7 +233,7 @@ class SubjectQuizTests(QuizTestBase):
         self.auth(self.teacher_token)
         payload = {
             'course': None, 'subject': 'chemistry', 'topic': 'Atom tuzilishi',
-            'title': 'Kimyo', 'questions': self.QUESTION,
+            'title': f'Kimyo {next(_NAMES)}', 'questions': self.QUESTION,
         }
         payload.update(extra)
         return self.client.post('/api/v1/quizzes/', payload, format='json')

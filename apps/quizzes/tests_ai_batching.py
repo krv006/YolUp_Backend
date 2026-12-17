@@ -15,6 +15,10 @@ from .models import AiQuizJob
 from .tests_ai_exam import LLM_ON, LONG, completion
 from .tests_question_types import QuizTestBase
 
+import itertools
+
+_NAMES = itertools.count(1)  # o'qituvchida bir xil nomli test bo'lmaydi — har yordamchi testga yangi nom
+
 
 def plan_of(count, *, passage=False, language='Uzbek (Latin script)'):
     block = {'type': 'mcq', 'count': count, 'instruction': 'Tanlang.', 'options': 4, 'points': 1}
@@ -243,7 +247,7 @@ class JobLanguageTests(QuizTestBase):
 
         self.auth(self.teacher_token)
         data = {'file': SimpleUploadedFile('m.txt', (LONG * 5).encode(), content_type='text/plain'), 'topic': 'Bees',
-                'question_count': 10, 'course': str(course.id), **extra}
+                'title': f'Bees {next(_NAMES)}', 'question_count': 10, 'course': str(course.id), **extra}
         response = self.client.post('/api/v1/quizzes/ai-generate/', data, format='multipart')
         self.assertEqual(response.status_code, 202, response.content)
         call_command('sync_ai_quizzes', stdout=io.StringIO())
