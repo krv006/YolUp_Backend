@@ -1,4 +1,4 @@
-# 2026-12-18: test nomi takrorlanmaydi, yopilgan seanslar "Faol emas" bo'lib ko'rinadi
+# 2026-12-18: bir xil nomli test saqlanmaydi, yopilgan seanslar "Faol emas" bo'lib ko'rinadi
 
 **Holat: main.**
 
@@ -6,13 +6,20 @@
 
 **Endpointlar:** `POST /api/v1/quizzes/`, `PATCH /api/v1/quizzes/<id>/`, fayldan import, AI va bankdan test yaratish.
 
-**Nima o'zgardi:** o'qituvchining yangi testi uning boshqa testi bilan bir xil nomda saqlanmaydi. Nom (`title`, bo'sh
-bo'lsa `topic`) band bo'lsa, backend oxiriga ` (2)`, ` (3)` ... qo'shadi. Guruhga berilgan nusxalar asl nomni saqlaydi.
+**Nima o'zgardi:** o'qituvchida bir xil nomli test bo'lmaydi. Nom (`title`, bo'sh bo'lsa `topic`) uning boshqa testida
+bor bo'lsa, test saqlanmaydi va o'qituvchi boshqa nom qo'yishi kerak. Nomga raqam qo'shilmaydi. Katta-kichik harf
+farqlanmaydi. AI testida nom so'rov paytida tekshiriladi; fonda tayyor bo'lgan test nomi band bo'lib qolsa, qoralama
+qoladi va nomi o'zgartirilmaguncha e'lon qilinmaydi. Guruhga berilgan nusxalar asl nomni saqlaydi.
 
-**So'rov/javob farqi:** yangi maydon yo'q. Javobdagi `title` yuborilgandan farq qilishi mumkin (masalan
-`"Nazorat"` -> `"Nazorat (2)"`); mavzusi band, nomi bo'sh test endi `title: "Kasrlar (2)"` bilan qaytadi.
+**So'rov/javob farqi:** band nomda `400`:
 
-**Frontend nima qiladi:** saqlagandan keyin nomni javobdagi `title` dan oling.
+```json
+{"success": false, "error": {"code": "invalid", "message": "«Kamron» nomli test sizda allaqachon bor. Boshqa nom qo'ying.",
+ "details": {"title": "«Kamron» nomli test sizda allaqachon bor. Boshqa nom qo'ying."}}}
+```
+
+**Frontend nima qiladi:** `details.title` xatosini nom maydoni ostida ko'rsating. **Buzuvchi o'zgarish:** avval bir xil
+nom bilan saqlash mumkin edi.
 
 ## 2. Yopilgan seanslar ro'yxatda "Faol emas" bo'lib turadi
 

@@ -15,10 +15,17 @@ Test ro'yxati, yaratish, ko'rish, tahrirlash, e'lon qilish va o'chirish.
 
 ## Test nomi takrorlanmaydi
 
-Bir o'qituvchining testlari bir xil nom bilan saqlanmaydi. Ko'rinadigan nom (`title`, bo'sh bo'lsa `topic`) uning boshqa
-testida bor bo'lsa, backend `title` ga ` (2)`, ` (3)` ... qo'shib saqlaydi (katta-kichik harf farqlanmaydi). Bu yaratishda
-(qo'lda, fayldan import, AI, bankdan) va `PATCH` bilan nom yoki mavzu o'zgarganda ishlaydi. Guruhga berilgan nusxalar asl
-test nomini saqlaydi. Saqlangan nom javobdagi `title` da qaytadi.
+Bir o'qituvchida bir xil nomli test bo'lmaydi. Ko'rinadigan nom (`title`, bo'sh bo'lsa `topic`) uning boshqa testida
+bor bo'lsa, test saqlanmaydi: `400`, `details.title`: "«Nom» nomli test sizda allaqachon bor. Boshqa nom qo'ying."
+Nomga raqam qo'shilmaydi. Katta-kichik harf va chetdagi bo'shliq farqlanmaydi (`Kamron` va `kamron` bir xil,
+`Kamron1` boshqa nom).
+
+- Qo'lda yaratish, fayldan import (`topic` bilan), bankdan yaratish va `PATCH` bilan nom yoki mavzuni o'zgartirishda
+  tekshiriladi.
+- AI test: nom (yoki mavzu) so'rov paytida tekshiriladi. Fonda tayyor bo'lgan test nomi band bo'lib qolsa, test
+  qoralamada qoladi va nomi o'zgartirilmaguncha e'lon qilinmaydi (`publish/` yoki `status: "published"` -> `400`).
+- Guruhga berilgan nusxalar asl test nomini saqlaydi va hisobga olinmaydi.
+- Boshqa o'qituvchining testlari hisobga olinmaydi.
 
 ## Ro'yxatdagi `is_closed`
 

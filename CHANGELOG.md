@@ -6,7 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
-| 2026-12-18 | Test nomi takrorlanmaydi (` (2)` qo'shiladi), yopilgan seanslar `GET /auth/sessions/` da `active: false` bo'lib turadi (buzuvchi) | main | [ochish](changelog/2026-12-18-test-nomi-seanslar-holati.md) |
+| 2026-12-18 | Bir xil nomli test saqlanmaydi (`400` "Boshqa nom qo'ying"), yopilgan seanslar `GET /auth/sessions/` da `active: false` bo'lib turadi (buzuvchi) | main | [ochish](changelog/2026-12-18-test-nomi-seanslar-holati.md) |
 | 2026-12-16 | Kuzatuvchi: bog'lanish so'rovi bildirishnomasi (`link.request`), birinchi email parolsiz, farzand o'qituvchilari chatda avtomatik | hali main'da emas | [ochish](changelog/2026-12-16-kuzatuvchi-boglanish-email-chat.md) |
 | 2026-12-12 | Uy vazifasi: bir marta topshirish (`can_submit`, `can_resubmit`), AI izohini tahrirlash (`PATCH .../result/`), "O'qituvchiga yozish" shaxsiy chatga (`POST .../ask-teacher/`) | main | [ochish](changelog/2026-12-12-uy-vazifasi-topshirish-va-izoh.md) |
 | 2026-12-06 | O'qituvchi qo'shgan o'quvchi — taklif (`invitations`), bog'langan akkauntni ajratish, 2FA akkauntga o'tishda kod, telefon/email almashtirishda joriy parol va boshqa qoidalar | main | [ochish](changelog/2026-12-06-xavfsizlik-va-ruxsatlar.md) |
