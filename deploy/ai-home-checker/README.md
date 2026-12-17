@@ -6,7 +6,9 @@ kutadigan shaklga keltiradi, yuboradi va natijani olib keladi. Xizmat ishlamasa 
 o'qituvchiga qo'lda baholashga tushadi. **Yakuniy bahoni doim o'qituvchi tasdiqlaydi.**
 
 - Repo: `RJalol/AI-home-checker-multi-model-qwen-gemini-` Versiya **`CHECKER_COMMIT`** faylida qotirilgan
-  (hozir `561ed25`, 2026-12-09: byudjet to'sig'i, `QWEN_BASE_URL`, har bir AI chaqiruvi sarfi logi, audit tuzatishlari).
+  (hozir `28eeff4`, 2026-12-17: `561ed25` + tejash — Gemini router, Gemini band bo'lsa kutib qayta urinish,
+  to'g'ri javobga qisqa izoh; RJalol repo'sida PR #12, merge bo'lgach merge commit'ga o'tkaziladi).
+  Tejash sozlamasi serverdagi `.env` da: `HWCHECKER_MEDIUM_THINKING=off`.
   Serverda kod shu commit'da turadi; versiyani o'zgartirish faqat shu fayl orqali.
 - Serverda: `/var/www/ai-home-checker` (kod + `.env`), compose: shu papkadagi `docker-compose.ai.yml`.
 - Tashqariga port ochilmagan: xizmatga faqat backend ichki Docker tarmog'i orqali (`http://checker-api:8000`) murojaat qiladi.
