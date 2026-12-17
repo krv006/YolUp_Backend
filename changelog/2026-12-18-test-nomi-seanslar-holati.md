@@ -1,0 +1,54 @@
+# 2026-12-18: test nomi takrorlanmaydi, yopilgan seanslar "Faol emas" bo'lib ko'rinadi
+
+**Holat: main.**
+
+## 1. Test nomi takrorlanmaydi
+
+**Endpointlar:** `POST /api/v1/quizzes/`, `PATCH /api/v1/quizzes/<id>/`, fayldan import, AI va bankdan test yaratish.
+
+**Nima o'zgardi:** o'qituvchining yangi testi uning boshqa testi bilan bir xil nomda saqlanmaydi. Nom (`title`, bo'sh
+bo'lsa `topic`) band bo'lsa, backend oxiriga ` (2)`, ` (3)` ... qo'shadi. Guruhga berilgan nusxalar asl nomni saqlaydi.
+
+**So'rov/javob farqi:** yangi maydon yo'q. Javobdagi `title` yuborilgandan farq qilishi mumkin (masalan
+`"Nazorat"` -> `"Nazorat (2)"`); mavzusi band, nomi bo'sh test endi `title: "Kasrlar (2)"` bilan qaytadi.
+
+**Frontend nima qiladi:** saqlagandan keyin nomni javobdagi `title` dan oling.
+
+## 2. Yopilgan seanslar ro'yxatda "Faol emas" bo'lib turadi
+
+**Endpointlar:** `GET /api/v1/auth/sessions/`.
+
+**Nima o'zgardi:** "Boshqa qurilmalardan chiqish" (`POST /api/v1/auth/sessions/logout-others/`), bitta seansni yopish
+yoki chiqishdan keyin qurilma ro'yxatdan yo'qolmaydi: 30 kun davomida yopilgan holatda ko'rinadi. Avval faqat ochiq
+seanslar qaytardi.
+
+**So'rov/javob farqi:** har qatorda yangi `active: bool` va `revoked_at` (yopilgan vaqt yoki `null`). Avval ochiq
+seanslar, keyin yopilganlar keladi.
+
+```json
+[
+  {"id": "...", "device": "Chrome · Windows", "last_active": "...", "is_current": true, "active": true, "revoked_at": null},
+  {"id": "...", "device": "Chrome · SM-A546B", "last_active": "...", "is_current": false, "active": false, "revoked_at": "2026-12-18T10:00:00+05:00"}
+]
+```
+
+**Frontend nima qiladi:** `active: false` qatorni "Faol emas" deb ko'rsating va unda "Chiqarish" tugmasini yashiring.
+**Buzuvchi o'zgarish:** ro'yxatdagi hamma qatorni ochiq deb hisoblaydigan eski mijoz yopilgan qurilmalarni ham ochiq
+ko'rsatadi (ularni `DELETE` qilish `404`).
+
+## 3. Sanalar Toshkent vaqtida
+
+**Endpointlar:** dars jadvali yaratish (`start_date`).
+
+**Nima o'zgardi:** "boshlanish sanasi o'tgan bo'lmasin" tekshiruvi Toshkent sanasi bilan solishtiradi. Avval tun
+00:00-05:00 oralig'ida kechagi sana ham qabul qilinardi.
+
+**So'rov/javob farqi:** yo'q.
+
+**Frontend nima qiladi:** hech narsa.
+
+## Tegishli hujjatlar
+
+- [Faol seanslar](../api/auth/seanslar.md)
+- [Testlar](../api/quizzes/testlar.md)
+- [CHANGELOG indeksi](../CHANGELOG.md)

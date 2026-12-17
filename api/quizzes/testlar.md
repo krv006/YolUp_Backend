@@ -13,6 +13,13 @@ Test ro'yxati, yaratish, ko'rish, tahrirlash, e'lon qilish va o'chirish.
 | DELETE | `/api/v1/quizzes/<id>/` | `quiz.create` | |
 | POST | `/api/v1/quizzes/<id>/publish/` | `quiz.create` | E'lon qilish; kamida 1 ta savol kerak |
 
+## Test nomi takrorlanmaydi
+
+Bir o'qituvchining testlari bir xil nom bilan saqlanmaydi. Ko'rinadigan nom (`title`, bo'sh bo'lsa `topic`) uning boshqa
+testida bor bo'lsa, backend `title` ga ` (2)`, ` (3)` ... qo'shib saqlaydi (katta-kichik harf farqlanmaydi). Bu yaratishda
+(qo'lda, fayldan import, AI, bankdan) va `PATCH` bilan nom yoki mavzu o'zgarganda ishlaydi. Guruhga berilgan nusxalar asl
+test nomini saqlaydi. Saqlangan nom javobdagi `title` da qaytadi.
+
 ## Ro'yxatdagi `is_closed`
 
 Har bir testda `is_closed`: muddat (`due_at`) o'tgan va test endi yechilmaydi. O'quvchida muddatdan oldin boshlangan, hali tugamagan vaqtli urinish bo'lsa `false`. O'qituvchi va boshqa rollarda faqat muddatga qaraydi. Batafsil: [Testni yechish](yechish.md).
