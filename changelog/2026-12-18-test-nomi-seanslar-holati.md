@@ -38,7 +38,7 @@ ko'rsatadi (ularni `DELETE` qilish `404`).
 
 ## 3. Sanalar Toshkent vaqtida
 
-**Endpointlar:** dars jadvali yaratish (`start_date`).
+**Endpointlar:** `POST /api/v1/courses/<id>/schedule/` (`start_date`).
 
 **Nima o'zgardi:** "boshlanish sanasi o'tgan bo'lmasin" tekshiruvi Toshkent sanasi bilan solishtiradi. Avval tun
 00:00-05:00 oralig'ida kechagi sana ham qabul qilinardi.
