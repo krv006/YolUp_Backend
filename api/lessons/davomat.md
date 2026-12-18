@@ -9,6 +9,7 @@ O'quvchi faqat guruhga **qabul qilingandan keyin** o'tgan darslar bo'yicha hisob
 - `GET /courses/<id>/attendance/summary/`: har o'quvchining `attendance_percent` maxraji shu o'quvchiga tegishli darslar soni; umumiy `attendance_percent` ham shundan hisoblanadi. `lesson_count` guruhdagi barcha tugagan darslar sonini ko'rsatishda davom etadi.
 - Dars kartasidagi o'quvchilar soni va davomat foizi ham shu qoida bilan: dars paytida guruhda bo'lmagan o'quvchi sanalmaydi.
 - Eski yozilganlar uchun qabul vaqti sifatida yozilish sanasi olinadi.
+- Shu qoida HAMMA davomat ko'rsatkichida bir xil: o'qituvchi dashboardi va tahlili (`GET /analytics/me/`, `GET /dashboard/teacher/`), o'quvchining o'z tahlili (`lessons_attended`, `lessons_missed`, `attendance_rate_month`) va ota-ona uchun farzand tahlili (`GET /analytics/child/<id>/summary/`, `/analytics/children/summary/`). Bir o'quvchi uchun turli ekranlarda raqam farq qilmaydi.
 
 ## Endpointlar
 
