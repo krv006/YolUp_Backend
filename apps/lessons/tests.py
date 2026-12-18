@@ -26,7 +26,8 @@ class CourseLessonFlowTests(APITestCase):
         self.course_id = self.client.post(
             '/api/v1/courses/', {'title': 'Algebra', 'subject': 'math'}
         ).json()['id']
-        starts_at = (timezone.now() + timedelta(days=1)).isoformat()
+        # Darsni boshlab bo'ladigan oyna (30 daqiqa) ichida: sanasi kelmagan darsni boshlab bo'lmaydi (2026-12-18)
+        starts_at = (timezone.now() + timedelta(minutes=10)).isoformat()
         self.lesson_id = self.client.post('/api/v1/lessons/', {
             'course': self.course_id, 'title': 'Dars 1',
             'starts_at': starts_at, 'duration_min': 45,
@@ -190,7 +191,7 @@ class CourseLessonFlowTests(APITestCase):
         now = timezone.localtime(timezone.now())
         end_of_day = now.replace(hour=23, minute=59, second=0, microsecond=0)
         later_today = Lesson.objects.create(
-            course=course, starts_at=min(now + timedelta(hours=1), end_of_day),
+            course=course, starts_at=min(now + timedelta(minutes=20), end_of_day),
             duration_min=45, status=Lesson.Status.SCHEDULED,
         )
         self.auth(self.teacher_token)

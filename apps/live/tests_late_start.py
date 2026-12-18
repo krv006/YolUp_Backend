@@ -68,8 +68,11 @@ class LateStartTests(APITestCase):
         cancelled = self.lesson(status=Lesson.Status.CANCELLED)
         self.assertEqual(self.token(self.teacher, cancelled).status_code, 400)
 
-    def test_early_start_of_a_future_lesson_still_works(self):
-        lesson = self.lesson(starts_at=self.now + timedelta(days=1))
+    def test_far_future_lesson_cannot_be_started_but_a_near_one_can(self):
+        """2026-12-18: sanasi kelmagan darsni oldindan boshlab bo'lmaydi (30 daqiqagacha oldin mumkin)."""
+        far = self.lesson(starts_at=self.now + timedelta(days=1))
+        self.assertEqual(self.token(self.teacher, far).status_code, 400)
+        lesson = self.lesson(starts_at=self.now + timedelta(minutes=20))
         self.assertEqual(self.token(self.teacher, lesson).status_code, 200)
         lesson.refresh_from_db()
         self.assertEqual(lesson.status, Lesson.Status.LIVE)
@@ -88,7 +91,7 @@ class LateStartTests(APITestCase):
 
     def test_student_waits_for_the_teacher_whatever_the_scheduled_time(self):
         """2026-11-15: o'quvchi faqat dars boshlangach kiradi — bugun, kelajak yoki o'tgan kun rejasi bo'lishidan qat'i nazar."""
-        for delta in (timedelta(minutes=-30), timedelta(minutes=30), timedelta(days=1), timedelta(days=-2)):
+        for delta in (timedelta(minutes=-30), timedelta(minutes=20), timedelta(days=-2)):
             lesson = self.lesson(starts_at=self.now + delta)
             response = self.token(self.student, lesson)
             self.assertEqual(response.status_code, 400, delta)

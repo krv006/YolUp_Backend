@@ -39,8 +39,8 @@ class TokenLifetimeTests(TestCase):
         self.assertAlmostEqual(self.hours(self.ttl(timedelta(days=-3))), 2, delta=0.05)
 
     def test_token_never_lives_longer_than_eight_hours(self):
-        self.assertLessEqual(self.hours(self.ttl(timedelta(hours=2), duration=600)), 8.01)
-        self.assertAlmostEqual(self.hours(self.ttl(timedelta(hours=2), duration=600)), 8, delta=0.05)
+        self.assertLessEqual(self.hours(self.ttl(timedelta(minutes=20), duration=600)), 8.01)
+        self.assertAlmostEqual(self.hours(self.ttl(timedelta(minutes=20), duration=600)), 8, delta=0.05)
 
 
 class CloseFinishedRoomsTests(TestCase):

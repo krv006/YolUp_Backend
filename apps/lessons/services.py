@@ -809,6 +809,10 @@ def auto_finish_expired_lessons(*, now=None) -> int:
             # OSILIB QOLGAN darslarni tozalash uchun, hali davom etayotgan
             # (rejalashtirilgandan uzoqroq cho'zilgan) darsni to'xtatmasin.
             ends_at = lesson.live_started_at + timedelta(minutes=lesson.duration_min + 30)
+            if lesson.first_live_at:
+                # Mutlaq chegara (2026-12-18): o'qituvchi qayta kirib `live_started_at`ni yangilayversa ham dars birinchi
+                # boshlanganidan duration + 3 soatdan oshib "Dars ketmoqda" bo'lib qolmaydi.
+                ends_at = min(ends_at, lesson.first_live_at + timedelta(minutes=lesson.duration_min + 180))
         else:
             # Hech qachon jonli bo'lmagan (lekin nima uchundir LIVE holatda
             # qolib ketgan) eski yozuvlar uchun zaxira — eski xatti-harakat.

@@ -1,8 +1,10 @@
 import mimetypes
+import re
 from pathlib import Path
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Count, Exists, OuterRef, Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -204,7 +206,7 @@ def _recording_exists(lesson_ref, viewer_is_teacher: bool):
     return Exists(qs)
 
 
-def lesson_folders(*, user: User, course_id) -> dict:
+def lesson_folders(*, user: User, course_id, month: str | None = None) -> dict:
     """Guruhdagi darslar: `file_count`, `has_recording`, `has_board` (+ darssiz fayllar "Umumiy" papkasi).
     O'quvchi/ota-ona faqat mazmuni bor (fayl, tayyor yozuv yoki doska) darslarni ko'radi; o'qituvchi hammasini (yuklash uchun)."""
     course = get_course(course_id)
@@ -221,7 +223,22 @@ def lesson_folders(*, user: User, course_id) -> dict:
     )
     if not is_owner:
         lessons = lessons.filter(Q(file_count__gt=0) | Q(has_recording=True) | Q(has_board=True))
+    lessons = list(lessons)
+    # Oyma-oy (2026-12-18): `months` — hamma oylar xulosasi (yangidan eskiga), `month=YYYY-MM` — faqat shu oy darslari.
+    # Oy chegarasi foydalanuvchi vaqt mintaqasida (Asia/Tashkent) hisoblanadi, UTC'da emas.
+    months: dict = {}
+    for lesson in lessons:
+        key = timezone.localtime(lesson.starts_at).strftime('%Y-%m')
+        row = months.setdefault(key, {'month': key, 'lesson_count': 0, 'video_count': 0, 'file_count': 0})
+        row['lesson_count'] += 1
+        row['video_count'] += int(bool(lesson.has_recording))
+        row['file_count'] += lesson.file_count + int(bool(lesson.has_recording)) + int(bool(lesson.has_board))
+    if month:
+        if not re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])', month):
+            raise ValidationError({'month': _("Oy 'YYYY-MM' ko'rinishida bo'lishi kerak.")})
+        lessons = [lesson for lesson in lessons if timezone.localtime(lesson.starts_at).strftime('%Y-%m') == month]
     return {
+        'months': list(months.values()),
         'course': {'id': str(course.id), 'title': course.title, 'kind': course.kind},
         'general': {
             # `available` — "Umumiy" papka faqat o'qituvchiga ochiq (o'quvchi/ota-onaga `false`, soni 0)
