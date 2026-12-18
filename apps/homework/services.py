@@ -551,7 +551,7 @@ def _notify_new_assignment(assignment: Assignment) -> None:
         send_notification(
             sender=assignment.course.teacher, description=description,
             target_type=Notification.Target.USER, user_id=student.id,
-            link_type='assignment', link_id=str(assignment.id),
+            link_type='assignment', link_id=str(assignment.id), kind='new_assignment',
         )
 
 
@@ -1166,7 +1166,7 @@ def set_assignment_audience(*, teacher: User, assignment_id, student_ids) -> dic
         for student in newly:
             transaction.on_commit(lambda student=student: send_notification(
                 sender=a.course.teacher, description=description, target_type=Notification.Target.USER,
-                user_id=student.id, link_type='assignment', link_id=str(a.id),
+                user_id=student.id, link_type='assignment', link_id=str(a.id), kind='new_assignment',
             ))
     return assignment_audience(teacher=teacher, assignment_id=assignment_id)
 
@@ -1289,36 +1289,39 @@ def submit(*, student: User, assignment_id, upload, extra_uploads=(), comment: s
                 'size': item.size / 1024 / 1024, 'max_mb': rules.MAX_FILE_SIZE_MB,
             }})
 
-    # Bir marta topshiriladi (2026-12-12): har topshiriq AI tekshiruviga ketadi, cheksiz qayta topshirish AI limitini yeydi.
-    # Yangi topshiriq faqat o'qituvchi qayta topshirishni so'raganda (yoki oldingisi texnik xato bilan tugaganda) qabul qilinadi.
-    if not can_submit(student, a):
-        raise ValidationError({'detail': _(
-            "Bu vazifani allaqachon topshirgansiz. Qayta topshirish faqat o'qituvchi so'raganda mumkin."
-        )})
+    # Bir vazifaga parallel topshirish (ikki marta bosish) ketma-ket bajariladi: vazifa qatori qulflanadi va shart qayta tekshiriladi
+    with transaction.atomic():
+        Assignment.objects.select_for_update().filter(pk=a.pk).first()
+        # Bir marta topshiriladi (2026-12-12): har topshiriq AI tekshiruviga ketadi, cheksiz qayta topshirish AI limitini yeydi.
+        # Yangi topshiriq faqat o'qituvchi qayta topshirishni so'raganda (yoki oldingisi texnik xato bilan tugaganda) qabul qilinadi.
+        if not can_submit(student, a):
+            raise ValidationError({'detail': _(
+                "Bu vazifani allaqachon topshirgansiz. Qayta topshirish faqat o'qituvchi so'raganda mumkin."
+            )})
 
-    hour_ago = timezone.now() - timedelta(hours=1)
-    recent = Submission.objects.filter(student=student, created_at__gte=hour_ago)
-    if recent.filter(assignment=a).count() >= MAX_SUBMITS_PER_ASSIGNMENT_HOUR:
-        raise ValidationError({'file': _(
-            "Bu vazifaga soatiga %(n)s martadan ko'p topshirib bo'lmaydi. Birozdan keyin urinib ko'ring."
-        ) % {'n': MAX_SUBMITS_PER_ASSIGNMENT_HOUR}})
-    if recent.count() >= MAX_SUBMITS_PER_HOUR:
-        raise ValidationError({'file': _(
-            "Soatiga %(n)s tadan ko'p fayl topshirib bo'lmaydi. Birozdan keyin urinib ko'ring."
-        ) % {'n': MAX_SUBMITS_PER_HOUR}})
+        hour_ago = timezone.now() - timedelta(hours=1)
+        recent = Submission.objects.filter(student=student, created_at__gte=hour_ago)
+        if recent.filter(assignment=a).count() >= MAX_SUBMITS_PER_ASSIGNMENT_HOUR:
+            raise ValidationError({'file': _(
+                "Bu vazifaga soatiga %(n)s martadan ko'p topshirib bo'lmaydi. Birozdan keyin urinib ko'ring."
+            ) % {'n': MAX_SUBMITS_PER_ASSIGNMENT_HOUR}})
+        if recent.count() >= MAX_SUBMITS_PER_HOUR:
+            raise ValidationError({'file': _(
+                "Soatiga %(n)s tadan ko'p fayl topshirib bo'lmaydi. Birozdan keyin urinib ko'ring."
+            ) % {'n': MAX_SUBMITS_PER_HOUR}})
 
-    submission = Submission.objects.create(
-        assignment=a,
-        student=student,
-        file=upload if upload is not None else '',
-        original_name=(upload.name or 'homework')[:255] if upload is not None else '',
-        comment=(comment or '').replace('\x00', '').strip()[:MAX_SUBMISSION_COMMENT],  # NUL belgisi Postgresda 500 beradi
-        status=Submission.Status.PENDING_REVIEW,
-    )
-    for order, extra in enumerate(extra_uploads, start=1):
-        SubmissionFile.objects.create(
-            submission=submission, file=extra, original_name=(extra.name or 'file')[:255], size=extra.size, order=order,
+        submission = Submission.objects.create(
+            assignment=a,
+            student=student,
+            file=upload if upload is not None else '',
+            original_name=(upload.name or 'homework')[:255] if upload is not None else '',
+            comment=(comment or '').replace('\x00', '').strip()[:MAX_SUBMISSION_COMMENT],  # NUL belgisi Postgresda 500 beradi
+            status=Submission.Status.PENDING_REVIEW,
         )
+        for order, extra in enumerate(extra_uploads, start=1):
+            SubmissionFile.objects.create(
+                submission=submission, file=extra, original_name=(extra.name or 'file')[:255], size=extra.size, order=order,
+            )
     if has_questions:
         return _finish_question_submission(submission, a, parsed_answers)
     has_work = bool(submission.file or extra_uploads or submission.comment)  # fayl yoki izohga yozilgan matnli javob
@@ -1441,6 +1444,23 @@ def _notify_reviewed(submission: Submission, teacher: User, updated: bool) -> No
         )
     except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
         logger.warning('homework_reviewed bildirishnomasi yuborilmadi', exc_info=True)
+    if submission.share_with_parent:  # o'qituvchi "ota-onaga ko'rsatish"ni o'chirmagan bo'lsa ota-ona ham biladi
+        try:
+            from apps.accounts.models import ParentChildLink
+            from apps.notifications.services import send_event
+
+            parents = list(User.objects.filter(
+                is_active=True, child_links__student_id=submission.student_id, child_links__status=ParentChildLink.Status.APPROVED,
+            ).distinct())
+            if parents:
+                send_event(
+                    sender=teacher, recipients=parents, kind='homework_reviewed',
+                    description=f'{_student_label(submission.student)}: «{assignment.title}» vazifasi natijasi {verb}.',
+                    data={'student_id': str(submission.student_id), 'submission_id': str(submission.id)},
+                    link_type='submission', link_id=str(submission.id),
+                )
+        except Exception:  # noqa: BLE001
+            logger.warning('homework_reviewed ota-onaga yuborilmadi', exc_info=True)
 
 
 def get_submission(*, user: User, submission_id) -> dict:

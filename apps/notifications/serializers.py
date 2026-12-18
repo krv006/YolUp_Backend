@@ -16,6 +16,8 @@ def category_of(kind: str, link_type: str = '') -> str:
     kind = kind or ''
     if kind in CATEGORIES:
         return kind
+    if kind == 'new_quiz':
+        return 'assignment'
     if kind == 'homework_submitted':
         return 'submission'  # link_type=assignment bo'lsa ham: bu o'qituvchiga "topshirdi" xabari
     if kind == 'enrollment.requested':
@@ -36,7 +38,8 @@ CATEGORY_TITLES = {
     'member_joined': "Qo'shilish so'rovi", 'mention': 'Sizni eslatishdi', 'payment': "To'lov", 'announcement': "E'lon",
 }
 KIND_TITLES = {
-    'homework_pending_review': 'Tekshiruv kutmoqda', 'homework_submitted': 'Vazifa topshirildi',
+    'homework_pending_review': 'Tekshiruv kutmoqda', 'new_assignment': 'Yangi vazifa', 'new_quiz': 'Yangi test',
+    'link.approved': "Bog'lanish tasdiqlandi", 'enrollment.removed': 'Guruhdan chiqarildingiz', 'homework_submitted': 'Vazifa topshirildi',
     'enrollment.requested': "Qo'shilish so'rovi", 'lesson.scheduled': 'Yangi dars', 'homework_reviewed': 'Yangi baho',
     'homework_resubmit': 'Qayta topshirish', 'homework_reminder': 'Vazifa eslatmasi',
     'ai_quiz_ready': 'AI test tayyor', 'ai_quiz_failed': 'AI test yaratilmadi',

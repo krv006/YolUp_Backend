@@ -863,11 +863,30 @@ def respond_link(*, student: User, link_id, action: str, request=None) -> Parent
     audit.record(action=f'link.{action}', actor=student, target=link, request=request)
     if action == 'decline':
         _notify_link_revoked(link, by=student, previous=previous, request=request)
+    elif previous != ParentChildLink.Status.APPROVED:
+        _notify_link_approved(link, request=request)
     return link
 
 
 def _display_name(user: User) -> str:
     return (f'{user.first_name} {user.last_name}'.strip()) or user.username
+
+
+def _notify_link_approved(link: ParentChildLink, *, request=None) -> None:
+    """Ota-onaga: "X bog'lanish so'rovingizni tasdiqladi" (avval jim edi: ota-ona tasdiq bo'lganini bilmasdi)."""
+    from apps.notifications import services as notification_services
+
+    name = _display_name(link.student)
+    try:
+        notification_services.send_event(
+            sender=link.student, recipients=[link.parent], kind='link.approved',
+            description=f"{name} bog'lanish so'rovingizni tasdiqladi.",
+            data={'student_id': str(link.student_id), 'parent_id': str(link.parent_id), 'name': name}, request=request,
+        )
+    except Exception:  # noqa: BLE001
+        import logging
+
+        logging.getLogger('apps').exception('link.approved bildirishnomasi yuborilmadi')
 
 
 def _notify_link_revoked(link: ParentChildLink, *, by: User, previous: str, request=None) -> None:
@@ -1703,7 +1722,7 @@ def link_account_with_password(*, current_user: User, username: str, password: s
     return target
 
 
-def logout(*, user: User, refresh_token: str | None = None, device_id: str | None = None, request=None) -> None:
+def logout(*, user: User, refresh_token: str | None = None, device_id: str | None = None, sid: str | None = None, request=None) -> None:
     """Chiqish — berilgan refresh token bekor qilinadi (blacklist), qayta
     ishlatib bo'lmaydi. Access token o'z muddati tugaguncha amal qiladi
     (JWT'ning odatiy xatti-harakati); boshqa qurilmalardagi sessiyalarga
@@ -1724,6 +1743,11 @@ def logout(*, user: User, refresh_token: str | None = None, device_id: str | Non
         except Exception:  # noqa: BLE001 — chiqish baribir davom etadi, lekin token blacklist'ga tushmagani ko'rinsin
             import logging
             logging.getLogger('apps').exception('logout: refresh token blacklist qilinmadi (user %s)', user.pk)
+
+    if sid:  # so'rovdagi access tokenning seansi: refresh berilmagan yoki eskirgan (aylantirilgan) bo'lsa ham chiqish seansni yopadi
+        from . import sessions
+
+        sessions.revoke_by_sid(user, sid)
 
     if device_id:
         from apps.notifications.services import remove_push_device

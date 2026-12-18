@@ -769,3 +769,25 @@ msgstr "{n} new lessons were added to «{course}» (first: {time})."
 #: apps/lessons/services.py
 msgid "Bu yopiq guruh: unga faqat taklif havolasi orqali qo'shilish mumkin."
 msgstr "This is a closed group: you can join only through an invite link."
+
+#: apps/core
+#, python-format
+msgid "Siz «%(title)s» guruhidan chiqarildingiz."
+msgstr "You were removed from «%(title)s»."
+
+#: apps/core
+msgid "Matnda yaroqsiz belgi (NUL) bor."
+msgstr "The text contains an invalid (NUL) character."
+
+#: apps/core
+msgid "Topilmadi."
+msgstr "Not found."
+
+#: apps/lessons/services.py
+#, python-format
+msgid "%(student)s «%(title)s» guruhiga qabul qilindi."
+msgstr "%(student)s was accepted into «%(title)s»."
+
+#: apps/lessons/views.py
+msgid "Faqat darsda qatnashgan o'quvchi darsni baholay oladi."
+msgstr "Only a student who attended the lesson can rate it."

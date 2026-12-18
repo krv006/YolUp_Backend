@@ -61,6 +61,7 @@ MIDDLEWARE = [
     # shunga qarab tarjima qilinadi. Django hujjatidagi tavsiya joylashuv:
     # Session'dan keyin, Common'dan oldin.
     'django.middleware.locale.LocaleMiddleware',
+    'apps.core.middleware.NullCharMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',

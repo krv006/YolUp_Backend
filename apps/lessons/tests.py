@@ -328,6 +328,13 @@ class CourseLessonFlowTests(APITestCase):
         }, format='json')
         self.assertEqual(resp.status_code, 400)
 
+    def mark_attended(self, lesson_id):
+        """Baholash faqat darsda qatnashgan o'quvchiga mumkin (2026-12-18): sinovdagi bola darsga kirgan deb belgilanadi."""
+        from django.utils import timezone
+
+        from apps.lessons.models import Attendance
+        Attendance.objects.get_or_create(lesson_id=lesson_id, student_id=self.child_id, defaults={'joined_at': timezone.now()})
+
     def test_rate_finished_lesson(self):
         self.auth(self.parent_token)
         self.client.post(f'/api/v1/courses/{self.course_id}/enroll/', {'student_id': self.child_id})
@@ -336,6 +343,7 @@ class CourseLessonFlowTests(APITestCase):
         self.client.post(f'/api/v1/lessons/{self.lesson_id}/finish/')
 
         self.auth(self.child_token)
+        self.mark_attended(self.lesson_id)
         resp = self.client.post(f'/api/v1/lessons/{self.lesson_id}/rate/', {'stars': 5, 'description': 'Zo\'r!'})
         self.assertEqual(resp.status_code, 201)
 
@@ -348,6 +356,7 @@ class CourseLessonFlowTests(APITestCase):
         self.client.post(f'/api/v1/courses/{self.course_id}/enroll/', {'student_id': self.child_id})
         self.approve_all_requests()
         self.auth(self.child_token)
+        self.mark_attended(self.lesson_id)
         resp = self.client.post(f'/api/v1/lessons/{self.lesson_id}/rate/', {'stars': 4})
         self.assertEqual(resp.status_code, 400)
 
@@ -378,6 +387,7 @@ class CourseLessonFlowTests(APITestCase):
         self.client.post(f'/api/v1/lessons/{self.lesson_id}/finish/')
 
         self.auth(self.child_token)
+        self.mark_attended(self.lesson_id)
         self.client.post(f'/api/v1/lessons/{self.lesson_id}/rate/', {'stars': 5})
 
         self.assertTrue(Attendance.objects.filter(lesson_id=self.lesson_id).exists())
@@ -428,7 +438,10 @@ class CourseLessonFlowTests(APITestCase):
         self.client.post(f'/api/v1/lessons/{lesson2_id}/finish/')
 
         self.auth(self.child_token)
+        self.mark_attended(self.lesson_id)
         self.client.post(f'/api/v1/lessons/{self.lesson_id}/rate/', {'stars': 5})
+        self.mark_attended(lesson2_id)
+        self.mark_attended(lesson2_id)
         self.client.post(f'/api/v1/lessons/{lesson2_id}/rate/', {'stars': 3})
 
         self.auth(self.teacher_token)
@@ -455,6 +468,7 @@ class CourseLessonFlowTests(APITestCase):
         self.auth(self.teacher_token)
         self.client.post(f'/api/v1/lessons/{self.lesson_id}/finish/')
         self.auth(self.child_token)
+        self.mark_attended(self.lesson_id)
         self.client.post(f'/api/v1/lessons/{self.lesson_id}/rate/', {'stars': 5})
 
         self.auth(admin_token)
@@ -477,6 +491,7 @@ class CourseLessonFlowTests(APITestCase):
         self.auth(self.teacher_token)
         self.client.post(f'/api/v1/lessons/{self.lesson_id}/finish/')
         self.auth(self.child_token)
+        self.mark_attended(self.lesson_id)
         self.client.post(f'/api/v1/lessons/{self.lesson_id}/rate/', {'stars': 4, 'description': 'Yaxshi dars edi'})
 
         self.auth(self.teacher_token)
@@ -508,6 +523,7 @@ class CourseLessonFlowTests(APITestCase):
         self.auth(self.teacher_token)
         self.client.post(f'/api/v1/lessons/{self.lesson_id}/finish/')
         self.auth(self.child_token)
+        self.mark_attended(self.lesson_id)
         self.client.post(f'/api/v1/lessons/{self.lesson_id}/rate/', {'stars': 5})
 
         teacher_id = User.objects.get(username='t1').id
@@ -536,6 +552,7 @@ class CourseLessonFlowTests(APITestCase):
         self.auth(self.teacher_token)
         self.client.post(f'/api/v1/lessons/{self.lesson_id}/finish/')
         self.auth(self.child_token)
+        self.mark_attended(self.lesson_id)
         self.client.post(f'/api/v1/lessons/{self.lesson_id}/rate/', {'stars': 2, 'description': "Zerikarli o'tdi"})
 
         teacher_id = User.objects.get(username='t1').id

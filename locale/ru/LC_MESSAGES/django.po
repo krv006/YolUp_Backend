@@ -769,3 +769,25 @@ msgstr "В группу «{course}» добавлено новых уроков:
 #: apps/lessons/services.py
 msgid "Bu yopiq guruh: unga faqat taklif havolasi orqali qo'shilish mumkin."
 msgstr "Это закрытая группа: присоединиться можно только по пригласительной ссылке."
+
+#: apps/core
+#, python-format
+msgid "Siz «%(title)s» guruhidan chiqarildingiz."
+msgstr "Вы исключены из группы «%(title)s»."
+
+#: apps/core
+msgid "Matnda yaroqsiz belgi (NUL) bor."
+msgstr "В тексте есть недопустимый символ (NUL)."
+
+#: apps/core
+msgid "Topilmadi."
+msgstr "Не найдено."
+
+#: apps/lessons/services.py
+#, python-format
+msgid "%(student)s «%(title)s» guruhiga qabul qilindi."
+msgstr "%(student)s принят(а) в группу «%(title)s»."
+
+#: apps/lessons/views.py
+msgid "Faqat darsda qatnashgan o'quvchi darsni baholay oladi."
+msgstr "Оценить урок может только ученик, присутствовавший на нём."
