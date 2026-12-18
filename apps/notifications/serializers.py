@@ -16,13 +16,17 @@ def category_of(kind: str, link_type: str = '') -> str:
     kind = kind or ''
     if kind in CATEGORIES:
         return kind
+    if kind == 'homework_submitted':
+        return 'submission'  # link_type=assignment bo'lsa ham: bu o'qituvchiga "topshirdi" xabari
+    if kind == 'enrollment.requested':
+        return 'member_joined'
     if kind.startswith(('new_assignment', 'deadline')) or link_type == 'assignment':
         return 'assignment'
     if kind.startswith('homework_') or link_type == 'submission':
         return 'submission'
     if kind.startswith('payment'):
         return 'payment'
-    if kind == 'lesson.finished':
+    if kind in ('lesson.finished', 'lesson.scheduled'):
         return 'lesson_reminder'
     return 'announcement'
 
@@ -32,7 +36,8 @@ CATEGORY_TITLES = {
     'member_joined': "Qo'shilish so'rovi", 'mention': 'Sizni eslatishdi', 'payment': "To'lov", 'announcement': "E'lon",
 }
 KIND_TITLES = {
-    'homework_pending_review': 'Tekshiruv kutmoqda', 'homework_reviewed': 'Yangi baho',
+    'homework_pending_review': 'Tekshiruv kutmoqda', 'homework_submitted': 'Vazifa topshirildi',
+    'enrollment.requested': "Qo'shilish so'rovi", 'lesson.scheduled': 'Yangi dars', 'homework_reviewed': 'Yangi baho',
     'homework_resubmit': 'Qayta topshirish', 'homework_reminder': 'Vazifa eslatmasi',
     'ai_quiz_ready': 'AI test tayyor', 'ai_quiz_failed': 'AI test yaratilmadi',
     'lesson_cancelled': 'Dars bekor qilindi', 'lesson.finished': 'Dars tugadi', 'lesson_invite': 'Darsga taklif', 'exam_scheduled': 'Imtihon belgilandi',
