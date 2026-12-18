@@ -93,6 +93,13 @@ def notify_new_lessons(*, teacher: User, lessons: list, request=None) -> None:
     (o'qituvchi tanlasa), shuning uchun u ikki marta yuborilmaydi. Xato dars yaratishni to'xtatmaydi."""
     if not lessons:
         return
+    by_course: dict = {}
+    for lesson in lessons:  # ommaviy yaratishda darslar turli guruhlarniki bo'lishi mumkin: har guruh o'z o'quvchilariga
+        by_course.setdefault(lesson.course_id, []).append(lesson)
+    if len(by_course) > 1:
+        for group in by_course.values():
+            notify_new_lessons(teacher=teacher, lessons=group, request=request)
+        return
     try:
         from apps.notifications.services import send_event
 

@@ -264,3 +264,10 @@ class NotifyPreferencesTests(APITestCase):
         self.assertEqual((user.notify_messages, user.notify_email), (False, True))
         locked = self.client.patch('/api/v1/auth/me/', {'two_factor_enabled': True}, format='json')
         self.assertFalse(locked.json()['two_factor_enabled'])  # 2FA faqat SMS tasdiqlash orqali yoqiladi
+
+
+class TwoFactorChallengeTtlTests(APITestCase):
+    def test_challenge_lives_ten_minutes_regardless_of_code_ttl(self):
+        from apps.accounts import services
+
+        self.assertEqual(services.TWO_FACTOR_CHALLENGE_TTL, 600)

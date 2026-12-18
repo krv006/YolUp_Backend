@@ -454,7 +454,7 @@ def two_factor_challenge(user: User) -> dict:
 
     challenge = secrets.token_urlsafe(24)
     otp.issue(scope='2fa-login', phone=user.phone or '', payload={'user': str(user.id)})
-    cache.set(f'2fa:challenge:{challenge}', str(user.id), otp.CODE_TTL * 5)
+    cache.set(f'2fa:challenge:{challenge}', str(user.id), TWO_FACTOR_CHALLENGE_TTL)  # 10 daqiqa (kod muddati 5 daqiqa bo'lgani bilan challenge uzaymasin)
     return {
         'two_factor_required': True, 'challenge_token': challenge, 'expires_in': otp.CODE_TTL,
         'retry_after': otp.RETRY_AFTER, 'phone_hint': otp.sms.mask_phone(user.phone or ''),
@@ -527,6 +527,7 @@ def verify_phone(*, user: User, code: str, request=None) -> dict:
 
 
 PHONE_TOKEN_TTL = 30 * 60
+TWO_FACTOR_CHALLENGE_TTL = 600  # 2FA challenge muddati kod muddatidan (5 daqiqa) mustaqil
 
 
 def _clean_phone_input(phone) -> str:
