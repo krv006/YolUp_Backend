@@ -4,6 +4,7 @@ Ro'yxatdan o'tish, kirish, profil, xavfsizlik, ota-ona va farzand, akkauntlar.
 
 | Fayl | Nimani qamraydi |
 |---|---|
+| [kodni-qayta-tasdiqlash.md](kodni-qayta-tasdiqlash.md) | Tasdiqlash kodi muddati (5 daqiqa) va javob yo'qolganda o'sha kod bilan qayta tasdiqlash. |
 | [royxatdan-otish.md](royxatdan-otish.md) | Ro'yxatdan o'tish. Yangi akkaunt ochish: forma sozlamalari, telefon va email kodi, login bandligi. |
 | [kirish.md](kirish.md) | Kirish (login). Login yoki email va parol bilan kirish, ikki bosqichli himoyaning ikkinchi qadami. |
 | [ijtimoiy-kirish.md](ijtimoiy-kirish.md) | Google va Apple orqali kirish. Provayderdan olingan `id_token` bilan kirish yoki ro'yxatdan o'tish. |

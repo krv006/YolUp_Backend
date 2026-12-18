@@ -4,6 +4,8 @@ Yangi akkaunt ochish: forma sozlamalari, telefon va email kodi, login bandligi.
 
 ## Endpointlar
 
+Kod 5 daqiqa amal qiladi (`expires_in: 300`); tasdiqlash javobi yo'qolsa o'sha kod bilan qayta urinish mumkin: [kodni qayta tasdiqlash](kodni-qayta-tasdiqlash.md).
+
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | POST | `/api/v1/auth/register/` | hammaga | `{username (@ belgisisiz), password, role: teacher\|parent\|student, first_name, last_name, phone, phone_token?, email?, email_token?}` -> `201` foydalanuvchi + `access`, `refresh` |

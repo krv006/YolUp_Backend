@@ -15,6 +15,10 @@ AI taklif qilgan bahoni o'qituvchi tasdiqlaydi (faqat test savollaridan iborat v
 
 Tasdiqlangan (`done`) natijani ham tuzatish mumkin: o'quvchiga "natija yangilandi" xabari boradi. Bahoni `grade_value` (1-5) bilan ko'rsating ([maydonlar](topshiriqlar.md)).
 
+## Baholash tugmasi: `can_review`
+
+O'qituvchi payload'ida `can_review` (bool) keladi. `true` bo'lsa (`pending_review` yoki `done`) "Tasdiqlash / baho qo'yish" tugmasini yoqing: AI taklif qilgan bahoni (`ai_grade_value`) `review/` ga `grade_value` sifatida yuborsangiz tasdiqlanadi. `false` bo'lsa (AI hali tekshirmoqda: `ai_state: checking`, yoki o'quvchi qayta topshirishi kutilmoqda) tugmani o'chirib, sababini ko'rsating. Tekshirilayotgan topshiriq baholanmaydi.
+
 ## Xatolar
 
 | HTTP | Qachon |
@@ -27,6 +31,7 @@ Tasdiqlangan (`done`) natijani ham tuzatish mumkin: o'quvchiga "natija yangiland
 ## Bog'liq hujjatlar
 
 - [AI izohini tahrirlash](ai-izohni-tahrirlash.md)
+- [Topshirish hodisasi](topshirish-hodisasi.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)

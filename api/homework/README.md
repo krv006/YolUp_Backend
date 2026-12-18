@@ -12,6 +12,7 @@ AI taklif qilgan bahoni o'qituvchi tasdiqlaydi (faqat test savollaridan iborat v
 | [doskada-ishlash.md](doskada-ishlash.md) | Vazifani doskada bajarish. O'quvchi javobni doska sahifalarida yozib topshiradi. |
 | [diqqat-nazorati.md](diqqat-nazorati.md) | Vazifa bajarishda diqqat nazorati. Sahifadan chiqish va qaytish hodisalari. |
 | [topshiriqlar.md](topshiriqlar.md) | Topshiriq natijasi. Bitta topshiriqni va yuborilgan faylni olish; holatlar va maydonlar. |
+| [topshirish-hodisasi.md](topshirish-hodisasi.md) | Vazifa topshirilganda o'qituvchiga `homework_submitted` hodisasi. |
 | [baholash.md](baholash.md) | Baholash va qayta topshirishga qaytarish. O'qituvchi bahoni tasdiqlaydi yoki qayta topshirishni so'raydi. |
 | [ai-izohni-tahrirlash.md](ai-izohni-tahrirlash.md) | AI izohini tahrirlash. O'qituvchi AI yozgan tahlil, xatolar va xulosani tuzatadi. |
 | [oqituvchiga-yozish.md](oqituvchiga-yozish.md) | O'qituvchiga yozish. O'quvchi topshiriq bo'yicha savolini o'qituvchining shaxsiy chatiga yuboradi. |

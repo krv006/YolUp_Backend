@@ -19,6 +19,8 @@ Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik 
 
 Xona maydonlari: `id, kind (course | direct | channel), course, direct_status, image, announcement_only, announcement_mode, can_write, can_comment, capabilities, description, members_count, course_ids, courses, course_kind, unpaid_count, overdue_count, title, last_message, unread, unread_count, first_unread_message_id, other_user, live_lesson, is_pinned, is_muted, pinned_message, pinned_messages, last_read_message_id, has_unread_mention, online_count, updated_at`.
 
+`members_count` kanal va kurs guruhida keladi (o'qituvchi + a'zolar), shaxsiy chatda `null`. `online_count` shu ro'yxatdan hisoblanadi, shuning uchun `online_count <= members_count`.
+
 ## Xatolar
 
 | HTTP | Qachon |

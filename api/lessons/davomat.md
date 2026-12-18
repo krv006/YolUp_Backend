@@ -2,6 +2,14 @@
 
 Davomat yozuvlari, o'qituvchi izohi va guruh bo'yicha xulosa.
 
+## Guruhga keyin qo'shilgan o'quvchi
+
+O'quvchi faqat guruhga **qabul qilingandan keyin** o'tgan darslar bo'yicha hisoblanadi. Qabul qilinishidan oldingi darslar uning "kelmadi"siga yozilmaydi.
+
+- `GET /courses/<id>/attendance/summary/`: har o'quvchining `attendance_percent` maxraji shu o'quvchiga tegishli darslar soni; umumiy `attendance_percent` ham shundan hisoblanadi. `lesson_count` guruhdagi barcha tugagan darslar sonini ko'rsatishda davom etadi.
+- Dars kartasidagi o'quvchilar soni va davomat foizi ham shu qoida bilan: dars paytida guruhda bo'lmagan o'quvchi sanalmaydi.
+- Eski yozilganlar uchun qabul vaqti sifatida yozilish sanasi olinadi.
+
 ## Endpointlar
 
 | Method | Yo'l | Kim | So'rov va javob |
