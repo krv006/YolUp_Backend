@@ -91,6 +91,9 @@ def _compute_join_delay_ms() -> int:
     return ((position - 1) // _JOIN_QUEUE_BATCH_SIZE) * _JOIN_QUEUE_BATCH_INTERVAL_MS
 
 
+EARLY_START_WINDOW = timedelta(minutes=30)  # o'qituvchi darsni rejalashtirilgan vaqtdan ko'pi bilan shuncha oldin boshlay oladi
+
+
 TOKEN_AFTER_END = timedelta(hours=2)   # dars rejalashtirilgan vaqtidan keyin ham token shuncha amal qiladi (cho'zilgan dars uchun zaxira)
 TOKEN_MAX_TTL = timedelta(hours=8)
 
@@ -131,6 +134,11 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
     # havolada ham ishlaydi); frontend o'quvchi tugmasini ham `status == 'live'` ga qarab yoqadi.
     if not is_teacher and lesson.status != Lesson.Status.LIVE:
         raise ValidationError(_("Dars hali boshlanmagan. O'qituvchi boshlagandan keyin kira olasiz."))
+
+    # Sanasi/vaqti kelmagan darsni o'qituvchi oldindan boshlay olmaydi (2026-12-18): aks holda dars "jonli" bo'lib jadvalda
+    # va o'quvchilarda noto'g'ri ko'rinardi. Kuni o'tib ketgan darsni boshlash (kechikib) avvalgidek mumkin.
+    if is_teacher and lesson.status == Lesson.Status.SCHEDULED and lesson.starts_at - timezone.now() > EARLY_START_WINDOW:
+        raise ValidationError(_("Dars vaqti hali kelmagan. Darsni boshlanishiga 30 daqiqa qolganda boshlay olasiz."))
 
     # KRITIK XATO (2026-09-05 topilgan, ikki ishtirokchi bilan haqiqiy sinovda):
     # `can_publish_sources=[]` (bo'sh ro'yxat) LiveKit'da "cheklov YO'Q, hamma
@@ -175,8 +183,8 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
 
     if is_teacher and lesson.status == Lesson.Status.SCHEDULED:
         lesson.status = Lesson.Status.LIVE
-        lesson.live_started_at = timezone.now()
-        lesson.save(update_fields=['status', 'live_started_at'])
+        lesson.live_started_at = lesson.first_live_at = timezone.now()
+        lesson.save(update_fields=['status', 'live_started_at', 'first_live_at'])
         # Guruh chatga "jonli dars boshlandi" signali (Telegram uslubidagi
         # guruh video chat chizig'i). Xato bo'lsa ham darsga kirish to'xtamasin.
         try:

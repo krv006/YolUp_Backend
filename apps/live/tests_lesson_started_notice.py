@@ -29,7 +29,7 @@ class LessonStartedNoticeTests(APITestCase):
         Enrollment.objects.create(course=self.course, student=self.waiting, status=Enrollment.Status.PENDING)
         # 16:00 dagi dars, o'qituvchi 1 soat oldin kiradi
         self.lesson = Lesson.objects.create(course=self.course, title='Present Perfect',
-                                            starts_at=timezone.now() + timedelta(hours=1), duration_min=120)
+                                            starts_at=timezone.now() + timedelta(minutes=20), duration_min=120)
 
     def token(self, user):
         client = APIClient()

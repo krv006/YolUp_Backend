@@ -746,3 +746,22 @@ msgstr "Email can only be changed with a confirmation code."
 #, python-format
 msgid "«%(name)s» nomli test sizda allaqachon bor. Boshqa nom qo'ying."
 msgstr "You already have a test named «%(name)s». Please choose another name."
+
+#: apps/lessons/services.py
+msgid " (ota-onasi orqali)"
+msgstr " (via parent)"
+
+#: apps/lessons/services.py
+#, python-format
+msgid "%(student)s «%(title)s» guruhiga qo'shilish so'rovini yubordi%(by)s."
+msgstr "%(student)s sent a request to join «%(title)s»%(by)s."
+
+#: apps/lessons/services.py
+#, python-brace-format
+msgid "«{course}» guruhiga yangi dars qo'shildi: {time}."
+msgstr "A new lesson was added to «{course}»: {time}."
+
+#: apps/lessons/services.py
+#, python-brace-format
+msgid "«{course}» guruhiga {n} ta yangi dars qo'shildi (birinchisi {time})."
+msgstr "{n} new lessons were added to «{course}» (first: {time})."

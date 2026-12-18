@@ -557,12 +557,17 @@ def register_phone_verify(*, phone: str, code: str) -> dict:
     from . import otp
 
     phone = _clean_phone_input(phone)
+    again = otp.recall(scope='register-phone', ident=phone, code=code)  # javob yo'qolib, o'sha kod qayta yuborildi
+    if again is not None:
+        return again
     payload = otp.check(scope='register-phone', phone=phone, code=code)
     if payload.get('phone') != normalize_phone(phone):
         raise ValidationError({'detail': _("Kod noto'g'ri yoki muddati o'tgan")})
     token = secrets.token_urlsafe(24)
     cache.set(f'phone-token:{token}', normalize_phone(phone), PHONE_TOKEN_TTL)
-    return {'phone_token': token, 'expires_in': PHONE_TOKEN_TTL}
+    result = {'phone_token': token, 'expires_in': PHONE_TOKEN_TTL}
+    otp.remember(scope='register-phone', ident=phone, code=code, result=result)
+    return result
 
 
 def consume_phone_token(token: str, phone) -> bool:
@@ -633,12 +638,17 @@ def register_email_verify(*, email: str, code: str) -> dict:
     from . import otp
 
     email = _clean_email_input(email)
+    again = otp.recall(scope='register-email', ident=email, code=code)  # javob yo'qolib, o'sha kod qayta yuborildi
+    if again is not None:
+        return again
     payload = otp.check_email(scope='register-email', email=email, code=code)
     if payload.get('email') != email:
         raise ValidationError({'detail': _("Kod noto'g'ri yoki muddati o'tgan")})
     token = secrets.token_urlsafe(24)
     cache.set(f'email-token:{token}', email, EMAIL_TOKEN_TTL)
-    return {'email_token': token, 'expires_in': EMAIL_TOKEN_TTL}
+    result = {'email_token': token, 'expires_in': EMAIL_TOKEN_TTL}
+    otp.remember(scope='register-email', ident=email, code=code, result=result)
+    return result
 
 
 def consume_email_token(token: str, email) -> bool:

@@ -422,7 +422,8 @@ class ChatRoomSerializer(serializers.ModelSerializer):
         return obj.course.kind if obj.kind == ChatRoom.Kind.COURSE and obj.course_id else None
 
     def get_members_count(self, obj) -> int | None:
-        return len(selectors.member_ids(obj)) if obj.kind == ChatRoom.Kind.CHANNEL else None
+        # Kanal va kurs guruhi: o'qituvchi + a'zolar (`online_count` ham shu ro'yxatdan hisoblanadi, shuning uchun onlayn <= a'zolar)
+        return len(selectors.member_ids(obj)) if obj.kind in (ChatRoom.Kind.CHANNEL, ChatRoom.Kind.COURSE) else None
 
     def get_capabilities(self, obj) -> dict:
         """Xona darajasidagi huquqlar: yozish, qadash, e'lon rejimini o'zgartirish va boshqalarning xabarini hamma uchun o'chirish."""

@@ -92,12 +92,13 @@ class CourseFoldersView(APIView):
 
 
 class CourseLessonFoldersView(APIView):
-    """`GET /materials/courses/<id>/lessons/` — darslar: `file_count`, `has_recording`, `has_board` (+ `general.file_count`)."""
+    """`GET /materials/courses/<id>/lessons/[?month=YYYY-MM]` — darslar: `file_count`, `has_recording`, `has_board` (+ `general.file_count`);
+    `months` — oylar xulosasi (oyma-oy ro'yxat uchun), `month` berilsa `lessons` faqat shu oyniki."""
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request, course_id):
-        return Response(services.lesson_folders(user=request.user, course_id=course_id))
+        return Response(services.lesson_folders(user=request.user, course_id=course_id, month=request.query_params.get('month')))
 
 
 class LessonFolderView(APIView):

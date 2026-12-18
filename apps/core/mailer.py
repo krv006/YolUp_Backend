@@ -54,7 +54,7 @@ _CODE_COPY = {
 _DEFAULT_COPY = ('Darsga qaytishingizdan xursandmiz!', "YolUp hisobingizga kirish uchun quyidagi {n} xonali tasdiqlash kodini kiriting.")
 
 
-def code_email(code: str, *, purpose: str = '', minutes: int = 2) -> tuple:
+def code_email(code: str, *, purpose: str = '', minutes: int = 5) -> tuple:
     """(mavzu, oddiy matn, HTML) — tasdiqlash kodi xati (hamma email kodlari shu orqali). `purpose` — OTP `scope`.
     Kod mavzuning boshida: Gmail/iPhone undan o'zining "Kodni nusxalash" tugmasini chiqaradi; xatda kod bitta belgilanadigan matn."""
     from django.template.loader import render_to_string

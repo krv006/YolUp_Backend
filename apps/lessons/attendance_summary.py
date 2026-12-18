@@ -69,6 +69,15 @@ def course_summary(*, course, viewer: User, range_key: str = 'all', now=None) ->
         lessons = lessons.filter(starts_at__gte=first)
     lessons = list(lessons)
     students = _students_for(course, viewer)
+    # O'quvchi faqat guruhga qabul qilingandan KEYIN o'tgan darslar bo'yicha hisoblanadi (oldingilari uchun "kelmadi" emas)
+    since = {
+        e.student_id: e.member_since
+        for e in Enrollment.objects.filter(course=course, student__in=students, status=Enrollment.Status.APPROVED)
+    }
+
+    def eligible(student_id) -> list:
+        joined = since.get(student_id)
+        return [x for x in lessons if joined is None or (x.live_started_at or x.starts_at) >= joined]
 
     attendance = {
         (a.student_id, a.lesson_id): a
@@ -80,10 +89,11 @@ def course_summary(*, course, viewer: User, range_key: str = 'all', now=None) ->
     for event in FocusEvent.objects.filter(lesson__in=lessons, student__in=students).order_by('created_at'):
         events.setdefault((event.student_id, event.lesson_id), []).append(event)
 
-    rows, totals = [], {'attended': 0, 'present': 0.0, 'focused': 0.0, 'exits': 0}
+    rows, totals = [], {'attended': 0, 'present': 0.0, 'focused': 0.0, 'exits': 0, 'possible': 0}
     for student in students:
         attended, present, focused, exits = 0, 0.0, 0.0, 0
-        for lesson in lessons:
+        own = eligible(student.id)
+        for lesson in own:
             record = attendance.get((student.id, lesson.id))
             if record is None:
                 continue
@@ -96,18 +106,19 @@ def course_summary(*, course, viewer: User, range_key: str = 'all', now=None) ->
             exits += sum(1 for e in events.get((student.id, lesson.id), []) if e.kind == FocusEvent.Kind.EXIT)
         rows.append({
             'id': str(student.id), 'name': _name(student),
-            'attendance_percent': _percent(attended, len(lessons)) if lessons else 0,
+            'attendance_percent': _percent(attended, len(own)) if own else 0,
             'focus_percent': _percent(focused, present),
             'attended_count': attended,
             # tanlangan davrdagi barcha tugagan darslar bo'yicha oynadan chiqishlar jami
             'focus_exits': exits,
         })
         totals['attended'] += attended
+        totals['possible'] += len(own)
         totals['present'] += present
         totals['focused'] += focused
         totals['exits'] += exits
     return {
-        'attendance_percent': _percent(totals['attended'], len(students) * len(lessons)) if lessons and students else 0,
+        'attendance_percent': _percent(totals['attended'], totals['possible']) if totals['possible'] else 0,
         'focus_percent': _percent(totals['focused'], totals['present']),
         'lesson_count': len(lessons),
         'focus_exits': totals['exits'],

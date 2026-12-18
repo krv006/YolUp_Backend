@@ -20,6 +20,7 @@ from django.db.models import (
     UniqueConstraint,
     UUIDField,
 )
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import SoftDeleteModel, TimeStampedUUIDModel
@@ -117,11 +118,26 @@ class Enrollment(TimeStampedUUIDModel):
     # O'qituvchi TAKLIFI (2026-12-06 audit): o'qituvchi notanish o'quvchini qo'shsa yozuv PENDING bo'ladi va o'quvchi yoki
     # tasdiqlangan ota-onasi qabul qilguncha guruhga kirmaydi. NULL — o'quvchining o'zi so'ragan (yoki eski yozuv).
     invited_by = ForeignKey(settings.AUTH_USER_MODEL, SET_NULL, null=True, blank=True, related_name='+')
+    # Guruhga HAQIQATDA qabul qilingan payt (APPROVED bo'lgan lahza). Davomat faqat shundan keyingi darslar bo'yicha hisoblanadi:
+    # dars tugagandan keyin qo'shilgan o'quvchi o'sha dars uchun "kelmadi" bo'lmaydi. NULL (eski yozuvlar) — `created_at` ishlatiladi.
+    joined_at = DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
             UniqueConstraint(fields=['course', 'student'], name='unique_course_student'),
         ]
+
+    def save(self, *args, **kwargs):
+        if self.status == self.Status.APPROVED and self.joined_at is None:
+            self.joined_at = timezone.now()
+            fields = kwargs.get('update_fields')
+            if fields is not None:
+                kwargs['update_fields'] = {*fields, 'joined_at'}
+        super().save(*args, **kwargs)
+
+    @property
+    def member_since(self):
+        return self.joined_at or self.created_at
 
     def __str__(self):
         return f'{self.student.username} @ {self.course.title} [{self.status}]'
@@ -149,6 +165,9 @@ class Lesson(TimeStampedUUIDModel, SoftDeleteModel):
     # shundan hisoblaydi, aks holda kech boshlangan dars darhol "tugagan"
     # deb topilib, hali davom etayotgan safar o'rtada uzilib qolardi.
     live_started_at = DateTimeField(null=True, blank=True)
+    # Birinchi marta LIVE bo'lgan payt — HECH QACHON yangilanmaydi (`live_started_at` o'qituvchi qayta kirganda yangilanadi);
+    # avto-yakunlash shu bo'yicha mutlaq chegara qo'yadi (2026-12-18)
+    first_live_at = DateTimeField(null=True, blank=True)
     # O'qituvchi darsga kirgach tanlagan: yozuv tayyor bo'lganda guruhga tushsinmi (None — hali so'ralmagan/tanlanmagan)
     post_recording = BooleanField(null=True, blank=True)
     # Ochiq rejim (2026-11-10, speaking club): yoqilganda barcha o'quvchilar (hozirgi va keyin kirganlar) so'rovsiz mikrofon/kamera

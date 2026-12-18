@@ -25,7 +25,9 @@ class AttendanceSummaryTests(APITestCase):
         self.bobur = make('bobur', User.Role.STUDENT, first_name='Bobur')
         self.pending = make('kutadi', User.Role.STUDENT)
         for student, state in ((self.aziza, 'approved'), (self.bobur, 'approved'), (self.pending, 'pending')):
-            Enrollment.objects.create(course=self.course, student=student, status=state)
+            Enrollment.objects.create(
+                course=self.course, student=student, status=state, joined_at=timezone.now() - timedelta(days=365),
+            )
         self.now = timezone.now()
         # 3 ta tugagan dars (bittasi 40 kun oldin), 1 ta rejalashtirilgan
         self.old = self.lesson(days_ago=40)
@@ -172,3 +174,47 @@ class FocusExitsCountTests(AttendanceSummaryTests):
         self.assertEqual(recent_a['focus_exits'], 3)
         self.assertEqual(recent_b['focus_exits'], 0)
         self.assertIsNone(lesson_row(self.aziza)[0]['focus_exits'])
+
+
+class LateJoinerAttendanceTests(APITestCase):
+    """Guruhga dars tugagandan KEYIN qo'shilgan o'quvchi o'sha dars uchun "kelmadi" hisoblanmaydi (APK sinovi, T-22)."""
+
+    def setUp(self):
+        self.teacher = make('t_late', User.Role.TEACHER)
+        self.course = Course.objects.create(teacher=self.teacher, title='Geometriya')
+        self.now = timezone.now()
+        self.early = Lesson.objects.create(
+            course=self.course, starts_at=self.now - timedelta(days=3), duration_min=60, status=Lesson.Status.FINISHED,
+        )
+        self.late = Lesson.objects.create(
+            course=self.course, starts_at=self.now - timedelta(hours=2), duration_min=60, status=Lesson.Status.FINISHED,
+        )
+        self.newcomer = make('newcomer', User.Role.STUDENT, first_name='Yangi')
+        self.veteran = make('veteran', User.Role.STUDENT, first_name='Eski')
+        Enrollment.objects.create(course=self.course, student=self.veteran, status='approved', joined_at=self.now - timedelta(days=10))
+        # yangi o'quvchi birinchi darsdan keyin, ikkinchisidan oldin qabul qilingan
+        Enrollment.objects.create(course=self.course, student=self.newcomer, status='approved', joined_at=self.now - timedelta(days=1))
+        self.url = f'/api/v1/courses/{self.course.id}/attendance/summary/'
+
+    def test_lessons_before_joining_are_not_counted_as_absence(self):
+        Attendance.objects.create(lesson=self.late, student=self.newcomer, joined_at=self.late.starts_at)
+        self.client.force_authenticate(self.teacher)
+        body = self.client.get(self.url).json()
+        rows = {row['name']: row for row in body['students']}
+        self.assertEqual((rows['Yangi']['attendance_percent'], rows['Yangi']['attended_count']), (100, 1))
+        self.assertEqual(rows['Eski']['attendance_percent'], 0)
+        self.assertEqual(body['attendance_percent'], round(1 * 100 / 3))  # 1 qatnashuv / (2 eski + 1 yangi)
+
+    def test_student_who_joined_after_every_lesson_has_zero_not_failed(self):
+        Enrollment.objects.filter(student=self.newcomer).update(joined_at=self.now)
+        self.client.force_authenticate(self.teacher)
+        row = next(r for r in self.client.get(self.url).json()['students'] if r['name'] == 'Yangi')
+        self.assertEqual((row['attendance_percent'], row['attended_count']), (0, 0))
+
+    def test_lesson_card_counts_only_students_present_at_that_time(self):
+        self.client.force_authenticate(self.teacher)
+        rows = self.client.get(f'/api/v1/lessons/?course={self.course.id}').json()
+        rows = rows['results'] if isinstance(rows, dict) else rows
+        by_id = {row['id']: row for row in rows}
+        self.assertEqual(by_id[str(self.early.id)]['students_count'], 1)  # faqat eski o'quvchi
+        self.assertEqual(by_id[str(self.late.id)]['students_count'], 2)

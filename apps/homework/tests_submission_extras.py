@@ -86,6 +86,18 @@ class AssignmentExtrasTests(HomeworkBase):
             self.submit(self.assignment())
         ai.assert_called_once()
 
+    def test_teacher_is_told_at_once_when_the_ai_starts_checking(self):
+        """AI tekshirayotgan paytda ham o'qituvchining ochiq ekrani (0/1) yangilansin: `homework_submitted` hodisasi (D13)."""
+        from unittest import mock
+
+        from apps.notifications.models import NotificationRecipient
+
+        with mock.patch('apps.homework.services._start_ai_check', return_value=True):
+            self.submit(self.assignment())
+        kinds = list(NotificationRecipient.objects.filter(user=self.teacher).values_list('notification__kind', flat=True))
+        self.assertIn('homework_submitted', kinds)
+        self.assertNotIn('homework_pending_review', kinds)  # baholash kerak xabari AI tugagach keladi
+
     def test_attachment_size_and_lesson_start_are_returned(self):
         lesson = Lesson.objects.create(course=self.course, title='Present Perfect', starts_at=timezone.now(), status=Lesson.Status.FINISHED)
         resp = self.api(self.teacher).post('/api/v1/homework/assignments/', {
@@ -142,6 +154,25 @@ class TextOnlySubmissionTests(HomeworkBase):
         self.assertEqual(self.api(self.teacher).get(f'/api/v1/homework/submissions/{sub_id}/file/').status_code, 404)
         reviewed = self.review(sub_id, {'overall_score': 80})
         self.assertEqual(reviewed.status_code, 200, reviewed.content)
+
+
+class CanReviewTests(HomeworkBase):
+    """O'qituvchi payload'ida `can_review`: AI bahosini tasdiqlash tugmasi qachon yonishi (APK sinovi, D12)."""
+
+    def test_can_review_follows_the_status_the_review_endpoint_accepts(self):
+        aid = self.assignment()
+        sub = Submission.objects.get(pk=self.submit(aid).data['id'])
+        for status, expected in (
+            (Submission.Status.PENDING_REVIEW, True), (Submission.Status.DONE, True),
+            (Submission.Status.CHECKING, False), (Submission.Status.RESUBMIT_REQUESTED, False),
+        ):
+            Submission.objects.filter(pk=sub.pk).update(status=status)
+            data = self.api(self.teacher).get(f'/api/v1/homework/submissions/{sub.id}/').data
+            self.assertEqual(data['can_review'], expected, status)
+        Submission.objects.filter(pk=sub.pk).update(status=Submission.Status.PENDING_REVIEW, ai_overall_score=20)
+        self.assertEqual(self.review(sub.id, {'grade_value': 1}).status_code, 200)  # AI taklif qilgan "1/5" ni tasdiqlash
+        student_view = self.api(self.student).get(f'/api/v1/homework/submissions/{sub.id}/').data
+        self.assertNotIn('can_review', student_view)
 
 
 class AiStateTests(HomeworkBase):

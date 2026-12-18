@@ -382,3 +382,22 @@ class CourseCardMatchesLessonFoldersTests(MaterialLessonFolderTests):
             body = self.api(user).get(f'/api/v1/materials/courses/{self.course.id}/lessons/').json()
             self.assertEqual(card, body['general']['file_count'] + sum(r['file_count'] for r in body['lessons']), user.username)
             self.assertEqual(card, 4 if user == self.teacher else 3)  # 1 umumiy (faqat o'qituvchiga) + 1 dars fayli + 1 video + 1 doska
+
+
+class MaterialMonthTests(MaterialTests):
+    """Oyma-oy ro'yxat (2026-12-18): `months` xulosasi va `?month=YYYY-MM` filtri."""
+
+    def test_months_summary_and_month_filter(self):
+        from datetime import datetime, timezone as dt_tz
+
+        for day, month in ((10, 12), (20, 12), (5, 1)):
+            year = 2026 if month == 12 else 2027
+            Lesson.objects.create(course=self.course, starts_at=datetime(year, month, day, 10, 0, tzinfo=dt_tz.utc), duration_min=45)
+        url = f'/api/v1/materials/courses/{self.course.id}/lessons/'
+        body = self.api(self.teacher).get(url).json()
+        self.assertEqual([(m['month'], m['lesson_count']) for m in body['months']], [('2027-01', 1), ('2026-12', 2)])
+        self.assertEqual(len(body['lessons']), 3)
+        filtered = self.api(self.teacher).get(url + '?month=2026-12').json()
+        self.assertEqual(len(filtered['lessons']), 2)
+        self.assertEqual(len(filtered['months']), 2)  # xulosa filtrga bog'liq emas
+        self.assertEqual(self.api(self.teacher).get(url + '?month=2026-13').status_code, 400)

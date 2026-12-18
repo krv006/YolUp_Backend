@@ -412,6 +412,9 @@ def _submission_dict(s: Submission, include_result: bool = True, is_teacher: boo
         if s.answers.exists():
             data['answers'] = [] if hide_result else hw_questions.answers_payload(s, is_teacher)
     if is_teacher:
+        # "Tasdiqlash / baho qo'yish" tugmasi shunda yonadi (`POST submissions/<id>/review/` aynan shu holatlarni qabul qiladi);
+        # AI hali tekshirayotgan (`checking`) topshiriq baholanmaydi — mijoz tugmani yashirmay, sababini ko'rsatsin
+        data['can_review'] = s.status in (Submission.Status.PENDING_REVIEW, Submission.Status.DONE)
         data['reviewed_at'] = s.reviewed_at
         data['reviewed_by'] = s.reviewed_by.username if s.reviewed_by_id else None
         data['ai_overall_score'] = s.ai_overall_score
@@ -1322,6 +1325,8 @@ def submit(*, student: User, assignment_id, upload, extra_uploads=(), comment: s
     if not has_work or not a.ai_check or not _start_ai_check(submission):
         # AI o'chirilgan, sozlanmagan yoki ishlamayapti — o'qituvchi to'g'ridan-to'g'ri baholaydi
         _notify_new_submission(submission)
+    else:
+        _notify_submission_received(submission)  # AI tekshirmoqda: o'qituvchining ochiq ekrani (0/1) darhol yangilansin
     return _submission_dict(submission)
 
 
@@ -1343,6 +1348,8 @@ def _finish_question_submission(submission: Submission, a: Assignment, parsed_an
     submission.save()
     if not (a.ai_check and _start_ai_check(submission)):
         _notify_new_submission(submission)  # ochiq javoblarni o'qituvchi baholaydi
+    else:
+        _notify_submission_received(submission)
     return _submission_dict(submission)
 
 
@@ -1397,6 +1404,25 @@ def _notify_new_submission(submission: Submission) -> None:
         )
     except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
         logger.warning('homework_pending_review bildirishnomasi yuborilmadi', exc_info=True)
+
+
+def _notify_submission_received(submission: Submission) -> None:
+    """O'qituvchiga "X vazifani topshirdi, AI tekshirmoqda" (`homework_submitted`): topshirish sanog'i (0/1 → 1/1) o'qituvchining
+    ochiq ekranida jonli yangilansin. Baholash kerak bo'lganda alohida `homework_pending_review` keladi. Xato topshirishga ta'sir qilmaydi."""
+    from apps.notifications.models import Notification
+    from apps.notifications.services import send_notification
+
+    assignment = submission.assignment
+    try:
+        send_notification(
+            sender=submission.student,
+            description=f'«{assignment.course.title}»: {_student_label(submission.student)} «{assignment.title}» vazifasini topshirdi.',
+            target_type=Notification.Target.USER, user_id=assignment.course.teacher_id,
+            link_type='assignment', link_id=str(assignment.id), kind='homework_submitted',
+            data={'assignment_id': str(assignment.id), 'submission_id': str(submission.id)},
+        )
+    except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
+        logger.warning('homework_submitted bildirishnomasi yuborilmadi', exc_info=True)
 
 
 def _notify_reviewed(submission: Submission, teacher: User, updated: bool) -> None:

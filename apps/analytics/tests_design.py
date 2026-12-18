@@ -224,3 +224,21 @@ class VoiceHostTests(ScheduleBase):
         self.assertEqual(resp.status_code, 200, resp.content)
         body = resp.json()
         self.assertEqual((body['host_id'], body['host_identity']), (str(self.teacher.id), f'user-{self.teacher.id}'))
+
+
+class EmptyTeacherAnalyticsTests(ScheduleBase):
+    """Ma'lumot yo'q joyda "100%" emas, `null` (APK sinovi, T-10)."""
+
+    def test_no_lessons_means_null_not_a_hundred_percent(self):
+        lonely = make('t_empty', User.Role.TEACHER)
+        body = self.api(lonely).get('/api/v1/analytics/me/').json()
+        overall = body['overall']
+        self.assertIsNone(overall['reliability'])
+        self.assertIsNone(overall['avg_rating'])
+        self.assertEqual(overall['rating_count'], 0)
+        self.assertIsNone(body['attendance_rate'])
+
+    def test_reliability_is_computed_only_from_finished_and_cancelled_lessons(self):
+        Lesson.objects.create(course=self.course, starts_at=timezone.now() + timedelta(days=2))  # faqat rejalashtirilgan
+        body = self.api(self.teacher).get('/api/v1/analytics/me/').json()
+        self.assertIsNone(body['overall']['reliability'])

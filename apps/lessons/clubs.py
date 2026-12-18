@@ -6,6 +6,7 @@ DARHOL a'zo bo'ladi (taklifni qabul qilish shart emas) va ularga bildirishnoma b
 """
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -36,11 +37,11 @@ def _enroll(club: Course, student_ids: set) -> list:
     existing = {str(i) for i in Enrollment.objects.filter(course=club, student_id__in=student_ids).values_list('student_id', flat=True)}
     fresh = [sid for sid in student_ids if sid not in existing]
     Enrollment.objects.bulk_create(
-        [Enrollment(course=club, student_id=sid, status=Enrollment.Status.APPROVED) for sid in fresh], ignore_conflicts=True,
+        [Enrollment(course=club, student_id=sid, status=Enrollment.Status.APPROVED, joined_at=timezone.now()) for sid in fresh], ignore_conflicts=True,
     )
     # kutayotgan/rad etilgan yozuv bo'lsa — ham tasdiqlanadi (o'qituvchi o'zi qo'shyapti)
     Enrollment.objects.filter(course=club, student_id__in=student_ids).exclude(status=Enrollment.Status.APPROVED).update(
-        status=Enrollment.Status.APPROVED,
+        status=Enrollment.Status.APPROVED, joined_at=timezone.now(),
     )
     return fresh
 

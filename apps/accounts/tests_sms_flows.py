@@ -93,7 +93,7 @@ class PasswordResetTests(SmsTestCase):
         client = APIClient()
         login = client.post('/api/v1/auth/login/', {'username': 'u1', 'password': PASSWORD}).json()
         body = self.start()
-        self.assertEqual(body, {'sent': True, 'expires_in': 120, 'retry_after': 45})
+        self.assertEqual(body, {'sent': True, 'expires_in': 300, 'retry_after': 45})
         self.assertEqual(sms.sent[-1][0], '998901234567')
         verified = self.post('verify', {'phone': PHONE, 'code': last_code()})
         self.assertEqual(verified.status_code, 200, verified.content)
@@ -224,7 +224,7 @@ class TwoFactorTests(SmsTestCase):
         first = anon.post('/api/v1/auth/login/', {'username': 'u1', 'password': PASSWORD})
         self.assertEqual(first.status_code, 200)
         body = first.json()
-        self.assertEqual((body['two_factor_required'], body['expires_in'], body['phone_hint']), (True, 120, '+998*****4567'))
+        self.assertEqual((body['two_factor_required'], body['expires_in'], body['phone_hint']), (True, 300, '+998*****4567'))
         self.assertNotIn('access', body)
         self.assertEqual(len(sms.sent), 1)
         self.assertEqual(UserSession.objects.count(), 0)  # hali seans ochilmadi

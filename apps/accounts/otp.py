@@ -1,6 +1,6 @@
 """Bir martalik kodlar (parolni tiklash, 2FA) — cache'da, kod o'zi emas HASHI saqlanadi.
 
-Qoidalar: kod 5 xonali, 120 soniya amal qiladi, har telefonga 45 soniyada bir marta (`retry_after`) va kuniga ko'pi bilan
+Qoidalar: kod 5 xonali, 300 soniya (5 daqiqa) amal qiladi, har telefonga 45 soniyada bir marta (`retry_after`) va kuniga ko'pi bilan
 10 marta yuboriladi; noto'g'ri kiritish 5 martadan keyin kodni bekor qiladi.
 """
 import hashlib
@@ -15,7 +15,7 @@ from rest_framework.exceptions import Throttled, ValidationError
 
 from apps.core import background, mailer, sms
 
-CODE_TTL = 120
+CODE_TTL = 300
 RETRY_AFTER = 45
 DAILY_LIMIT = 10
 MAX_ATTEMPTS = 5
@@ -115,3 +115,24 @@ def check(*, scope: str, phone: str, code: str) -> dict:
 
 def check_email(*, scope: str, email: str, code: str) -> dict:
     return _check(scope=scope, norm=_email_key(email), code=code)
+
+
+# Tasdiqlash javobi yo'lda yo'qolsa (zaif tarmoq) mijoz o'sha kodni qayta yuboradi: kod bir martalik bo'lgani uchun u "muddati
+# o'tgan" bo'lib chiqardi. Shuning uchun muvaffaqiyatli natija qisqa vaqt (`IDEMPOTENT_TTL`) saqlanadi va AYNAN SHU kod
+# qayta kelsa o'sha natija qaytadi. Kod xeshi kalitga kiradi — noto'g'ri kod hech narsa ochmaydi.
+IDEMPOTENT_TTL = 120
+
+
+def _done_key(scope: str, norm: str, code: str) -> str:
+    return f'otp:done:{scope}:{norm}:{_digest(scope, str(code or "").strip())}'
+
+
+def recall(*, scope: str, ident: str, code: str):
+    """Shu kod bilan yaqinda muvaffaqiyatli tasdiqlangan bo'lsa — o'sha natija, aks holda None. `ident` — telefon yoki email."""
+    norm = _email_key(ident) if '@' in str(ident) else sms.normalize_phone(ident)
+    return cache.get(_done_key(scope, norm, code))
+
+
+def remember(*, scope: str, ident: str, code: str, result: dict) -> None:
+    norm = _email_key(ident) if '@' in str(ident) else sms.normalize_phone(ident)
+    cache.set(_done_key(scope, norm, code), result, IDEMPOTENT_TTL)
