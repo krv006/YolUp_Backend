@@ -827,13 +827,11 @@ def auto_finish_expired_lessons(*, now=None) -> int:
         try:
             _ensure_recording_finalized(lesson)
         except Exception:  # noqa: BLE001
-            import logging
             logging.getLogger('apps').exception('auto_finish_expired_lessons: recording finalize failed')
         try:
             from apps.live import services as live_services
             live_services.end_room(lesson)
         except Exception:  # noqa: BLE001
-            import logging
             logging.getLogger('apps').exception('auto_finish_expired_lessons: end_room failed')
         finished += 1
     return finished

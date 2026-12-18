@@ -52,3 +52,19 @@ class EarlyStartTests(APITestCase):
         self.assertEqual(lesson_services.auto_finish_expired_lessons(now=self.now), 1)
         lesson.refresh_from_db()
         self.assertEqual(lesson.status, Lesson.Status.FINISHED)
+
+
+class AutoFinishFailureTests(APITestCase):
+    def test_failing_finish_does_not_crash_the_whole_run(self):
+        """`finish_lesson` xato bersa ham `auto_finish_expired_lessons` qolgan darslarni yakunlashda davom etadi."""
+        from unittest.mock import patch
+
+        teacher = make('t2', User.Role.TEACHER)
+        course = Course.objects.create(teacher=teacher, title='K')
+        now = timezone.now()
+        Lesson.objects.create(
+            course=course, starts_at=now - timedelta(hours=9), duration_min=45, status=Lesson.Status.LIVE,
+            live_started_at=now - timedelta(hours=9),
+        )
+        with patch.object(lesson_services, 'finish_lesson', side_effect=RuntimeError('boom')):
+            self.assertEqual(lesson_services.auto_finish_expired_lessons(now=now), 0)
