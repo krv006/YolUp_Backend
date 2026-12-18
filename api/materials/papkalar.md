@@ -7,9 +7,13 @@ Guruh va dars bo'yicha papka tuzilmasi, doska PDF'i.
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | GET | `/api/v1/materials/courses/` | kirgan | Guruh papkalari: `[{id, title, kind, subject, file_count, recording_count, board_count}]` |
-| GET | `/api/v1/materials/courses/<course_id>/lessons/` | guruhni ko'ra oladigan | `{course, general {available, file_count}, lessons [{id, title, starts_at, status, file_count, upload_count, has_recording, has_board}]}` |
+| GET | `/api/v1/materials/courses/<course_id>/lessons/?month=YYYY-MM` | guruhni ko'ra oladigan | `{months [{month, lesson_count, video_count, file_count}], course, general {available, file_count}, lessons [{id, title, starts_at, status, file_count, upload_count, has_recording, has_board}]}` |
 | GET | `/api/v1/materials/lessons/<lesson_id>/` | guruhni ko'ra oladigan | Dars papkasi: fayllar, yozuv, doska PDF'i |
 | GET | `/api/v1/materials/lessons/<lesson_id>/board.pdf` | guruhni ko'ra oladigan | Oxirida `/` yo'q |
+
+## Oyma-oy
+
+`months` hamma oylar xulosasi (yangidan eskiga, Toshkent vaqti). `?month=2026-12` berilsa `lessons` faqat shu oyniki, `months` esa hamma oyni ko'rsataveradi. `month` berilmasa `lessons` hamma darsni qaytaradi. Noto'g'ri `month` uchun `400`.
 
 ## "Umumiy" papka
 
