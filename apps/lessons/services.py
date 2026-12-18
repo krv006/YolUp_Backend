@@ -5,7 +5,7 @@ from datetime import timedelta
 from datetime import timezone as dt_timezone
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
@@ -14,7 +14,7 @@ from apps.accounts import selectors as account_selectors
 from apps.accounts.models import User
 from apps.core import audit
 
-from .models import Attendance, Course, Enrollment, Lesson, LessonReminder, ReminderPref
+from .models import Attendance, Course, Enrollment, Lesson, LessonReminder, ReminderPref, archive_membership
 
 
 @transaction.atomic
@@ -166,6 +166,8 @@ def cancel_lesson(*, teacher: User, lesson: Lesson, scope: str = 'one', request=
         raise PermissionDenied(_("Faqat kurs o'qituvchisi darsni bekor qila oladi."))
     if scope not in ('one', 'series'):
         raise ValidationError({'scope': _("'one' yoki 'series' bo'lishi kerak.")})
+    # Holat qulf ostida qayta o'qiladi: parallel ikki so'rov ikkalasi ham "rejalashtirilgan" ko'rib, ikki marta xabar yubormasin
+    lesson.status = Lesson.objects.select_for_update().values_list('status', flat=True).get(pk=lesson.pk)
     if lesson.status != Lesson.Status.SCHEDULED:
         raise ValidationError({'detail': _("Faqat rejalashtirilgan darsni bekor qilish mumkin.")})
     if scope == 'series' and lesson.recurrence_id:
@@ -226,6 +228,22 @@ def _notify_cancelled(teacher: User, lesson: Lesson, targets: list) -> None:
             )
         except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
             logging.getLogger('apps').warning('lesson_cancelled bildirishnomasi yuborilmadi', exc_info=True)
+    # Tasdiqlangan ota-onalar: bola bekor qilingan darsga bormasligi uchun (bir ota-ona ikki bolali bo'lsa ham BITTA xabar)
+    try:
+        from apps.accounts.models import ParentChildLink
+        from apps.notifications.services import send_event
+
+        parents = list(User.objects.filter(
+            is_active=True, child_links__status=ParentChildLink.Status.APPROVED,
+            child_links__student__in=students,
+        ).distinct())
+        if parents:
+            send_event(
+                sender=teacher, recipients=parents, kind='lesson_cancelled', description=text,
+                data={'lesson_id': str(lesson.id), 'course_id': str(lesson.course_id)}, link_type='lesson', link_id=str(lesson.id),
+            )
+    except Exception:  # noqa: BLE001
+        logging.getLogger('apps').warning('lesson_cancelled ota-onaga yuborilmadi', exc_info=True)
 
 
 @transaction.atomic
@@ -501,7 +519,11 @@ def enroll(
         target_status = Enrollment.Status.PENDING
     created = existing is None
     if created:
-        enrollment = Enrollment.objects.create(course=course, student=student, status=target_status, invited_by=invited_by)
+        try:
+            with transaction.atomic():  # savepoint: parallel (ikki marta bosish) so'rov yozuvni allaqachon yaratgan bo'lishi mumkin
+                enrollment = Enrollment.objects.create(course=course, student=student, status=target_status, invited_by=invited_by)
+        except IntegrityError:
+            return Enrollment.objects.get(course=course, student=student), False
         audit.record(
             action='course.enroll', actor=by_user, target=course,
             meta={'student_id': str(student.id), 'status': enrollment.status, 'invited': invited_by is not None}, request=request,
@@ -672,6 +694,26 @@ def _notify_enrollment_decision(enrollment: Enrollment, teacher: User) -> None:
         )
     except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
         logging.getLogger('apps').warning('enrollment qaror bildirishnomasi yuborilmadi', exc_info=True)
+    if approved:  # tasdiqlangan ota-ona ham biladi: bola guruhga qabul qilindi (rad etilgani ota-onani bezovta qilmaydi)
+        try:
+            from apps.accounts.models import ParentChildLink
+            from apps.notifications.services import send_event
+
+            parents = list(User.objects.filter(
+                is_active=True, child_links__student_id=enrollment.student_id, child_links__status=ParentChildLink.Status.APPROVED,
+            ).distinct())
+            if parents:
+                student = enrollment.student
+                send_event(
+                    sender=teacher, recipients=parents, kind='enrollment.approved',
+                    description=str(_("%(student)s «%(title)s» guruhiga qabul qilindi.") % {
+                        'student': student.get_full_name() or student.username, 'title': title,
+                    }),
+                    data={'student_id': str(student.id), 'course_id': str(enrollment.course_id)},
+                    link_type='course', link_id=str(enrollment.course_id),
+                )
+        except Exception:  # noqa: BLE001
+            logging.getLogger('apps').warning('enrollment.approved ota-onaga yuborilmadi', exc_info=True)
 
 
 @transaction.atomic
@@ -679,6 +721,8 @@ def unenroll(*, course_id, by_user: User, student_id=None, request=None) -> bool
     """Yozuvni bekor qilish — o'quvchi o'zini, ota-ona bolasini, o'qituvchi o'z kursidan chiqaradi."""
     course = _get_course(course_id)
     student = _resolve_enroll_target(course=course, by_user=by_user, student_id=student_id)
+    rows = list(Enrollment.objects.filter(course=course, student=student))
+    archive_membership(rows)
     deleted, _details = Enrollment.objects.filter(course=course, student=student).delete()
     if deleted:
         audit.record(
@@ -688,6 +732,8 @@ def unenroll(*, course_id, by_user: User, student_id=None, request=None) -> bool
         # Guruh chatidagi ALLAQACHON ochiq WebSocket ulanishi bo'lsa — o'zini
         # yopsin (ruxsat faqat yangi so'rovda tekshiriladi, ochiq soket buni
         # bilmaydi). Xato bo'lsa ham unenroll o'zi muvaffaqiyatli qolaveradi.
+        if by_user.role == User.Role.TEACHER:
+            transaction.on_commit(lambda: _notify_removed(by_user, course, student))
         try:
             from apps.chat import realtime as chat_realtime
             chat_realtime.broadcast_member_removed(course.id, student.id)
@@ -695,6 +741,20 @@ def unenroll(*, course_id, by_user: User, student_id=None, request=None) -> bool
             import logging
             logging.getLogger('apps').exception('member_removed broadcast failed')
     return bool(deleted)
+
+
+def _notify_removed(teacher: User, course: Course, student: User) -> None:
+    """O'quvchiga: o'qituvchi uni guruhdan chiqardi (avval jimgina yo'qolardi)."""
+    from apps.notifications.services import send_event
+
+    try:
+        send_event(
+            sender=teacher, recipients=[student], kind='enrollment.removed',
+            description=str(_("Siz «%(title)s» guruhidan chiqarildingiz.") % {'title': course.title}),
+            data={'course_id': str(course.id)}, link_type='course', link_id=str(course.id),
+        )
+    except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
+        logging.getLogger('apps').warning('enrollment.removed bildirishnomasi yuborilmadi', exc_info=True)
 
 
 @transaction.atomic

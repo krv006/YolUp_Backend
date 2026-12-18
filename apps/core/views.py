@@ -46,3 +46,25 @@ def copy_code_page(request):
     response['Referrer-Policy'] = 'no-referrer'
     response['X-Robots-Tag'] = 'noindex, nofollow'
     return response
+
+
+def _api_error(request, status, code, message, fallback):
+    from django.http import JsonResponse
+
+    if request.path.startswith('/api/'):
+        return JsonResponse({'success': False, 'error': {'code': code, 'message': str(message), 'details': None}}, status=status)
+    return fallback(request)
+
+
+def json_404(request, exception=None):
+    from django.utils.translation import gettext as _
+    from django.views.defaults import page_not_found
+
+    return _api_error(request, 404, 'not_found', _('Topilmadi.'), lambda r: page_not_found(r, exception))
+
+
+def json_500(request):
+    from django.utils.translation import gettext as _
+    from django.views.defaults import server_error
+
+    return _api_error(request, 500, 'server_error', _("Ichki xatolik. Birozdan so'ng qayta urinib ko'ring."), server_error)

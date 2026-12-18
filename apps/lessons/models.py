@@ -123,6 +123,10 @@ class Enrollment(TimeStampedUUIDModel):
     # Guruhga HAQIQATDA qabul qilingan payt (APPROVED bo'lgan lahza). Davomat faqat shundan keyingi darslar bo'yicha hisoblanadi:
     # dars tugagandan keyin qo'shilgan o'quvchi o'sha dars uchun "kelmadi" bo'lmaydi. NULL (eski yozuvlar) — `created_at` ishlatiladi.
     joined_at = DateTimeField(null=True, blank=True)
+    # Guruhdan chiqib QAYTA qo'shilgan o'quvchi: oxirgi yo'qlik davri [absent_from, absent_to) — shu oraliqdagi darslar unga
+    # taalluqli emas ("kelmadi" bo'lmaydi). `joined_at` esa ASL birinchi qo'shilgan payt bo'lib qoladi (`EnrollmentHistory`dan tiklanadi).
+    absent_from = DateTimeField(null=True, blank=True)
+    absent_to = DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -131,11 +135,24 @@ class Enrollment(TimeStampedUUIDModel):
 
     def save(self, *args, **kwargs):
         if self.status == self.Status.APPROVED and self.joined_at is None:
-            self.joined_at = timezone.now()
+            now = timezone.now()
+            changed = ['joined_at']
+            history = EnrollmentHistory.objects.filter(course_id=self.course_id, student_id=self.student_id).first()
+            if history is None:
+                self.joined_at = now
+            else:  # guruhdan chiqib qaytgan: asl birinchi sana tiklanadi, yo'qlik davri belgilanadi
+                self.joined_at, self.absent_from, self.absent_to = history.first_joined_at, history.left_at, now
+                changed += ['absent_from', 'absent_to']
             fields = kwargs.get('update_fields')
             if fields is not None:
-                kwargs['update_fields'] = {*fields, 'joined_at'}
+                kwargs['update_fields'] = {*fields, *changed}
         super().save(*args, **kwargs)
+
+    def member_at(self, moment) -> bool:
+        """Shu paytda (dars vaqti) o'quvchi guruh a'zosi bo'lganmi: qo'shilgandan keyin va yo'qlik davridan tashqarida."""
+        if moment < self.member_since:
+            return False
+        return not (self.absent_from and self.absent_to and self.absent_from <= moment < self.absent_to)
 
     @property
     def member_since(self):
@@ -143,6 +160,33 @@ class Enrollment(TimeStampedUUIDModel):
 
     def __str__(self):
         return f'{self.student.username} @ {self.course.title} [{self.status}]'
+
+
+def archive_membership(enrollments) -> None:
+    """O'chirilishi kerak bo'lgan TASDIQLANGAN yozuvlarning izini saqlaydi (asl birinchi qo'shilgan payt eskisi qoladi)."""
+    now = timezone.now()
+    for e in enrollments:
+        if e.status != Enrollment.Status.APPROVED:
+            continue
+        history, created = EnrollmentHistory.objects.get_or_create(
+            course_id=e.course_id, student_id=e.student_id, defaults={'first_joined_at': e.member_since, 'left_at': now},
+        )
+        if not created:
+            history.left_at = now
+            history.save(update_fields=['left_at', 'updated_at'])
+
+
+class EnrollmentHistory(TimeStampedUUIDModel):
+    """Guruhdan chiqarilgan (yoki o'zi chiqqan) o'quvchining a'zolik izi: yozuv o'chirilganda ham asl birinchi qo'shilgan payt
+    va chiqqan payt saqlanadi, shunda qayta qo'shilganda davomat tarixi yo'qolmaydi."""
+
+    course = ForeignKey('lessons.Course', CASCADE, related_name='enrollment_history')
+    student = ForeignKey(settings.AUTH_USER_MODEL, CASCADE, related_name='enrollment_history')
+    first_joined_at = DateTimeField()
+    left_at = DateTimeField()
+
+    class Meta:
+        constraints = [UniqueConstraint(fields=['course', 'student'], name='unique_history_course_student')]
 
 
 class Lesson(TimeStampedUUIDModel, SoftDeleteModel):

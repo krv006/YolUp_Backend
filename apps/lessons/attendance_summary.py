@@ -70,14 +70,14 @@ def course_summary(*, course, viewer: User, range_key: str = 'all', now=None) ->
     lessons = list(lessons)
     students = _students_for(course, viewer)
     # O'quvchi faqat guruhga qabul qilingandan KEYIN o'tgan darslar bo'yicha hisoblanadi (oldingilari uchun "kelmadi" emas)
-    since = {
-        e.student_id: e.member_since
+    members = {
+        e.student_id: e
         for e in Enrollment.objects.filter(course=course, student__in=students, status=Enrollment.Status.APPROVED)
     }
 
     def eligible(student_id) -> list:
-        joined = since.get(student_id)
-        return [x for x in lessons if joined is None or (x.live_started_at or x.starts_at) >= joined]
+        member = members.get(student_id)
+        return [x for x in lessons if member is None or member.member_at(x.live_started_at or x.starts_at)]
 
     attendance = {
         (a.student_id, a.lesson_id): a

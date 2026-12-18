@@ -18,7 +18,7 @@ from apps.accounts import consent
 
 from . import attendance_summary, progress, selectors, services
 from .filters import AttendanceFilter, LessonFilter
-from .models import Course, Enrollment
+from .models import Attendance, Course, Enrollment
 from .serializers import (
     AttendanceSerializer,
     CourseSerializer,
@@ -595,6 +595,8 @@ class LessonViewSet(viewsets.ModelViewSet):
             student=request.user, status=Enrollment.Status.APPROVED,
         ).exists():
             raise PermissionDenied(_("Siz bu kursga yozilmagansiz."))
+        if not Attendance.objects.filter(lesson=lesson, student=request.user, joined_at__isnull=False).exists():
+            raise PermissionDenied(_("Faqat darsda qatnashgan o'quvchi darsni baholay oladi."))
         ser = RateLessonSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         from .models import LessonRating

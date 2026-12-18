@@ -95,7 +95,7 @@ def _notify_students(quiz: Quiz, students) -> None:
         send_notification(
             sender=quiz.course.teacher, description=description,
             target_type=Notification.Target.USER, user_id=student.id,
-            link_type='quiz', link_id=str(quiz.id),
+            link_type='quiz', link_id=str(quiz.id), kind='new_quiz',
         )
 
 

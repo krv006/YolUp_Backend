@@ -13,7 +13,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from apps.accounts.models import User
 from apps.core import audit
 
-from .models import Course, Enrollment
+from .models import Course, Enrollment, archive_membership
 
 
 def _own_club(teacher: User, club_id) -> Course:
@@ -36,13 +36,13 @@ def _enroll(club: Course, student_ids: set) -> list:
     """Yangi a'zolarni darhol APPROVED qiladi. Qaytaradi: yangi qo'shilgan o'quvchilar."""
     existing = {str(i) for i in Enrollment.objects.filter(course=club, student_id__in=student_ids).values_list('student_id', flat=True)}
     fresh = [sid for sid in student_ids if sid not in existing]
-    Enrollment.objects.bulk_create(
-        [Enrollment(course=club, student_id=sid, status=Enrollment.Status.APPROVED, joined_at=timezone.now()) for sid in fresh], ignore_conflicts=True,
-    )
+    for sid in fresh:  # save() orqali: oldin chiqib ketgan a'zoning asl qo'shilgan sanasi tiklanadi
+        Enrollment.objects.get_or_create(course=club, student_id=sid, defaults={'status': Enrollment.Status.APPROVED})
     # kutayotgan/rad etilgan yozuv bo'lsa — ham tasdiqlanadi (o'qituvchi o'zi qo'shyapti)
-    Enrollment.objects.filter(course=club, student_id__in=student_ids).exclude(status=Enrollment.Status.APPROVED).update(
-        status=Enrollment.Status.APPROVED, joined_at=timezone.now(),
-    )
+    for pending in Enrollment.objects.filter(course=club, student_id__in=student_ids).exclude(status=Enrollment.Status.APPROVED):
+        pending.status = Enrollment.Status.APPROVED
+        pending.joined_at = None  # save() qayta belgilaydi (tarix bo'lsa tiklaydi)
+        pending.save()
     return fresh
 
 
@@ -123,6 +123,7 @@ def add_members(*, teacher: User, club_id, course_ids=None, student_ids=None, re
 @transaction.atomic
 def remove_member(*, teacher: User, club_id, student_id, request=None) -> None:
     club = _own_club(teacher, club_id)
+    archive_membership(list(Enrollment.objects.filter(course=club, student_id=student_id)))
     deleted, _details = Enrollment.objects.filter(course=club, student_id=student_id).delete()
     if not deleted:
         raise NotFound(_("A'zo topilmadi."))

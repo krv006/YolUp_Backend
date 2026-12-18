@@ -107,7 +107,9 @@ def with_student_marks(qs: QuerySet[Lesson], user: User) -> QuerySet[Lesson]:
 def joined_by(moment, prefix: str = '') -> Q:
     """Enrollment shu `moment` (dars vaqti) gacha guruhda bo'lganmi: `joined_at` bo'lsa u, bo'lmasa (eski yozuvlar) `created_at`.
     `prefix` — enrollmentga o'tish yo'li (masalan `course__enrollments__`). Davomat hisoblarining HAMMASI shu qoidadan foydalanadi."""
-    return Q(**{f'{prefix}joined_at__lte': moment}) | Q(**{f'{prefix}joined_at__isnull': True, f'{prefix}created_at__lte': moment})
+    in_group = Q(**{f'{prefix}joined_at__lte': moment}) | Q(**{f'{prefix}joined_at__isnull': True, f'{prefix}created_at__lte': moment})
+    # guruhdan chiqib qaytgan o'quvchining yo'qlik davridagi darslari unga taalluqli emas
+    return in_group & ~Q(**{f'{prefix}absent_from__lte': moment, f'{prefix}absent_to__gt': moment})
 
 
 def lesson_moment():

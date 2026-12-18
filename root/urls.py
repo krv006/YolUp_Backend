@@ -9,6 +9,9 @@ admin.site.site_header = 'Fokus — Boshqaruv paneli'
 admin.site.site_title = 'Fokus admin'
 admin.site.index_title = "Platforma ma'lumotlari"
 
+handler404 = 'apps.core.views.json_404'
+handler500 = 'apps.core.views.json_500'
+
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/health/', HealthView.as_view(), name='health'),

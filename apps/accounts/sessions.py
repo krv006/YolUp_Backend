@@ -239,6 +239,12 @@ def revoke_by_token(refresh_token: str) -> None:
             revoke(session)
 
 
+def revoke_by_sid(user, sid) -> None:
+    """Joriy so'rovning o'z seansini (faqat shu foydalanuvchiniki) yopadi."""
+    for session in UserSession.objects.filter(pk=sid, user=user, revoked_at__isnull=True):
+        revoke(session)
+
+
 def revoke_all(user) -> None:
     for session in UserSession.objects.filter(user=user, revoked_at__isnull=True):
         revoke(session)

@@ -183,6 +183,7 @@ class LessonSerializer(serializers.ModelSerializer):
             'attendance_opens_at', 'has_reminder', 'reminder_minutes', 'number', 'is_missed', 'blocks_slot',
         ]
         read_only_fields = ['room_name', 'status', 'recurrence_id', 'post_recording']
+        extra_kwargs = {'duration_min': {'min_value': 1, 'max_value': 720}}  # 0 va 100000 daqiqalik dars bo'lmaydi
 
     def validate_recurrence(self, value):
         """`{freq: 'weekly', weeks: 1..52, weekdays: [0..6]}` — faqat dars YARATILGANDA (seriya ochish) ma'noli."""
@@ -271,7 +272,7 @@ class LessonSerializer(serializers.ModelSerializer):
         if value is None:
             moment = obj.live_started_at or obj.starts_at
             value = Enrollment.objects.filter(course_id=obj.course_id, status=Enrollment.Status.APPROVED).filter(
-                Q(joined_at__lte=moment) | Q(joined_at__isnull=True, created_at__lte=moment),
+                selectors.joined_by(moment),
             ).count()
         return value or 0
 
