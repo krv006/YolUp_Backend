@@ -1,6 +1,6 @@
 # 2026-12-18: davomat faqat qabuldan keyin, kod 5 daqiqa, so'rov va jonli hodisalar
 
-**Holat: hali main'da emas** (`xazratbek` branchida, `main` ga PR kutilmoqda).
+**Holat: main** (PR #3 `main` ga qo'shilgan; productionga chiqqani alohida tasdiqlanmagan).
 
 ## 1. Davomat: guruhga keyin qo'shilgan o'quvchi "kelmadi" emas
 

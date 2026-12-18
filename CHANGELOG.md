@@ -6,8 +6,9 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
-| 2026-12-18 | Davomat faqat guruhga qabuldan keyingi darslar bo'yicha, kod 5 daqiqa (`expires_in: 300`) va qayta tasdiqlash idempotent, katalog so'rovi o'qituvchiga bildirishnoma, `lesson.scheduled` va `homework_submitted` hodisalari, `can_review` | hali main'da emas | [ochish](changelog/2026-12-18-davomat-kod-sorov-hodisalar.md) |
-| 2026-12-18 | Vaqti kelmagan darsni boshlab bo'lmaydi (30 daqiqa oldin mumkin, buzuvchi), "Dars ketmoqda" qotib qolmaydi, materiallar oyma-oy (`months`, `?month=`) | hali main'da emas | [ochish](changelog/2026-12-18-dars-boshlash-oyma-oy-materiallar.md) |
+| 2026-12-18 | Yopiq guruh (`is_listed`), dars `number` / `is_missed` / `blocks_slot`, mijoz uchun eslatmalar jadvali | hali main'da emas | [ochish](changelog/2026-12-18-yopiq-guruh-dars-raqami.md) |
+| 2026-12-18 | Davomat faqat guruhga qabuldan keyingi darslar bo'yicha, kod 5 daqiqa (`expires_in: 300`) va qayta tasdiqlash idempotent, katalog so'rovi o'qituvchiga bildirishnoma, `lesson.scheduled` va `homework_submitted` hodisalari, `can_review` | main | [ochish](changelog/2026-12-18-davomat-kod-sorov-hodisalar.md) |
+| 2026-12-18 | Vaqti kelmagan darsni boshlab bo'lmaydi (30 daqiqa oldin mumkin, buzuvchi), "Dars ketmoqda" qotib qolmaydi, materiallar oyma-oy (`months`, `?month=`) | main | [ochish](changelog/2026-12-18-dars-boshlash-oyma-oy-materiallar.md) |
 | 2026-12-18 | Bir xil nomli test saqlanmaydi (`400` "Boshqa nom qo'ying"), yopilgan seanslar `GET /auth/sessions/` da `active: false` bo'lib turadi (buzuvchi) | main | [ochish](changelog/2026-12-18-test-nomi-seanslar-holati.md) |
 | 2026-12-16 | Kuzatuvchi: bog'lanish so'rovi bildirishnomasi (`link.request`), birinchi email parolsiz, farzand o'qituvchilari chatda avtomatik | hali main'da emas | [ochish](changelog/2026-12-16-kuzatuvchi-boglanish-email-chat.md) |
 | 2026-12-12 | Uy vazifasi: bir marta topshirish (`can_submit`, `can_resubmit`), AI izohini tahrirlash (`PATCH .../result/`), "O'qituvchiga yozish" shaxsiy chatga (`POST .../ask-teacher/`) | main | [ochish](changelog/2026-12-12-uy-vazifasi-topshirish-va-izoh.md) |

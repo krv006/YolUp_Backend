@@ -1,6 +1,6 @@
 # 2026-12-18: vaqti kelmagan darsni boshlab bo'lmaydi, "Dars ketmoqda" qotib qolmaydi, materiallar oyma-oy
 
-**Holat: hali main'da emas** (`xazratbek` branchida, `main` ga PR kutilmoqda).
+**Holat: main** (PR #3 `main` ga qo'shilgan; productionga chiqqani alohida tasdiqlanmagan).
 
 ## 1. Vaqti kelmagan darsni boshlab bo'lmaydi
 

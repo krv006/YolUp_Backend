@@ -2,6 +2,8 @@
 
 Katalog, kod bilan qo'shilish, so'rovlarni tasdiqlash, taklif havolasi.
 
+Yopiq guruh (`is_listed: false`) katalogda ko'rinmaydi va so'rov qabul qilmaydi: [yopiq guruh](yopiq-guruh.md).
+
 ## Endpointlar
 
 | Method | Yo'l | Kim | So'rov va javob |

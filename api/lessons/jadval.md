@@ -2,6 +2,8 @@
 
 Darslar va guruhga berilgan testlar bitta jadvalda.
 
+`results[]` dagi darsda `number` (tartib raqami) ham bor: [dars raqami](dars-raqami-va-holat-belgilari.md).
+
 ## Endpointlar
 
 | Method | Yo'l | Kim | So'rov va javob |

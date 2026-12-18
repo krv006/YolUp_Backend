@@ -2,6 +2,8 @@
 
 Guruh va dars bo'yicha papka tuzilmasi, doska PDF'i.
 
+Darslar ro'yxatidagi har darsda va `.../lessons/<id>/` dagi `lesson` obyektida `number` (tartib raqami) bor: [dars raqami](../lessons/dars-raqami-va-holat-belgilari.md).
+
 ## Endpointlar
 
 | Method | Yo'l | Kim | So'rov va javob |
