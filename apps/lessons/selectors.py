@@ -117,8 +117,15 @@ def with_card_stats(qs: QuerySet[Lesson]) -> QuerySet[Lesson]:
             output_field=IntegerField(),
         ), 0)
 
+    lesson_moment = Coalesce(OuterRef('live_started_at'), OuterRef('starts_at'))
     return qs.annotate(
-        card_students=count(Enrollment, course=OuterRef('course_id'), status=_ENROLLED),
+        # Faqat dars vaqtigacha qabul qilingan o'quvchilar: dars tugagach qo'shilgan o'quvchi unda "kelmadi" bo'lmaydi
+        card_students=Coalesce(Subquery(
+            Enrollment.objects.filter(course=OuterRef('course_id'), status=_ENROLLED).filter(
+                Q(joined_at__lte=lesson_moment) | Q(joined_at__isnull=True, created_at__lte=lesson_moment),
+            ).order_by().values('course').annotate(c=Count('pk')).values('c')[:1],
+            output_field=IntegerField(),
+        ), 0),
         card_attended=count(Attendance, lesson=OuterRef('pk'), joined_at__isnull=False),
         card_present=count(Attendance, lesson=OuterRef('pk'), joined_at__isnull=False, left_at__isnull=True),
         # Shu darsda barcha o'quvchilarning oynadan chiqishlari jami (o'qituvchi hisoboti)

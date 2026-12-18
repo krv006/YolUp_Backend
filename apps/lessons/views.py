@@ -1,4 +1,5 @@
 """Lessons views — yupqa qatlam: HTTP <-> service/selector."""
+from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse, HttpResponse
 from django.utils.translation import gettext_lazy as _
@@ -397,10 +398,15 @@ class LessonViewSet(viewsets.ModelViewSet):
             if quiz is not None:
                 services.update_lesson_quiz(teacher=self.request.user, lesson=lessons[0], quiz=quiz, request=self.request)
             serializer.instance = lessons[0]
+            transaction.on_commit(lambda: services.notify_new_lessons(teacher=self.request.user, lessons=lessons, request=self.request))
             return
         serializer.instance = services.schedule_lesson(
             teacher=self.request.user, course=course, request=self.request, **data,
         )
+        if not (_truthy(self.request.data.get('notify_students')) and services.is_today(serializer.instance)):
+            transaction.on_commit(lambda: services.notify_new_lessons(
+                teacher=self.request.user, lessons=[serializer.instance], request=self.request,
+            ))
         # Bugunga bitta dars (2026-12-06): formada "o'quvchilarga xabar berilsinmi?" — `notify_students: true` bo'lsa
         if _truthy(self.request.data.get('notify_students')):
             self._students_notified = services.notify_today_lesson(
@@ -447,6 +453,7 @@ class LessonViewSet(viewsets.ModelViewSet):
                 course = data.pop('course')
                 data.pop('recurrence', None)  # ommaviy qo'shishda alohida takrorlanish yo'q
                 lessons.append(services.schedule_lesson(teacher=request.user, course=course, request=request, **data))
+        transaction.on_commit(lambda: services.notify_new_lessons(teacher=request.user, lessons=lessons, request=request))
         return Response(
             {'count': len(lessons), 'lessons': LessonSerializer(lessons, many=True, context={'request': request}).data},
             status=status.HTTP_201_CREATED,

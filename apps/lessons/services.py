@@ -87,6 +87,36 @@ def notify_today_lesson(*, teacher: User, lesson: Lesson, request=None) -> int:
         return 0
 
 
+def notify_new_lessons(*, teacher: User, lessons: list, request=None) -> None:
+    """Yangi dars(lar) qo'shildi (D16): guruhning tasdiqlangan o'quvchilariga BITTA `lesson.scheduled` hodisasi — ularning
+    jadvali/dars ro'yxati jonli yangilanadi (WS + push). Bugungi dars `notify_today_lesson` bilan alohida xabar oladi
+    (o'qituvchi tanlasa), shuning uchun u ikki marta yuborilmaydi. Xato dars yaratishni to'xtatmaydi."""
+    if not lessons:
+        return
+    try:
+        from apps.notifications.services import send_event
+
+        first = min(lessons, key=lambda lesson: lesson.starts_at)
+        course = first.course
+        students = [e.student for e in course.enrollments.filter(
+            status=Enrollment.Status.APPROVED, student__is_active=True,
+        ).select_related('student')]
+        if not students:
+            return
+        at = timezone.localtime(first.starts_at).strftime('%d.%m %H:%M')
+        text = (_("«{course}» guruhiga yangi dars qo'shildi: {time}.") if len(lessons) == 1
+                else _("«{course}» guruhiga {n} ta yangi dars qo'shildi (birinchisi {time}).")).format(
+            course=course.title, time=at, n=len(lessons))
+        send_event(
+            sender=teacher, recipients=students, kind='lesson.scheduled', description=str(text),
+            data={'course_id': str(course.id), 'lesson_ids': [str(lesson.id) for lesson in lessons][:50]},
+            link_type='lesson', link_id=str(first.id), request=request,
+        )
+    except Exception:  # noqa: BLE001
+        import logging
+        logging.getLogger('apps').exception('new lesson notification failed')
+
+
 def schedule_series_from(*, teacher: User, course: Course, starts_at, duration_min: int, recurrence: dict,
                          title: str = '', note: str = '', request=None) -> list:
     """`POST /lessons/` ga `recurrence` berilganda: shu dars (starts_at) hafta kuni va soatida `weeks` hafta davomida
@@ -474,7 +504,32 @@ def enroll(
             enrollment.save(update_fields=['status', 'invited_by'])
     if enrollment.status == Enrollment.Status.PENDING and enrollment.invited_by_id and (created or not pending):
         transaction.on_commit(lambda: _notify_invited(enrollment))
+    # O'quvchi/ota-ona katalogdan so'rov yubordi (taklif emas): o'qituvchi bilmay qolmasin — yangi so'rov bo'lsagina (takroriy
+    # bosish ikkinchi xabar yubormaydi)
+    if enrollment.status == Enrollment.Status.PENDING and not enrollment.invited_by_id and (created or not pending):
+        transaction.on_commit(lambda: _notify_requested(enrollment, by_user))
     return enrollment, created
+
+
+def _notify_requested(enrollment: Enrollment, by_user: User) -> None:
+    """O'qituvchiga: "X «guruh» guruhiga qo'shilish so'rovini yubordi" (`link_type: course`; so'rovlar `GET courses/requests/` da)."""
+    from apps.notifications.models import Notification
+    from apps.notifications.services import send_notification
+
+    student = enrollment.student
+    name = student.get_full_name() or student.username
+    by = '' if by_user.id == student.id else str(_(" (ota-onasi orqali)"))
+    try:
+        send_notification(
+            sender=by_user, target_type=Notification.Target.USER, user_id=enrollment.course.teacher_id,
+            kind='enrollment.requested',
+            description=str(_("%(student)s «%(title)s» guruhiga qo'shilish so'rovini yubordi%(by)s.") % {
+                'student': name, 'title': enrollment.course.title, 'by': by,
+            }),
+            link_type='course', link_id=str(enrollment.course_id),
+        )
+    except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
+        logging.getLogger('apps').warning('enrollment.requested bildirishnomasi yuborilmadi', exc_info=True)
 
 
 def _invitation_audience(student: User) -> list:

@@ -746,3 +746,22 @@ msgstr "Email изменяется только через код подтвер
 #, python-format
 msgid "«%(name)s» nomli test sizda allaqachon bor. Boshqa nom qo'ying."
 msgstr "Тест «%(name)s» у вас уже есть. Укажите другое название."
+
+#: apps/lessons/services.py
+msgid " (ota-onasi orqali)"
+msgstr " (через родителя)"
+
+#: apps/lessons/services.py
+#, python-format
+msgid "%(student)s «%(title)s» guruhiga qo'shilish so'rovini yubordi%(by)s."
+msgstr "%(student)s отправил(а) заявку на вступление в группу «%(title)s»%(by)s."
+
+#: apps/lessons/services.py
+#, python-brace-format
+msgid "«{course}» guruhiga yangi dars qo'shildi: {time}."
+msgstr "В группу «{course}» добавлен новый урок: {time}."
+
+#: apps/lessons/services.py
+#, python-brace-format
+msgid "«{course}» guruhiga {n} ta yangi dars qo'shildi (birinchisi {time})."
+msgstr "В группу «{course}» добавлено новых уроков: {n} (первый — {time})."

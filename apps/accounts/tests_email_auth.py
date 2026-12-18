@@ -65,7 +65,7 @@ class RegisterEmailTests(EmailCase):
         html, mime = message.alternatives[0]
         self.assertEqual(mime, 'text/html')
         self.assertIn('YolUp&#x27;ga xush kelibsiz!', html)  # sarlavha maqsadga qarab (ro'yxatdan o'tish)
-        self.assertIn('Kod 2 daqiqa davomida amal qiladi', html)
+        self.assertIn('Kod 5 daqiqa davomida amal qiladi', html)
         self.assertRegex(html, rf'user-select:all;">{code}</td>')  # kod xatning o'zida ham belgilanadi
         # nusxalash xatning o'zida: boshqa sahifaga olib ketadigan havola-tugma yo'q (2026-12-06)
         self.assertNotIn('copy-code', html)
@@ -509,3 +509,27 @@ class LoginGuardSharedTests(EmailCase):
         self.assertEqual(services.canonical_login('legacy@home'), 'legacy@home')
         self.assertEqual(services.canonical_login('shared@example.com'), 'shared@example.com')  # ikki akkaunt: aniq emas
         self.assertEqual(services.canonical_login('nobody@example.com'), 'nobody@example.com')
+
+
+class VerifyRetryTests(EmailCase):
+    """Tasdiqlash javobi yo'qolsa mijoz o'sha kodni qayta yuboradi: ikkinchi urinish ham o'sha tokenni olishi kerak (APK sinovi, D3)."""
+
+    def test_same_code_sent_twice_returns_the_same_token(self):
+        self.assertEqual(self.post('register/email/request', {'email': EMAIL}).status_code, 200)
+        code = mailed_code()
+        first = self.post('register/email/verify', {'email': EMAIL, 'code': code})
+        second = self.post('register/email/verify', {'email': EMAIL, 'code': code})
+        self.assertEqual((first.status_code, second.status_code), (200, 200))
+        self.assertEqual(first.json()['email_token'], second.json()['email_token'])
+        self.assertEqual(self.post('register', self.register_payload(email=EMAIL, email_token=first.json()['email_token'])).status_code, 201)
+
+    def test_a_wrong_code_after_success_is_still_rejected(self):
+        self.assertEqual(self.post('register/email/request', {'email': EMAIL}).status_code, 200)
+        code = mailed_code()
+        self.assertEqual(self.post('register/email/verify', {'email': EMAIL, 'code': code}).status_code, 200)
+        wrong = '00000' if code != '00000' else '11111'
+        self.assertEqual(self.post('register/email/verify', {'email': EMAIL, 'code': wrong}).status_code, 400)
+
+    def test_the_code_lives_five_minutes(self):
+        resp = self.post('register/email/request', {'email': EMAIL})
+        self.assertEqual(resp.json()['expires_in'], 300)

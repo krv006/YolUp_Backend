@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -253,7 +254,10 @@ class LessonSerializer(serializers.ModelSerializer):
     def _students(self, obj) -> int:
         value = getattr(obj, 'card_students', None)
         if value is None:
-            value = Enrollment.objects.filter(course_id=obj.course_id, status=Enrollment.Status.APPROVED).count()
+            moment = obj.live_started_at or obj.starts_at
+            value = Enrollment.objects.filter(course_id=obj.course_id, status=Enrollment.Status.APPROVED).filter(
+                Q(joined_at__lte=moment) | Q(joined_at__isnull=True, created_at__lte=moment),
+            ).count()
         return value or 0
 
     def _attended(self, obj) -> int:

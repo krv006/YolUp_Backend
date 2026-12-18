@@ -27,7 +27,7 @@ class RegisterPhoneTests(SmsTestCase):
     def test_request_returns_timing_and_sends_five_digit_code(self):
         response = self.client.post('/api/v1/auth/register/phone/request/', {'phone': PHONE})
         data = response.json()
-        self.assertEqual((data['sent'], data['expires_in'], data['retry_after']), (True, 120, 45))
+        self.assertEqual((data['sent'], data['expires_in'], data['retry_after']), (True, 300, 45))
         self.assertEqual(len(last_code()), 5)
 
     def test_too_early_resend_has_retry_after(self):

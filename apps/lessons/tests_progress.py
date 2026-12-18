@@ -38,8 +38,8 @@ class ProgressTests(APITestCase):
         for student, state in ((self.aziza, 'approved'), (self.bobur, 'approved'), (self.pending, 'pending')):
             Enrollment.objects.create(course=self.course, student=student, status=state)
         # Bobur yaqinda qo'shilgan, Aziza ancha oldin
-        Enrollment.objects.filter(student=self.aziza).update(created_at=self.now - timedelta(days=100))
-        Enrollment.objects.filter(student=self.bobur).update(created_at=self.now - timedelta(days=5))
+        Enrollment.objects.filter(student=self.aziza).update(created_at=self.now - timedelta(days=100), joined_at=self.now - timedelta(days=100))
+        Enrollment.objects.filter(student=self.bobur).update(created_at=self.now - timedelta(days=5), joined_at=self.now - timedelta(days=5))
         self.l1 = self.lesson(3)
         self.l2 = self.lesson(2)
         Attendance.objects.create(lesson=self.l1, student=self.aziza, joined_at=self.l1.starts_at, left_at=self.l1.starts_at + timedelta(minutes=50))
@@ -170,10 +170,12 @@ class ProgressTests(APITestCase):
     def test_constant_number_of_queries(self):
         for index in range(8):
             student = make(f'extra{index}', User.Role.STUDENT)
-            Enrollment.objects.create(course=self.course, student=student, status=Enrollment.Status.APPROVED)
+            Enrollment.objects.create(
+                course=self.course, student=student, status=Enrollment.Status.APPROVED, joined_at=self.now - timedelta(days=100),
+            )
         client = client_for(self.teacher)
         client.get(self.url)  # isitish
-        with self.assertNumQueries(10):
+        with self.assertNumQueries(11):
             self.assertEqual(client.get(self.url).status_code, 200)
 
 
