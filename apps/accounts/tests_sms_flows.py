@@ -267,7 +267,23 @@ class NotifyPreferencesTests(APITestCase):
 
 
 class TwoFactorChallengeTtlTests(APITestCase):
-    def test_challenge_lives_ten_minutes_regardless_of_code_ttl(self):
+    def test_challenge_lives_ten_minutes_even_if_the_code_ttl_changes(self):
+        """Challenge muddati kod muddatidan hisoblanmaydi (avval CODE_TTL*5 edi: kod 5 daqiqaga oshganda 25 daqiqa bo'lib qolgan)."""
         from apps.accounts import services
 
-        self.assertEqual(services.TWO_FACTOR_CHALLENGE_TTL, 600)
+        user = make('tf_u', phone='+998901234599')
+        recorded = []
+
+        class Spy:
+            def __getattr__(self, name):
+                return getattr(cache, name)
+
+            def set(self, key, value, timeout=None, *args, **kwargs):
+                recorded.append((key, timeout))
+                return cache.set(key, value, timeout, *args, **kwargs)
+
+        with mock.patch('django.core.cache.cache', Spy()), mock.patch.object(otp, 'CODE_TTL', 1000), \
+                mock.patch('apps.accounts.otp.issue', return_value={'sent': True, 'expires_in': 1000, 'retry_after': 45}):
+            services.two_factor_challenge(user)
+        ttls = [timeout for key, timeout in recorded if key.startswith('2fa:challenge:')]
+        self.assertEqual(ttls, [600])
