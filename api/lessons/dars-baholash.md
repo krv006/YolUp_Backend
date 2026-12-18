@@ -1,6 +1,6 @@
 # Darsni baholash
 
-O'quvchi tugagan darsga baho qo'yadi.
+O'quvchi tugagan darsga baho qo'yadi. Baho faqat darsda **qatnashgan** (darsga kirgan) o'quvchiga ruxsat etiladi; kelmagan o'quvchi baholay olmaydi.
 
 ## Endpointlar
 
@@ -15,7 +15,7 @@ O'quvchi tugagan darsga baho qo'yadi.
 |---|---|
 | 400 | Faqat tugagan darsga baho berish mumkin |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
-| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Siz bu guruhga yozilmagansiz |
+| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Siz bu guruhga yozilmagansiz; **darsda qatnashmagan o'quvchi** ("Faqat darsda qatnashgan o'quvchi darsni baholay oladi.") |
 
 ## Bog'liq hujjatlar
 

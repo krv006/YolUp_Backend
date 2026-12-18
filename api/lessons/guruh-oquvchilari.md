@@ -7,7 +7,7 @@ O'quvchini yozish va chiqarish, ro'yxat va qidiruv.
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | POST | `/api/v1/courses/<id>/enroll/` | `course.enroll` | `{student_id?}` (yoki `student`) -> `201` yoki `200` |
-| POST | `/api/v1/courses/<id>/unenroll/` | `course.enroll` | `{student_id?}` -> `{removed}` |
+| POST | `/api/v1/courses/<id>/unenroll/` | `course.enroll` | `{student_id?}` -> `{removed}`. O'qituvchi o'quvchini chiqarsa o'quvchiga `enrollment.removed` xabari boradi. Qayta qo'shilganda asl birinchi qo'shilgan sana tiklanadi ([davomat](davomat.md)) |
 | GET | `/api/v1/courses/<id>/students/` | guruh o'qituvchisi yoki admin | `?with_presence=1` -> `[{id, name, username, avatar, is_online, last_seen}]` |
 | GET | `/api/v1/courses/<id>/search-students/?q=` | guruh o'qituvchisi yoki admin | Qo'shish uchun o'quvchi qidirish (pastga qarang) -> `[{...user, enroll_status}]`, 10 tagacha |
 

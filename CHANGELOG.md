@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-18 | Darsni faqat qatnashgan o'quvchi baholaydi (buzuvchi), qayta qo'shilganda a'zolik tarixi saqlanadi, parallel so'rovlar, `logout`, ota-ona bildirishnomalari, `new_assignment`/`new_quiz` | main | [ochish](changelog/2026-12-18-audit-e2e-tuzatishlar.md) |
 | 2026-12-18 | Guruhga yozilish Postgresda tranzaksiyada (`enroll`), davomat hamma ekranda bir xil qoidada, `404` (mic/kamera rad etish), NUL belgisi, 2FA muddati | main | [ochish](changelog/2026-12-18-postgres-xatolari-va-davomat-bir-xil.md) |
 | 2026-12-18 | Yopiq guruh (`is_listed`), dars `number` / `is_missed` / `blocks_slot`, mijoz uchun eslatmalar jadvali | main | [ochish](changelog/2026-12-18-yopiq-guruh-dars-raqami.md) |
 | 2026-12-18 | Davomat faqat guruhga qabuldan keyingi darslar bo'yicha, kod 5 daqiqa (`expires_in: 300`) va qayta tasdiqlash idempotent, katalog so'rovi o'qituvchiga bildirishnoma, `lesson.scheduled` va `homework_submitted` hodisalari, `can_review` | main | [ochish](changelog/2026-12-18-davomat-kod-sorov-hodisalar.md) |

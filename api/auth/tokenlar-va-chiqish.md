@@ -7,12 +7,13 @@
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | POST | `/api/v1/auth/token/refresh/` | hammaga | `{refresh}` |
-| POST | `/api/v1/auth/logout/` | kirgan | `{refresh, device_id?}` -> `204` |
+| POST | `/api/v1/auth/logout/` | kirgan | `{refresh?, device_id?}` -> `204` |
 
 ## Qoidalar
 
 - `access` token 60 daqiqa, `refresh` token 7 kun yashaydi.
 - Refresh **aylanadi**: javobdagi yangi `refresh` ni saqlang, eskisi bekor bo'ladi.
+- `logout/` joriy so'rovning access tokenidagi seansni (`sid`) HAR DOIM yopadi: `refresh` berilmasa yoki eskirgan (yangilanishdan keyin aylantirilgan) bo'lsa ham. Shundan keyin shu access token `401` oladi.
 - `logout/` da `device_id` berilsa shu qurilmaning mobil push tokeni ham o'chiriladi.
 
 ## Xatolar

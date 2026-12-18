@@ -33,6 +33,11 @@ API xatolari bitta konvertda keladi:
 
 Test yaratish xizmati o'chirilgan o'qituvchi ham `403` `permission_denied` oladi. Tugmalarni oldindan yashirish uchun `GET /api/v1/auth/me/` dagi `can_create_tests` ni o'qing.
 
+## Qo'shimcha holatlar
+
+- Mavjud bo'lmagan `/api/...` yo'li ham `404` va shu konvertda (`code: not_found`) qaytadi, HTML emas.
+- JSON tanada NUL belgisi (`\u0000`) bo'lsa hamma endpointda `400` (`code: invalid`), matn kutilgan joyda yaroqsiz belgi.
+
 ## Konvertdan tashqari javoblar
 
 Bir necha joyda oddiy `{"detail": "..."}` qaytadi. Frontend ikkala shaklni ham o'qiy olsin:

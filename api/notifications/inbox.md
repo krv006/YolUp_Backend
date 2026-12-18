@@ -31,6 +31,18 @@ Yangi turlar (2026-12-18), ro'yxat kartasidagi `title` va `category` bilan:
 | `enrollment.requested` | guruh o'qituvchisi | Qo'shilish so'rovi | `member_joined` | `course` / guruh id ([hujjat](../lessons/guruhga-sorov-bildirishnomasi.md)) |
 | `homework_submitted` | guruh o'qituvchisi | Vazifa topshirildi | `submission` | `assignment` / vazifa id ([hujjat](../homework/topshirish-hodisasi.md)) |
 
+Qo'shimcha turlar (2026-12-18):
+
+| `kind` | Kimga | `title` | `link_type` / `link_id` |
+|---|---|---|---|
+| `new_assignment` | guruh o'quvchilari | Yangi vazifa | `assignment` / vazifa id (avval `kind` bo'sh edi, `muted_kinds` bilan o'chirib bo'lmasdi) |
+| `new_quiz` | guruh o'quvchilari | Yangi test | `quiz` / test id (kategoriya `assignment`) |
+| `link.approved` | ota-ona | Bog'lanish tasdiqlandi | - (o'quvchi so'rovni tasdiqladi) |
+| `enrollment.approved` | o'quvchi va uning tasdiqlangan ota-onalari | - | `course` / guruh id (ota-onaga matn bolaning ismi bilan) |
+| `enrollment.removed` | o'quvchi | Guruhdan chiqarildingiz | `course` / guruh id (faqat o'qituvchi chiqarsa) |
+| `lesson_cancelled` | o'quvchilar va ularning tasdiqlangan ota-onalari | - | `lesson` / dars id (ota-onaga bitta xabar, ikki bolali bo'lsa ham) |
+| `homework_reviewed` | o'quvchi va (o'qituvchi "ota-onaga ko'rsatish"ni o'chirmagan bo'lsa) ota-ona | - | `submission` / topshiriq id |
+
 `description` HTML bo'lishi mumkin.
 
 ## Foydalanuvchi sozlamalari
