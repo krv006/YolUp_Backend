@@ -18,7 +18,7 @@ from apps.quizzes.models import Quiz
 
 from . import selectors
 from .filters import allowed_student, parse_bound
-from .models import Enrollment
+from .models import Enrollment, Lesson
 
 MAX_RANGE = timedelta(days=100)  # javob cheksiz kattalashmasin
 
@@ -43,7 +43,8 @@ class ScheduleView(APIView):
         if student:
             allowed_student(request.user, student)
 
-        lessons = selectors.lessons_for(request.user).filter(starts_at__gte=start, starts_at__lte=end)
+        lessons = selectors.with_lesson_number(
+            selectors.lessons_for(request.user).filter(starts_at__gte=start, starts_at__lte=end))
         quizzes = quiz_selectors.quizzes_for(request.user).filter(
             course__isnull=False, status=Quiz.Status.PUBLISHED,  # bankdagi guruhsiz va qoralama testlar jadvalda yo'q
         ).annotate(
@@ -59,6 +60,7 @@ class ScheduleView(APIView):
 
         rows = [{
             'type': 'lesson', 'id': str(lesson.id), 'title': lesson.title or lesson.course.title,
+            'number': None if lesson.status == Lesson.Status.CANCELLED else (lesson.card_number or None),
             'course': str(lesson.course_id), 'course_title': lesson.course.title,
             'starts_at': lesson.starts_at, 'ends_at': lesson.starts_at + timedelta(minutes=lesson.duration_min),
             'status': lesson.status,

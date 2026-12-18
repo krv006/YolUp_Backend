@@ -475,6 +475,9 @@ def enroll(
     existing = Enrollment.objects.select_for_update().filter(course=course, student=student).first()
     if existing is not None and existing.status == Enrollment.Status.APPROVED:
         return existing, False
+    if by_user.role != User.Role.TEACHER and not course.is_listed and not (existing is not None and existing.invited_by_id):
+        # Yopiq guruh katalogda ko'rinmaydi va so'rov qabul qilmaydi: faqat taklif havolasi yoki o'qituvchi taklifi bilan
+        raise PermissionDenied(_("Bu yopiq guruh: unga faqat taklif havolasi orqali qo'shilish mumkin."))
     pending = existing is not None and existing.status == Enrollment.Status.PENDING
     invited_by = None
     if by_user.role == User.Role.TEACHER:
@@ -935,6 +938,15 @@ def clear_reminder(*, user: User, kind: str, target_id) -> None:
     ReminderPref.objects.filter(user=user, kind=kind, target_id=target_id).delete()
 
 
+def lesson_label(lesson: Lesson) -> str:
+    """Dars nomi: mavzu bo'lsa o'zi, bo'lmasa "Guruh nomi · N-dars" (hamma mavzusiz dars bir xil kurs nomi bo'lib qolmasin)."""
+    if lesson.title:
+        return lesson.title
+    number = Lesson.objects.filter(course_id=lesson.course_id, starts_at__lte=lesson.starts_at).exclude(
+        status=Lesson.Status.CANCELLED).count()
+    return f'{lesson.course.title} · {number}-dars' if number else lesson.course.title
+
+
 def send_personal_reminders(*, now=None) -> int:
     """Shaxsiy eslatmalar (dars va imtihon): vaqti kelganlarini yuboradi (bir marta — `sent_at`)."""
     from apps.exams.models import Exam
@@ -947,7 +959,7 @@ def send_personal_reminders(*, now=None) -> int:
     for pref in due:
         if pref.kind == ReminderPref.Kind.LESSON:
             target = Lesson.objects.filter(pk=pref.target_id, status=Lesson.Status.SCHEDULED).select_related('course').first()
-            title, link, kind = (target.title or target.course.title) if target else '', 'lesson', 'lesson_reminder'
+            title, link, kind = lesson_label(target) if target else '', 'lesson', 'lesson_reminder'
             sender = target.course.teacher if target else None
         else:
             target = Exam.objects.filter(pk=pref.target_id).select_related('course').first()

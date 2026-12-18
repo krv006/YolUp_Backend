@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -14,8 +16,15 @@ from .models import Attendance, Course, Enrollment, FocusEvent, Lesson, LessonRa
 ATTENDANCE_OPENS_MINUTES = 10
 
 
+class _OptionalBoolean(serializers.BooleanField):
+    """Multipart/form so'rovda yuborilmagan bayroq `false` bo'lib ketmasin (avatar yuklaydigan mijozlar multipart yuboradi)."""
+
+    default_empty_html = serializers.empty
+
+
 class CourseSerializer(serializers.ModelSerializer):
     teacher = UserSerializer(read_only=True)
+    is_listed = _OptionalBoolean(required=False)
     student_count = serializers.SerializerMethodField()
     my_status = serializers.SerializerMethodField()
     is_language_subject = serializers.SerializerMethodField()
@@ -30,7 +39,7 @@ class CourseSerializer(serializers.ModelSerializer):
             'id', 'teacher', 'title', 'subject', 'subject_label', 'description',
             'is_active', 'student_count', 'my_status', 'is_language_subject', 'created_at',
             'lessons_per_week', 'monthly_fee', 'avatar', 'kind',
-            'payment_day', 'payment_reminder_days', 'unpaid_count', 'overdue_count',
+            'payment_day', 'payment_reminder_days', 'unpaid_count', 'overdue_count', 'is_listed',
         ]
         read_only_fields = ['is_active', 'kind']
         extra_kwargs = {
@@ -156,6 +165,12 @@ class LessonSerializer(serializers.ModelSerializer):
     # Men qo'ygan shaxsiy eslatma (bo'lmasa false/null)
     has_reminder = serializers.SerializerMethodField()
     reminder_minutes = serializers.SerializerMethodField()
+    # Guruhdagi tartib raqami ("N-dars"); mavzusiz darslar bir xil nom bilan chiqmasin. Ro'yxat/ko'rishdan tashqarida null
+    number = serializers.SerializerMethodField()
+    # Vaqti o'tib ketgan, hech kim boshlamagan `scheduled` dars (tugash vaqti o'tgan): jadvalda "o'tkazib yuborilgan" deb ko'rsating
+    is_missed = serializers.SerializerMethodField()
+    # Dars shu vaqt oralig'ini band qiladimi: faqat `scheduled` va `live`. Tugagan/bekor darsni band deb hisoblamang
+    blocks_slot = serializers.SerializerMethodField()
 
     class Meta:
         model = Lesson
@@ -165,7 +180,7 @@ class LessonSerializer(serializers.ModelSerializer):
             'avg_rating', 'rating_count', 'quiz', 'quiz_id', 'recurrence', 'recurrence_id',
             'students_count', 'participants_count', 'attendance_rate', 'joined_count', 'focus_exits', 'assignment',
             'my_rating', 'attended', 'recording_active', 'recording_started_at', 'post_recording',
-            'attendance_opens_at', 'has_reminder', 'reminder_minutes',
+            'attendance_opens_at', 'has_reminder', 'reminder_minutes', 'number', 'is_missed', 'blocks_slot',
         ]
         read_only_fields = ['room_name', 'status', 'recurrence_id', 'post_recording']
 
@@ -265,6 +280,19 @@ class LessonSerializer(serializers.ModelSerializer):
         if value is None:
             value = Attendance.objects.filter(lesson=obj, joined_at__isnull=False).count()
         return value or 0
+
+    def get_number(self, obj) -> int | None:
+        if obj.status == Lesson.Status.CANCELLED:
+            return None  # bekor qilingan dars raqam olmaydi
+        return getattr(obj, 'card_number', None) or None
+
+    def get_is_missed(self, obj) -> bool:
+        if obj.status != Lesson.Status.SCHEDULED:
+            return False
+        return obj.starts_at + timedelta(minutes=obj.duration_min or 0) < timezone.now()
+
+    def get_blocks_slot(self, obj) -> bool:
+        return obj.status in (Lesson.Status.SCHEDULED, Lesson.Status.LIVE)
 
     def get_students_count(self, obj) -> int:
         return self._students(obj)

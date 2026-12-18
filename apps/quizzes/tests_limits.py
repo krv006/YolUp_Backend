@@ -158,7 +158,8 @@ class QuestionsPerAttemptTests(LimitsBase):
         self.assertEqual(r.status_code, 400)
 
     def test_the_subset_is_stable_and_differs_between_attempts_or_students(self):
-        quiz = self.make_quiz(count=10, questions_per_attempt=3)
+        # 30 savoldan 10 tasi: ikki tasodifiy tanlov teng chiqish ehtimoli ~1e-8 (avval 10 dan 3 — ~1% flaky edi)
+        quiz = self.make_quiz(count=30, questions_per_attempt=10)
         a = [q['id'] for q in self.take(quiz=quiz)['questions']]
         self.assertEqual(a, [q['id'] for q in self.take(quiz=quiz)['questions']])
         b = [q['id'] for q in self.take(user=self.s2, quiz=quiz)['questions']]

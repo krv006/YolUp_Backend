@@ -73,7 +73,7 @@ class CourseViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if self.action == 'catalog':
             return selectors.with_course_stats(
-                Course.objects.filter(is_active=True, kind=Course.Kind.GROUP), self.request.user,
+                Course.objects.filter(is_active=True, is_listed=True, kind=Course.Kind.GROUP), self.request.user,
             ).order_by('title')
         qs = selectors.courses_for(self.request.user)
         if self.action == 'list':

@@ -765,3 +765,7 @@ msgstr "В группу «{course}» добавлен новый урок: {time
 #, python-brace-format
 msgid "«{course}» guruhiga {n} ta yangi dars qo'shildi (birinchisi {time})."
 msgstr "В группу «{course}» добавлено новых уроков: {n} (первый — {time})."
+
+#: apps/lessons/services.py
+msgid "Bu yopiq guruh: unga faqat taklif havolasi orqali qo'shilish mumkin."
+msgstr "Это закрытая группа: присоединиться можно только по пригласительной ссылке."
