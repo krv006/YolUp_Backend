@@ -104,3 +104,19 @@ class NewLessonEventTests(APITestCase):
         body = r.json()
         found = body if isinstance(body, list) else body.get('conflicts', body.get('results', []))
         self.assertEqual(len(found), 0, body)
+
+    def test_bulk_across_two_courses_notifies_each_courses_students(self):
+        from datetime import timedelta
+
+        other = Course.objects.create(teacher=self.teacher, title='Kimyo')
+        other_student = make('nl_s2', User.Role.STUDENT)
+        Enrollment.objects.create(course=other, student=other_student, status=Enrollment.Status.APPROVED)
+        items = [
+            {'course': str(self.course.id), 'title': 'A', 'starts_at': (self.when).isoformat(), 'duration_min': 45},
+            {'course': str(other.id), 'title': 'B', 'starts_at': (self.when + timedelta(days=1)).isoformat(), 'duration_min': 45},
+        ]
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self.client.post('/api/v1/lessons/bulk/', {'lessons': items}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(len(self.student_notices()), 1)
+        self.assertEqual(NotificationRecipient.objects.filter(user=other_student, notification__kind='lesson.scheduled').count(), 1)
