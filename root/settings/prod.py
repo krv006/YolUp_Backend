@@ -15,6 +15,11 @@ if (os.getenv('LIVEKIT_API_SECRET') or _DEV_LIVEKIT_SECRET) == _DEV_LIVEKIT_SECR
     raise RuntimeError('PROD: LIVEKIT_API_KEY va LIVEKIT_API_SECRET .env da berilishi shart (dev standarti ishlamaydi).')
 if SERVER_ROLE != 'media' and not os.getenv('VAPID_PRIVATE_KEY'):  # noqa: F405 — media serverda push yo'q
     raise RuntimeError('PROD: VAPID_PRIVATE_KEY .env da berilishi shart (kod ichidagi standart kalit ochiq repoda).')
+# Taklif havolasi (`/j/<kod>`) o'quvchiga yuboriladi: vaqtinchalik `*.vercel.app` manzili brend havolasi bo'lib qolmasin.
+# Ishga tushishni to'xtatmaymiz (frontend hali ko'chmagan bo'lishi mumkin), lekin logda aniq ogohlantiramiz.
+if INVITE_BASE_URL.endswith('.vercel.app'):  # noqa: F405
+    import logging
+    logging.getLogger('apps').warning('PROD: INVITE_BASE_URL=%s vaqtinchalik vercel.app manzili — .env da brend domenini bering', INVITE_BASE_URL)  # noqa: F405
 # API hujjati prodda sukut bo'yicha yopiq (xodim /admin/ orqali kirgach ochiladi); ochiq qilish: API_DOCS_PUBLIC=1
 API_DOCS_PUBLIC = os.getenv('API_DOCS_PUBLIC', '0') == '1'
 # ALLOWED_HOSTS — .env dagi `ALLOWED_HOSTS` (base.py). Caddy faqat bizning domenlarni o'tkazadi; env bilan Django ham tekshiradi.

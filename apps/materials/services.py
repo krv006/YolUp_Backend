@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import ParentChildLink, User
+from apps.lessons import selectors as lesson_selectors
 from apps.lessons.models import Course, Enrollment, Lesson
 
 from .models import Material
@@ -224,6 +225,7 @@ def lesson_folders(*, user: User, course_id, month: str | None = None) -> dict:
     if not is_owner:
         lessons = lessons.filter(Q(file_count__gt=0) | Q(has_recording=True) | Q(has_board=True))
     lessons = list(lessons)
+    numbers = lesson_selectors.lesson_numbers(course.id)  # "N-dars": mavzusiz darslar ajralib tursin
     # Oyma-oy (2026-12-18): `months` — hamma oylar xulosasi (yangidan eskiga), `month=YYYY-MM` — faqat shu oy darslari.
     # Oy chegarasi foydalanuvchi vaqt mintaqasida (Asia/Tashkent) hisoblanadi, UTC'da emas.
     months: dict = {}
@@ -249,7 +251,8 @@ def lesson_folders(*, user: User, course_id, month: str | None = None) -> dict:
             ) if sees_general(user) else 0,
         },
         'lessons': [{
-            'id': str(lesson.id), 'title': lesson.title or course.title, 'starts_at': lesson.starts_at, 'status': lesson.status,
+            'id': str(lesson.id), 'title': lesson.title or course.title, 'number': numbers.get(lesson.id),
+            'starts_at': lesson.starts_at, 'status': lesson.status,
             # `file_count` — papkada ko'rinadigan HAMMA element: yuklangan fayllar + video yozuv + doska PDF'i (har biri 1 ta fayl).
             # Faqat yuklanganlari — `upload_count`.
             'file_count': lesson.file_count + int(bool(lesson.has_recording)) + int(bool(lesson.has_board)),
@@ -285,7 +288,11 @@ def lesson_folder(*, user: User, lesson_id) -> dict:
     has_board = BoardSheet.objects.filter(lesson=lesson).exclude(strokes=[]).exists()
     files = list(Material.objects.filter(lesson=lesson).select_related('course', 'uploaded_by'))
     return {
-        'lesson': {'id': str(lesson.id), 'title': lesson.title or lesson.course.title, 'starts_at': lesson.starts_at, 'status': lesson.status},
+        'lesson': {
+            'id': str(lesson.id), 'title': lesson.title or lesson.course.title,
+            'number': lesson_selectors.lesson_numbers(lesson.course_id).get(lesson.id),
+            'starts_at': lesson.starts_at, 'status': lesson.status,
+        },
         'file_count': len(files) + int(recording is not None) + int(has_board),  # ro'yxatdagi `file_count` bilan bir xil qoida
         'files': files,
         'recording': {

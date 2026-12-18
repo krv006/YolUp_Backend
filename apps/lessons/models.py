@@ -79,6 +79,8 @@ class Course(TimeStampedUUIDModel, SoftDeleteModel):
     invite_code = CharField(max_length=12, unique=True, null=True, blank=True)
     invite_expires_at = DateTimeField(null=True, blank=True)
     invite_requires_approval = BooleanField(default=False)
+    # Ochiq katalogda (`GET /courses/catalog/`) ko'rinsinmi. `false` — yopiq guruh: faqat taklif havolasi yoki o'qituvchi taklifi bilan
+    is_listed = BooleanField(default=True)
     monthly_fee = PositiveIntegerField(null=True, blank=True)
     # To'lov muddati (2026-11-10): har oyning shu kuni (1-28) va necha kun oldin eslatma yuborilsin (3, 5 va/yoki 7)
     payment_day = PositiveSmallIntegerField(null=True, blank=True)

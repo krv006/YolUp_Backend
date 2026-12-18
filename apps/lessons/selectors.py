@@ -104,6 +104,22 @@ def with_student_marks(qs: QuerySet[Lesson], user: User) -> QuerySet[Lesson]:
     )
 
 
+def with_lesson_number(qs: QuerySet[Lesson]) -> QuerySet[Lesson]:
+    """`card_number` — guruhdagi tartib raqami (N-dars): bekor qilinmagan darslar ichida shu darsgacha bo'lganlar soni.
+    Mavzusiz (takrorlanuvchi jadvaldan yaratilgan) darslar bir xil kurs nomi bilan chiqmasligi uchun."""
+    return qs.annotate(card_number=Coalesce(Subquery(
+        Lesson.objects.filter(course=OuterRef('course_id'), starts_at__lte=OuterRef('starts_at'))
+        .exclude(status=Lesson.Status.CANCELLED).order_by().values('course').annotate(c=Count('pk')).values('c')[:1],
+        output_field=IntegerField(),
+    ), 0))
+
+
+def lesson_numbers(course_id) -> dict:
+    """{dars_id: N} — bitta guruhning bekor qilinmagan darslari vaqt bo'yicha (materiallar uchun, bitta so'rov)."""
+    ids = Lesson.objects.filter(course_id=course_id).exclude(status=Lesson.Status.CANCELLED).order_by('starts_at', 'created_at').values_list('id', flat=True)
+    return {lesson_id: number for number, lesson_id in enumerate(ids, start=1)}
+
+
 def with_card_stats(qs: QuerySet[Lesson]) -> QuerySet[Lesson]:
     """Darslar ro'yxati kartalari uchun hisoblagichlarni BITTA so'rovda qo'shadi (har dars uchun alohida so'rov
     ketmasligi uchun): o'quvchilar soni, qatnashganlar, hozir xonadagilar, seriya oxiri, biriktirilgan vazifa."""
@@ -118,7 +134,7 @@ def with_card_stats(qs: QuerySet[Lesson]) -> QuerySet[Lesson]:
         ), 0)
 
     lesson_moment = Coalesce(OuterRef('live_started_at'), OuterRef('starts_at'))
-    return qs.annotate(
+    return with_lesson_number(qs).annotate(
         # Faqat dars vaqtigacha qabul qilingan o'quvchilar: dars tugagach qo'shilgan o'quvchi unda "kelmadi" bo'lmaydi
         card_students=Coalesce(Subquery(
             Enrollment.objects.filter(course=OuterRef('course_id'), status=_ENROLLED).filter(
