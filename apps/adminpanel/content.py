@@ -5,7 +5,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import Avg, Count, Max, Q
+from django.db.models import Avg, Count, Max, Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import NotFound, ValidationError
@@ -105,9 +105,10 @@ def _approved_students_by_course(teacher: User) -> dict:
 
 def _attendance_rate(teacher: User):
     """O'quvchilarning o'rtacha davomati (%): darsga kirganlar / (tugagan darslar x guruhdagi o'quvchilar). Dars yo'q bo'lsa `None`."""
+    from apps.lessons.selectors import with_enrolled_at_lesson
+
     lessons = Lesson.objects.filter(course__teacher=teacher, status=Lesson.Status.FINISHED)
-    enrolled = _approved_students_by_course(teacher)
-    possible = sum(enrolled.get(row['course_id'], 0) * row['n'] for row in lessons.values('course_id').annotate(n=Count('id')))
+    possible = with_enrolled_at_lesson(lessons, 'enrolled_now').aggregate(total=Sum('enrolled_now'))['total'] or 0  # dars paytidagi tarkib
     if not possible:
         return None
     attended = Attendance.objects.filter(lesson__in=lessons, joined_at__isnull=False).count()

@@ -60,11 +60,22 @@ def _lesson_end(lesson: Lesson):
     return (lesson.live_started_at or lesson.starts_at) + timedelta(minutes=lesson.duration_min)
 
 
-def _finished_lessons(student: User, start, end):
-    return Lesson.objects.filter(
+def finished_lessons_for(student: User, start, end):
+    """O'quvchining tugagan darslari: faqat guruhga QABUL QILINGANDAN keyin o'tganlari (oldingilari "kelmadi" emas)."""
+    from django.db.models import F
+    from django.db.models.functions import Coalesce
+
+    from apps.lessons.selectors import joined_by
+
+    # Barcha shart BITTA filter() da: aks holda ko'p-qiymatli bog'lanish boshqa o'quvchilarning yozuvlariga ham mos kelib qoladi
+    return Lesson.objects.annotate(_moment=Coalesce(F('live_started_at'), F('starts_at'))).filter(
+        joined_by(F('_moment'), 'course__enrollments__'),
         is_deleted=False, status=Lesson.Status.FINISHED, starts_at__gte=start, starts_at__lt=end,
         course__enrollments__student=student, course__enrollments__status=Enrollment.Status.APPROVED,
     ).distinct()
+
+
+_finished_lessons = finished_lessons_for
 
 
 def attendance_in(student: User, start, end) -> dict:

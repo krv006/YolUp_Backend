@@ -462,12 +462,12 @@ def _resolve_enroll_target(*, course: Course, by_user: User, student_id=None, st
     raise PermissionDenied(_("Faqat o'quvchi, ota-ona yoki kurs o'qituvchisi yoza oladi."))
 
 
-@transaction.atomic
 def _teacher_knows(teacher: User, student: User) -> bool:
     """O'quvchi shu o'qituvchining boshqa guruhida allaqachon (APPROVED) o'qiydi — u bilan munosabat bor."""
     return Enrollment.objects.filter(course__teacher=teacher, student=student, status=Enrollment.Status.APPROVED).exists()
 
 
+@transaction.atomic
 def enroll(
     *, course_id, by_user: User, student_id=None, student_ref=None, request=None, trusted: bool = False,
 ) -> tuple[Enrollment, bool]:

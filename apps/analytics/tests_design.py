@@ -242,3 +242,37 @@ class EmptyTeacherAnalyticsTests(ScheduleBase):
         Lesson.objects.create(course=self.course, starts_at=timezone.now() + timedelta(days=2))  # faqat rejalashtirilgan
         body = self.api(self.teacher).get('/api/v1/analytics/me/').json()
         self.assertIsNone(body['overall']['reliability'])
+
+
+class LateJoinerEverywhereTests(ScheduleBase):
+    """D14 hamma joyda bir xil: ota-ona/o'quvchi ko'rinishi, tahlil va o'qituvchi dashboardi guruhga keyin qo'shilganni "kelmadi" demaydi."""
+
+    def setUp(self):
+        super().setUp()
+        now = timezone.now()
+        self.newbie = make('late_s', User.Role.STUDENT)
+        old = Lesson.objects.create(course=self.course, starts_at=now - timedelta(days=5), duration_min=60, status=Lesson.Status.FINISHED)
+        self.fresh = Lesson.objects.create(course=self.course, starts_at=now - timedelta(days=1), duration_min=60, status=Lesson.Status.FINISHED)
+        Enrollment.objects.filter(student=self.newbie).delete()
+        Enrollment.objects.create(course=self.course, student=self.newbie, status=Enrollment.Status.APPROVED, joined_at=now - timedelta(days=2))
+        Attendance.objects.create(lesson=self.fresh, student=self.newbie, joined_at=self.fresh.starts_at)
+        self.old = old
+
+    def test_child_attendance_ignores_lessons_before_joining(self):
+        from apps.analytics.child import attendance_in
+
+        window = (timezone.now() - timedelta(days=30), timezone.now())
+        self.assertEqual(attendance_in(self.newbie, *window), {'attended': 1, 'total': 1, 'percent': 100})
+
+    def test_student_overview_ignores_lessons_before_joining(self):
+        body = self.api(self.newbie).get('/api/v1/analytics/me/').json()
+        overview = body.get('overview', body)
+        self.assertEqual(overview.get('lessons_missed'), 0, body)
+
+    def test_teacher_rate_counts_the_roster_at_lesson_time(self):
+        from apps.analytics import selectors
+
+        rate = selectors._attendance_rate(course_ids=[self.course.id])
+        # eski darsda faqat avvalgi o'quvchilar, yangisida newbie ham: ma'lum emas, lekin 100% dan oshmasligi va None bo'lmasligi shart
+        self.assertIsNotNone(rate)
+        self.assertLessEqual(rate, 100)

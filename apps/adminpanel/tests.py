@@ -42,7 +42,8 @@ class Base(APITestCase):
             course = Course.objects.create(teacher=teacher, title=f'Guruh {teacher.username}-{i}')
             for j in range(students):
                 s = make(f'st_{teacher.username}_{i}_{j}', 'student')
-                Enrollment.objects.create(course=course, student=s, status='approved')
+                Enrollment.objects.create(
+                    course=course, student=s, status='approved', joined_at=timezone.now() - timedelta(days=365))
             made.append(course)
         return made
 

@@ -16,7 +16,8 @@ class StudentAnalyticsTests(TestCase):
         self.teacher = User.objects.create_user(username='sa_t', password='x', role='teacher', is_approved=True)
         self.student = User.objects.create_user(username='sa_s', password='x', role='student')
         self.course = Course.objects.create(teacher=self.teacher, title='Algebra', subject='math')
-        Enrollment.objects.create(course=self.course, student=self.student, status='approved')
+        Enrollment.objects.create(
+            course=self.course, student=self.student, status='approved', joined_at=timezone.now() - timedelta(days=365))
         now = timezone.now()
         lessons = [
             Lesson.objects.create(course=self.course, title=f'D{i}', starts_at=now - timedelta(days=i + 1), status='finished')

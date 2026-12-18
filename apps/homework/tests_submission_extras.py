@@ -131,6 +131,12 @@ class TextOnlySubmissionTests(HomeworkBase):
         self.assertEqual(sub.status, Submission.Status.PENDING_REVIEW)  # bu testda AI sozlanmagan: o'qituvchi baholaydi
         self.assertEqual(sub.original_name, '')
 
+    def test_nul_characters_are_stripped_from_a_text_answer(self):
+        """NUL belgisi Postgresda text maydonga yozilmaydi (500); javobdan olib tashlanadi."""
+        resp = self.post(self.assignment(), comment='a\x00b')
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(Submission.objects.get(pk=resp.data['id']).comment, 'ab')
+
     def test_a_long_text_answer_is_kept_whole_up_to_the_limit(self):
         """Ko'p savolli javob 2000 belgida kesilib qolmasin (AI "to'liq emas" deb baholamasdi)."""
         aid = self.assignment()

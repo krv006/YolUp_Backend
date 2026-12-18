@@ -10,6 +10,8 @@ from apps.quizzes.models import Quiz, QuizAttempt
 
 from .selectors import PERIOD_BUCKET_COUNTS
 
+_LONG_AGO = timezone.now() - timedelta(days=365)  # darslar o'tmishda: o'quvchilar ulardan oldin qabul qilingan
+
 
 def make_admin(username='admin1') -> User:
     return User.objects.create_user(username=username, password=PASSWORD, role=User.Role.ADMIN)
@@ -66,9 +68,9 @@ class DashboardSummaryTests(APITestCase):
         # Faol bo'lmagan kurs — hech qanday hisoblashga kirmasligi kerak.
         Course.objects.create(teacher=self.teacher2, title='Eski kurs', is_active=False)
 
-        Enrollment.objects.create(course=self.course1, student=self.student1, status=Enrollment.Status.APPROVED)
-        Enrollment.objects.create(course=self.course1, student=self.student2, status=Enrollment.Status.APPROVED)
-        Enrollment.objects.create(course=self.course2, student=self.student1, status=Enrollment.Status.APPROVED)
+        Enrollment.objects.create(course=self.course1, student=self.student1, status=Enrollment.Status.APPROVED, joined_at=_LONG_AGO)
+        Enrollment.objects.create(course=self.course1, student=self.student2, status=Enrollment.Status.APPROVED, joined_at=_LONG_AGO)
+        Enrollment.objects.create(course=self.course2, student=self.student1, status=Enrollment.Status.APPROVED, joined_at=_LONG_AGO)
 
         now = timezone.now()
         lesson1 = make_lesson(self.course1, status=Lesson.Status.FINISHED, starts_at=now - timedelta(days=2))
@@ -130,7 +132,7 @@ class DashboardTrendsTests(APITestCase):
         teacher = User.objects.create_user(username='teachx', password=PASSWORD, role=User.Role.TEACHER)
         student = User.objects.create_user(username='studx', password=PASSWORD, role=User.Role.STUDENT)
         course = Course.objects.create(teacher=teacher, title='Kimyo', is_active=True)
-        Enrollment.objects.create(course=course, student=student, status=Enrollment.Status.APPROVED)
+        Enrollment.objects.create(course=course, student=student, status=Enrollment.Status.APPROVED, joined_at=_LONG_AGO)
 
         resp = self.client.get('/api/v1/analytics/dashboard/trends/?period=day')
         data = resp.json()
@@ -154,8 +156,8 @@ class DashboardTrendsTests(APITestCase):
         student1 = User.objects.create_user(username='studz1', password=PASSWORD, role=User.Role.STUDENT)
         student2 = User.objects.create_user(username='studz2', password=PASSWORD, role=User.Role.STUDENT)
         course = Course.objects.create(teacher=teacher, title='Kimyo-2', is_active=True)
-        Enrollment.objects.create(course=course, student=student1, status=Enrollment.Status.APPROVED)
-        Enrollment.objects.create(course=course, student=student2, status=Enrollment.Status.APPROVED)
+        Enrollment.objects.create(course=course, student=student1, status=Enrollment.Status.APPROVED, joined_at=_LONG_AGO)
+        Enrollment.objects.create(course=course, student=student2, status=Enrollment.Status.APPROVED, joined_at=_LONG_AGO)
 
         now = timezone.now()
         lesson = make_lesson(course, status=Lesson.Status.FINISHED, starts_at=now)
@@ -213,9 +215,9 @@ class MyAnalyticsTests(APITestCase):
         course1 = Course.objects.create(teacher=self.teacher, title='Matematika', is_active=True)
         course2 = Course.objects.create(teacher=self.teacher, title='Fizika', is_active=True)
         other_student = User.objects.create_user(username='sa3', password=PASSWORD, role=User.Role.STUDENT)
-        Enrollment.objects.create(course=course1, student=self.student, status=Enrollment.Status.APPROVED)
-        Enrollment.objects.create(course=course2, student=self.student, status=Enrollment.Status.APPROVED)
-        Enrollment.objects.create(course=course2, student=other_student, status=Enrollment.Status.APPROVED)
+        Enrollment.objects.create(course=course1, student=self.student, status=Enrollment.Status.APPROVED, joined_at=_LONG_AGO)
+        Enrollment.objects.create(course=course2, student=self.student, status=Enrollment.Status.APPROVED, joined_at=_LONG_AGO)
+        Enrollment.objects.create(course=course2, student=other_student, status=Enrollment.Status.APPROVED, joined_at=_LONG_AGO)
 
         lesson1 = make_lesson(course1, status=Lesson.Status.FINISHED, starts_at=timezone.now())
         LessonRating.objects.create(lesson=lesson1, student=self.student, stars=4)

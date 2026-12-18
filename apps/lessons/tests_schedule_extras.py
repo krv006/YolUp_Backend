@@ -36,7 +36,8 @@ class ScheduleBase(TestCase):
         self.course = Course.objects.create(teacher=self.teacher, title='Algebra')
         self.room = chat_services.ensure_course_room(self.course)
         for student in (self.student, self.student2):
-            Enrollment.objects.create(course=self.course, student=student, status=Enrollment.Status.APPROVED)
+            Enrollment.objects.create(
+                course=self.course, student=student, status=Enrollment.Status.APPROVED, joined_at=timezone.now() - timedelta(days=365))
         self.client = APIClient()
 
     def api(self, user):
