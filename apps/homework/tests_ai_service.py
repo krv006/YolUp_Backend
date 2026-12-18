@@ -337,7 +337,7 @@ class UploadBuildTests(HomeworkBase):
 
     def test_control_characters_in_a_text_answer_do_not_break_the_word_file(self):
         assignment_id = self.assignment()
-        sub = Submission.objects.create(assignment_id=assignment_id, student=self.student, comment='a\x00b\x0bc', status='pending_review')
+        sub = Submission.objects.create(assignment_id=assignment_id, student=self.student, comment='a\x01b\x0bc', status='pending_review')
         self.assertEqual(ai_client.build_upload(sub)[0], 'answer.docx')
 
     def test_nothing_to_send_is_an_error_so_the_teacher_grades_manually(self):

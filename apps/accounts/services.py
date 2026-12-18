@@ -994,7 +994,6 @@ def username_availability(username: str) -> dict:
     base = re.sub(r'[^A-Za-z0-9_.]', '', username)[:24] or 'user'
     candidates = [f'{base}{sep}{suffix}' for suffix in ('2', '3', '7', '10', '21', '99') for sep in ('_', '')]
     candidates += [f'{base}.{secrets.randbelow(900) + 100}' for _i in range(4)]
-    lowered = [c.lower() for c in candidates]
     existing = {u.lower() for u in User.objects.filter(username__iregex='^(' + '|'.join(re.escape(c) for c in candidates) + ')$').values_list('username', flat=True)}
     result['suggestions'] = [c for c in dict.fromkeys(candidates) if c.lower() not in existing][:USERNAME_SUGGESTION_COUNT]
     return result

@@ -12,6 +12,8 @@ from apps.analytics import child
 from apps.homework.models import Assignment, Submission
 from apps.lessons.models import Attendance, Course, Enrollment, Lesson
 
+_LONG_AGO = timezone.now() - timedelta(days=365)  # darslar o'tmishda: o'quvchilar ulardan oldin qabul qilingan
+
 PASSWORD = 'StrongPass123!'
 
 
@@ -38,7 +40,7 @@ class ChildAnalyticsBase(APITestCase):
         self.rival = make('s2', User.Role.STUDENT)
         self.course = Course.objects.create(teacher=self.teacher, title='Ingliz tili A1')
         for student in (self.student, self.rival):
-            Enrollment.objects.create(course=self.course, student=student, status=Enrollment.Status.APPROVED)
+            Enrollment.objects.create(course=self.course, student=student, status=Enrollment.Status.APPROVED, joined_at=_LONG_AGO)
         ParentChildLink.objects.create(parent=self.parent, student=self.student, status=ParentChildLink.Status.APPROVED)
 
         # darslar: shu oyda 5 ta (3 tasiga qatnashgan), o'tgan oyda 2 ta (1 tasiga)

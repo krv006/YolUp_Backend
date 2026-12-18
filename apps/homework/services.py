@@ -1312,7 +1312,7 @@ def submit(*, student: User, assignment_id, upload, extra_uploads=(), comment: s
         student=student,
         file=upload if upload is not None else '',
         original_name=(upload.name or 'homework')[:255] if upload is not None else '',
-        comment=(comment or '').strip()[:MAX_SUBMISSION_COMMENT],
+        comment=(comment or '').replace('\x00', '').strip()[:MAX_SUBMISSION_COMMENT],  # NUL belgisi Postgresda 500 beradi
         status=Submission.Status.PENDING_REVIEW,
     )
     for order, extra in enumerate(extra_uploads, start=1):
@@ -1698,7 +1698,7 @@ def edit_result(*, teacher: User, submission_id, feedback=None, questions=None, 
       - `summary` — `{strengths?, weaknesses?, topics_to_review?, recommendations?}` (har biri matnlar ro'yxati).
     Ballar bu yerda o'zgarmaydi (baho — `review/`). AI'ning asl natijasi `ai_result` da o'zgarmay qoladi.
     Tasdiqlangan topshiriqda o'quvchiga "natija yangilandi" bildirishnomasi boradi."""
-    s = Submission.objects.select_for_update().select_related('assignment__course').filter(pk=submission_id).first()
+    s = Submission.objects.select_for_update(of=('self',)).select_related('assignment__course').filter(pk=submission_id).first()  # of=self: Postgresda nullable JOIN ni qulflab bo'lmaydi
     if s is None:
         raise NotFound(_('Topshiriq topilmadi.'))
     if s.assignment.course.teacher_id != teacher.id:

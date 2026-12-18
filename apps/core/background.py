@@ -21,13 +21,14 @@ def _pool() -> ThreadPoolExecutor:
     return _executor
 
 
-def _call(func, args, kwargs) -> None:
+def _call(func, args, kwargs, *, own_thread: bool = True) -> None:
     try:
         func(*args, **kwargs)
     except Exception:  # noqa: BLE001 — fon ishi xatosi asosiy jarayonni buzmasin
         logger.exception('Fon ishi bajarilmadi: %s', getattr(func, '__name__', func))
     finally:
-        close_old_connections()
+        if own_thread:  # faqat fon oqimining O'Z ulanishi yopiladi; joyida bajarilganda so'rov (yoki test tranzaksiyasi) ulanishi tegilmaydi
+            close_old_connections()
 
 
 def run(func, *args, **kwargs) -> None:
@@ -35,4 +36,4 @@ def run(func, *args, **kwargs) -> None:
     if getattr(settings, 'BACKGROUND_ASYNC', False):
         _pool().submit(_call, func, args, kwargs)
     else:
-        _call(func, args, kwargs)
+        _call(func, args, kwargs, own_thread=False)

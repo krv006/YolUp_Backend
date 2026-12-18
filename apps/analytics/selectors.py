@@ -76,7 +76,9 @@ def _count_sq(model, **filters):
 
 def _finished_with_attendance(course_ids=None, start=None, end=None):
     """Tugagan darslar + har biri uchun `enrolled` (kutilgan) va `attended` (kamida bir marta kirgan) sonlari."""
-    lessons = Lesson.objects.filter(status=_FINISHED)
+    from apps.lessons.selectors import with_enrolled_at_lesson
+
+    lessons = with_enrolled_at_lesson(Lesson.objects.filter(status=_FINISHED), 'enrolled')  # dars paytidagi tarkib
     if course_ids is not None:
         lessons = lessons.filter(course_id__in=course_ids)
     if start is not None:
@@ -84,7 +86,6 @@ def _finished_with_attendance(course_ids=None, start=None, end=None):
     if end is not None:
         lessons = lessons.filter(starts_at__lt=end)
     return lessons.annotate(
-        enrolled=_count_sq(Enrollment, course=OuterRef('course_id'), status=_ENROLLED),
         attended=_count_sq(Attendance, lesson=OuterRef('pk'), joined_at__isnull=False),
     )
 
@@ -247,7 +248,9 @@ def _student_overview(student: User, attempts) -> dict:
         avg=Avg('grade_value'))}
 
     month_ago = now - timedelta(days=30)
-    finished = Lesson.objects.filter(course_id__in=course_ids, status=_FINISHED, starts_at__gte=month_ago, starts_at__lte=now)
+    from apps.analytics.child import finished_lessons_for
+
+    finished = finished_lessons_for(student, month_ago, now + timedelta(seconds=1))  # faqat qabuldan keyingi darslar
     total_lessons = finished.count()
     attended = Attendance.objects.filter(student=student, lesson__in=finished, joined_at__isnull=False).values('lesson').distinct().count()
 

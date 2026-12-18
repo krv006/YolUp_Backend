@@ -104,6 +104,26 @@ def with_student_marks(qs: QuerySet[Lesson], user: User) -> QuerySet[Lesson]:
     )
 
 
+def joined_by(moment, prefix: str = '') -> Q:
+    """Enrollment shu `moment` (dars vaqti) gacha guruhda bo'lganmi: `joined_at` bo'lsa u, bo'lmasa (eski yozuvlar) `created_at`.
+    `prefix` — enrollmentga o'tish yo'li (masalan `course__enrollments__`). Davomat hisoblarining HAMMASI shu qoidadan foydalanadi."""
+    return Q(**{f'{prefix}joined_at__lte': moment}) | Q(**{f'{prefix}joined_at__isnull': True, f'{prefix}created_at__lte': moment})
+
+
+def lesson_moment():
+    """Darsning haqiqiy vaqti: jonli boshlangan payt, bo'lmasa rejadagi vaqt (Lesson querysetida OuterRef sifatida)."""
+    return Coalesce(OuterRef('live_started_at'), OuterRef('starts_at'))
+
+
+def with_enrolled_at_lesson(qs: QuerySet[Lesson], name: str) -> QuerySet[Lesson]:
+    """`name` — dars paytida guruhda bo'lgan tasdiqlangan o'quvchilar soni (keyin qo'shilganlar sanalmaydi)."""
+    return qs.annotate(**{name: Coalesce(Subquery(
+        Enrollment.objects.filter(course=OuterRef('course_id'), status=_ENROLLED).filter(joined_by(lesson_moment()))
+        .order_by().values('course').annotate(c=Count('pk')).values('c')[:1],
+        output_field=IntegerField(),
+    ), 0)})
+
+
 def with_lesson_number(qs: QuerySet[Lesson]) -> QuerySet[Lesson]:
     """`card_number` — guruhdagi tartib raqami (N-dars): bekor qilinmagan darslar ichida shu darsgacha bo'lganlar soni.
     Mavzusiz (takrorlanuvchi jadvaldan yaratilgan) darslar bir xil kurs nomi bilan chiqmasligi uchun."""
@@ -133,15 +153,7 @@ def with_card_stats(qs: QuerySet[Lesson]) -> QuerySet[Lesson]:
             output_field=IntegerField(),
         ), 0)
 
-    lesson_moment = Coalesce(OuterRef('live_started_at'), OuterRef('starts_at'))
-    return with_lesson_number(qs).annotate(
-        # Faqat dars vaqtigacha qabul qilingan o'quvchilar: dars tugagach qo'shilgan o'quvchi unda "kelmadi" bo'lmaydi
-        card_students=Coalesce(Subquery(
-            Enrollment.objects.filter(course=OuterRef('course_id'), status=_ENROLLED).filter(
-                Q(joined_at__lte=lesson_moment) | Q(joined_at__isnull=True, created_at__lte=lesson_moment),
-            ).order_by().values('course').annotate(c=Count('pk')).values('c')[:1],
-            output_field=IntegerField(),
-        ), 0),
+    return with_enrolled_at_lesson(with_lesson_number(qs), 'card_students').annotate(
         card_attended=count(Attendance, lesson=OuterRef('pk'), joined_at__isnull=False),
         card_present=count(Attendance, lesson=OuterRef('pk'), joined_at__isnull=False, left_at__isnull=True),
         # Shu darsda barcha o'quvchilarning oynadan chiqishlari jami (o'qituvchi hisoboti)

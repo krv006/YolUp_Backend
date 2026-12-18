@@ -2,6 +2,7 @@
 from datetime import timedelta
 
 from django.utils import timezone
+from django.test import TransactionTestCase
 from rest_framework.test import APIClient, APITestCase
 
 from apps.accounts.models import ParentChildLink, User
@@ -141,3 +142,26 @@ class CourseMultipartTests(APITestCase):
         r = api(teacher).post('/api/v1/courses/', {'title': 'Multipart guruh', 'subject': 'math'}, format='multipart')
         self.assertEqual(r.status_code, 201, r.content)
         self.assertTrue(r.json()['is_listed'])
+
+
+class EnrollRunsInTransactionTests(TransactionTestCase):
+    """`select_for_update()` tranzaksiyasiz chaqirilsa Postgresda xato beradi (sqlite buni bilmaydi): `enroll` atomic bo'lishi shart."""
+
+    def test_row_lock_is_taken_inside_a_transaction(self):
+        from unittest import mock
+
+        from django.db import connection
+
+        teacher, student = make('tx_t', User.Role.TEACHER), make('tx_s', User.Role.STUDENT)
+        course = Course.objects.create(teacher=teacher, title='Tx')
+        seen = []
+        real = Enrollment.objects.select_for_update
+
+        def spy(*args, **kwargs):
+            seen.append(connection.in_atomic_block)
+            return real(*args, **kwargs)
+
+        with mock.patch.object(type(Enrollment.objects), 'select_for_update', side_effect=spy):
+            r = api(student).post(f'/api/v1/courses/{course.id}/enroll/', {}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertTrue(seen and all(seen), seen)

@@ -667,7 +667,7 @@ def deny_camera(*, teacher: User, lesson_id, student_id, request=None) -> bool:
         raise NotFound(_("O'quvchi topilmadi."))
 
     from apps.lessons.models import CameraRequest
-    deleted, _ = CameraRequest.objects.filter(lesson=lesson, student=student).delete()
+    deleted, _per_model = CameraRequest.objects.filter(lesson=lesson, student=student).delete()
 
     if deleted:
         try:
@@ -827,7 +827,7 @@ def deny_mic(*, teacher: User, lesson_id, student_id, request=None) -> bool:
         raise NotFound(_("O'quvchi topilmadi."))
 
     from apps.lessons.models import MicRequest
-    deleted, _ = MicRequest.objects.filter(lesson=lesson, student=student).delete()
+    deleted, _per_model = MicRequest.objects.filter(lesson=lesson, student=student).delete()
 
     if deleted:
         try:
@@ -2087,7 +2087,7 @@ def _merge_recording(recording_pk) -> None:
     import subprocess
     import uuid as _uuid
 
-    from django.db import close_old_connections, transaction
+    from django.db import transaction
 
     from apps.lessons.models import LessonRecording
 
@@ -2150,7 +2150,8 @@ def _merge_recording(recording_pk) -> None:
     finally:
         for normalized_path in normalized_paths:
             normalized_path.unlink(missing_ok=True)
-        close_old_connections()
+        # DB ulanishini bu yerda yopmaymiz: `_merge_recording` joriy thread/tranzaksiyada ham chaqiriladi (tiklash buyrug'i, testlar);
+        # pool thread'ida uni `_run_merge_in_pool` tozalaydi
 
 
 def recording_became_ready(recording) -> None:
