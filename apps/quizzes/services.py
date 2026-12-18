@@ -211,13 +211,36 @@ def _create_question(quiz: Quiz, index: int, q_data: dict, groups: list = ()) ->
     return question
 
 
+def display_name(title: str, topic: str = '') -> str:
+    """Ro'yxatda ko'rinadigan nom: `title`, bo'sh bo'lsa `topic`."""
+    return (title or '').strip() or (topic or '').strip()
+
+
+def ensure_unique_name(*, teacher: User, title: str, topic: str = '', exclude=None) -> None:
+    """O'qituvchida bir xil nomli test bo'lmaydi (2026-12-18): ko'rinadigan nom (`title`, bo'sh bo'lsa `topic`) uning
+    boshqa (asl, nusxa emas) testida bor bo'lsa — 400, nom o'zgartirilmaydi, o'qituvchi boshqa nom qo'yadi. Katta-kichik
+    harf va chetdagi bo'shliq farqlanmaydi. Guruhga berilgan nusxalar asl test nomini saqlaydi, ular hisobga olinmaydi."""
+    name = display_name(title, topic)
+    if not name:
+        return
+    rows = Quiz.objects.filter(author=teacher, source_quiz__isnull=True)
+    if exclude is not None:
+        rows = rows.exclude(pk=exclude.pk)
+    wanted = name.casefold()
+    for row_title, row_topic in rows.values_list('title', 'topic').iterator():
+        if display_name(row_title, row_topic).casefold() == wanted:
+            raise ValidationError({'title': _("«%(name)s» nomli test sizda allaqachon bor. Boshqa nom qo'ying.") % {'name': name}})
+
+
 @transaction.atomic
 def create_quiz(
     *, teacher: User, topic: str, questions: list, course: Course | None = None,
     subject: str = '', lesson: Lesson | None = None, title: str = '', description: str = '',
     due_at=None, opens_at=None, status: str = Quiz.Status.PUBLISHED, groups: list | None = None,
-    student_ids=None, time_limit_minutes=None, max_attempts=None, questions_per_attempt=None,
+    student_ids=None, time_limit_minutes=None, max_attempts=None, questions_per_attempt=None, check_name: bool = True,
 ) -> Quiz:
+    """`check_name=False` — faqat fonda tugaydigan AI test uchun (nom so'rov paytida tekshirilgan; to'qnashsa test qoralama
+    qoladi va band nom bilan e'lon qilinmaydi, qarang `publish_quiz`)."""
     if not topic.strip():
         raise ValidationError({'topic': _('Mavzu bo\'sh bo\'lishi mumkin emas.')})
     if course is None:
@@ -235,6 +258,8 @@ def create_quiz(
         question_count=len(questions), has_groups=any(q.get('group') is not None for q in questions),
         time_limit_minutes=time_limit_minutes, max_attempts=max_attempts, questions_per_attempt=questions_per_attempt,
     )
+    if check_name:
+        ensure_unique_name(teacher=teacher, title=title, topic=topic)
     quiz = Quiz.objects.create(
         course=course, author=teacher, subject=subject, lesson=lesson, topic=topic, title=title,
         description=description, due_at=due_at, opens_at=opens_at, status=status,
@@ -289,6 +314,8 @@ def publish_quiz(*, teacher: User, quiz: Quiz) -> Quiz:
         return quiz
     if not quiz.questions.exists():
         raise ValidationError({'questions': _("Kamida 1 ta savol bo'lishi kerak.")})
+    if quiz.source_quiz_id is None:  # AI tayyorlagan qoralama band nom bilan e'lon qilinmasin — avval nomini o'zgartirish kerak
+        ensure_unique_name(teacher=teacher, title=quiz.title, topic=quiz.topic, exclude=quiz)
     problems = incomplete_questions(quiz)
     if problems:
         raise ValidationError({'questions': _(
@@ -300,14 +327,16 @@ def publish_quiz(*, teacher: User, quiz: Quiz) -> Quiz:
     return quiz
 
 
-def save_imported_quiz(*, teacher: User, preview: dict, topic: str, course=None, subject: str = '', title: str = '') -> Quiz:
+def save_imported_quiz(
+    *, teacher: User, preview: dict, topic: str, course=None, subject: str = '', title: str = '', check_name: bool = True,
+) -> Quiz:
     """Import natijasini (preview) DARHOL DB'ga doimiy yozadi — `draft` holatida
     (o'quvchiga ko'rinmaydi, to'g'ri javobsiz savollar ruxsat). O'qituvchi
     keyin `PATCH` bilan tahrirlab, `publish` bilan e'lon qiladi."""
     return create_quiz(
         teacher=teacher, topic=topic, course=course, subject=subject,
         title=title or preview.get('title', '') or '', description=preview.get('description', '') or '',
-        questions=preview['questions'], status=Quiz.Status.DRAFT,
+        questions=preview['questions'], status=Quiz.Status.DRAFT, check_name=check_name,
     )
 
 
@@ -454,6 +483,10 @@ def update_quiz(*, teacher: User, quiz: Quiz, **fields) -> Quiz:
     elif groups is not None:
         sync_groups(quiz, groups)
 
+    if ('title' in fields or 'topic' in fields) and quiz.source_quiz_id is None:
+        ensure_unique_name(
+            teacher=teacher, title=fields.get('title', quiz.title), topic=fields.get('topic', quiz.topic), exclude=quiz,
+        )
     for field, value in fields.items():
         setattr(quiz, field, value)
     if fields:
@@ -466,6 +499,13 @@ def update_quiz(*, teacher: User, quiz: Quiz, **fields) -> Quiz:
     published_now = False
     if quiz.status == Quiz.Status.DRAFT and requested_status != Quiz.Status.DRAFT:
         complete = quiz.questions.exists() and not incomplete_questions(quiz)
+        if complete and quiz.source_quiz_id is None:
+            try:
+                ensure_unique_name(teacher=teacher, title=quiz.title, topic=quiz.topic, exclude=quiz)
+            except ValidationError:
+                if requested_status == Quiz.Status.PUBLISHED:
+                    raise  # e'lon aniq so'ralgan — "boshqa nom qo'ying"
+                complete = False  # band nomli qoralama o'zicha e'lon qilinmaydi
         if complete:
             quiz.status = Quiz.Status.PUBLISHED
             quiz.save(update_fields=['status'])

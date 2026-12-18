@@ -68,7 +68,13 @@ class SessionTests(APITestCase):
         refresh = APIClient().post('/api/v1/auth/token/refresh/', {'refresh': phone['refresh']}, format='json')
         self.assertEqual(refresh.status_code, 401)
         self.assertEqual(authed(web).get('/api/v1/auth/me/').status_code, 200)  # joriy qurilma joyida
-        self.assertEqual(len(authed(web).get('/api/v1/auth/sessions/').json()), 1)
+        rows = authed(web).get('/api/v1/auth/sessions/').json()
+        # Chiqarilgan qurilma ro'yxatdan yo'qolmaydi — "faol emas" bo'lib turadi (faollari birinchi)
+        self.assertEqual([(r['device'], r['active'], r['is_current']) for r in rows], [
+            ('Chrome · Windows', True, True), ('Chrome · SM-A546B', False, False),
+        ])
+        self.assertIsNone(rows[0]['revoked_at'])
+        self.assertIsNotNone(rows[1]['revoked_at'])
 
     def test_delete_one_session(self):
         web, phone = login(), login(agent=PHONE)
@@ -114,7 +120,19 @@ class SessionTests(APITestCase):
         resp = authed(web).post('/api/v1/auth/logout/', {'refresh': web['refresh']}, format='json')
         self.assertEqual(resp.status_code, 204)
         self.assertEqual(authed(web).get('/api/v1/auth/me/').status_code, 401)
-        self.assertEqual(len(authed(phone).get('/api/v1/auth/sessions/').json()), 1)
+        rows = authed(phone).get('/api/v1/auth/sessions/').json()
+        self.assertEqual([(r['device'], r['active']) for r in rows], [('Chrome · SM-A546B', True), ('Chrome · Windows', False)])
+
+    def test_ended_sessions_older_than_30_days_are_hidden(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        web, phone = login(), login(agent=PHONE)
+        authed(web).post('/api/v1/auth/sessions/logout-others/')
+        UserSession.objects.filter(revoked_at__isnull=False).update(revoked_at=timezone.now() - timedelta(days=31))
+        rows = authed(web).get('/api/v1/auth/sessions/').json()
+        self.assertEqual([r['active'] for r in rows], [True])
 
     def test_register_and_account_switch_tokens_carry_a_session(self):
         resp = APIClient().post('/api/v1/auth/register/', {

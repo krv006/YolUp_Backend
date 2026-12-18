@@ -358,7 +358,7 @@ class ScheduleLessonsSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 {'end_time': _("Tugash vaqti boshlanish vaqtidan keyin bo'lishi kerak.")},
             )
-        if data['start_date'] < timezone.now().date():
+        if data['start_date'] < timezone.localdate():
             raise serializers.ValidationError(
                 {'start_date': _("Boshlanish sanasi o'tgan bo'lishi mumkin emas.")},
             )

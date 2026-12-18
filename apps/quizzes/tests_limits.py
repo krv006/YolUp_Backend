@@ -12,6 +12,10 @@ from apps.lessons.models import Enrollment
 from . import services
 from .models import Quiz, QuizAttempt, QuizSession
 
+import itertools
+
+_NAMES = itertools.count(1)  # o'qituvchida bir xil nomli test bo'lmaydi — har yordamchi testga yangi nom
+
 
 def question(n, options=4):
     return {
@@ -28,6 +32,7 @@ class LimitsBase(HomeworkBase):
         self.quiz = self.make_quiz()
 
     def make_quiz(self, count=6, **kwargs):
+        kwargs.setdefault('title', f'Sinov {next(_NAMES)}')
         return services.create_quiz(
             teacher=self.teacher, topic='Sinov', course=self.course, questions=[question(i, 8) for i in range(count)],
             status=Quiz.Status.PUBLISHED, **kwargs,

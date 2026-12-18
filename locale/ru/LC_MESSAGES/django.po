@@ -741,3 +741,8 @@ msgstr "Введите номер телефона или email."
 
 msgid "Email faqat tasdiqlash kodi orqali o'zgartiriladi."
 msgstr "Email изменяется только через код подтверждения."
+
+#: apps/quizzes/services.py
+#, python-format
+msgid "«%(name)s» nomli test sizda allaqachon bor. Boshqa nom qo'ying."
+msgstr "Тест «%(name)s» у вас уже есть. Укажите другое название."

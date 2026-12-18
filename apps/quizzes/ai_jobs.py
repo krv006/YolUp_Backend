@@ -159,6 +159,8 @@ def create_job(*, teacher: User, uploads: list = (), course, subject: str, topic
             raise PermissionDenied(_('Bu kurs sizga tegishli emas.'))
         subject = course.subject
 
+    if (title or '').strip() or not topic_auto:  # nom oldindan ma'lum bo'lsa — band nomga AI pul sarflamasin
+        services.ensure_unique_name(teacher=teacher, title=title, topic=topic)
     mine = AiQuizJob.objects.filter(teacher=teacher)
     if mine.filter(status__in=AiQuizJob.ACTIVE_STATUSES).count() >= MAX_ACTIVE_PER_TEACHER:
         raise ValidationError({'detail': _("Sizda %(n)s ta test hali yaratilmoqda. Tugashini kuting.") % {
@@ -355,7 +357,7 @@ def _generate(job: AiQuizJob) -> None:
     with transaction.atomic():
         quiz = services.save_imported_quiz(
             teacher=job.teacher, preview=preview, topic=job.topic, course=job.course,
-            subject=job.subject, title=job.title or preview.get('title', ''),
+            subject=job.subject, title=job.title or preview.get('title', ''), check_name=False,
         )
         job.quiz = quiz
         job.warnings = preview.get('warnings', [])
@@ -446,7 +448,7 @@ def _run_engine(job: AiQuizJob) -> None:
         quiz = services.create_quiz(
             teacher=job.teacher, topic=job.topic, course=job.course, subject=job.subject,
             title=job.title or plan.get('exam_name', ''), questions=questions, groups=groups,
-            status=Quiz.Status.DRAFT,
+            status=Quiz.Status.DRAFT, check_name=False,
         )
         job.quiz = quiz
         job.summary = summary[:300]
