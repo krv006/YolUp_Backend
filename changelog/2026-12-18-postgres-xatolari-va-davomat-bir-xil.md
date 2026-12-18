@@ -25,6 +25,10 @@
 - Ikki bosqichli himoya (2FA) kirish sessiyasi muddati 10 daqiqada qoladi (kod muddati 5 daqiqaga oshgani uni uzaytirib yubormaydi).
 - Dars yozuvini birlashtirish va fon ishlari so'rov ulanishini yopib qo'ymaydi.
 
+## 4. Bildirishnoma kartasi
+
+`lesson.scheduled`, `enrollment.requested`, `homework_submitted` uchun ro'yxatdagi `title` va `category` to'g'rilandi (avval "E'lon" / "Yangi vazifa" chiqardi): [bildirishnomalar](../api/notifications/inbox.md).
+
 ## Tegishli hujjatlar
 
 - [Davomat](../api/lessons/davomat.md)

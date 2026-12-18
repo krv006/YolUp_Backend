@@ -6,7 +6,7 @@ Manzil: `wss://<API_DOMENI>/ws/notifications/?token=<access>`. Yo'nalish: asosan
 
 | `type` | Maydonlar | Izoh |
 |---|---|---|
-| `notification` | `notification` | Yangi bildirishnoma ([bildirishnomalar ro'yxati](../api/notifications/inbox.md) dagi sxema) |
+| `notification` | `notification` | Yangi bildirishnoma ([bildirishnomalar ro'yxati](../api/notifications/inbox.md) dagi sxema). Jonli yangilanish uchun turlar: `lesson.scheduled` (jadval/darslar ro'yxatini qayta so'rang), `enrollment.requested` (qo'shilish so'rovlari), `homework_submitted` (topshiriqlar sanog'i) |
 | `chat_activity` | `room, message_id, sender_id, created_at` | Chatlar ro'yxatini yangilash uchun |
 | `chat_room` | `reason, room` | Shaxsiy chat paydo bo'ldi yoki holati o'zgardi. `reason`: `direct_request`, `direct_open`, `direct_accept`, `direct_block`. `room` — `GET /api/v1/chat/rooms/<id>/` bilan bir xil obyekt, qabul qiluvchining o'z ko'rinishida |
 | `chat_typing` | `room, user_id, name, kind` | Ochilmagan xonada "yozmoqda"; juda katta guruhlarda yuborilmaydi |

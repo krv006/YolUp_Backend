@@ -23,6 +23,14 @@ Dars tugaganda o'qituvchiga `kind: "lesson.finished"` keladi; u faqat ilova ichi
 
 Shaxsiy chat: `chat.direct_request` (o'qituvchiga yangi so'rov), `chat.direct_open`, `chat.direct_accept` (o'quvchi yoki ota-onaga). Bosilganda `link_type: "chat_room"` bo'yicha xonani oching ([shaxsiy chat](../chat/shaxsiy-chat.md#bildirishnomalar)).
 
+Yangi turlar (2026-12-18), ro'yxat kartasidagi `title` va `category` bilan:
+
+| `kind` | Kimga | `title` | `category` | `link_type` / `link_id` |
+|---|---|---|---|---|
+| `lesson.scheduled` | guruh o'quvchilari | Yangi dars | `lesson_reminder` | `lesson` / birinchi dars id ([hujjat](../lessons/yangi-dars-hodisasi.md)) |
+| `enrollment.requested` | guruh o'qituvchisi | Qo'shilish so'rovi | `member_joined` | `course` / guruh id ([hujjat](../lessons/guruhga-sorov-bildirishnomasi.md)) |
+| `homework_submitted` | guruh o'qituvchisi | Vazifa topshirildi | `submission` | `assignment` / vazifa id ([hujjat](../homework/topshirish-hodisasi.md)) |
+
 `description` HTML bo'lishi mumkin.
 
 ## Foydalanuvchi sozlamalari
