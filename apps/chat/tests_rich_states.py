@@ -123,10 +123,10 @@ class AnnouncementModeRemovedTests(ChatV2Base):
         self.assertFalse(self.room_info(self.student)['announcement_mode'])
 
     def test_room_capabilities(self):
-        self.assertEqual(self.room_info(self.teacher)['capabilities'], {'write': True, 'pin': True, 'announcement': False, 'delete': True})
-        self.assertEqual(self.room_info(self.student)['capabilities'], {'write': True, 'pin': False, 'announcement': False, 'delete': False})
+        self.assertEqual(self.room_info(self.teacher)['capabilities'], {'write': True, 'pin': True, 'announcement': False, 'delete': True, 'download': True, 'manage_downloads': True})
+        self.assertEqual(self.room_info(self.student)['capabilities'], {'write': True, 'pin': False, 'announcement': False, 'delete': False, 'download': True, 'manage_downloads': False})
         direct = self.direct_room()
-        self.assertEqual(self.room_info(self.student, direct)['capabilities'], {'write': True, 'pin': True, 'announcement': False, 'delete': False})
+        self.assertEqual(self.room_info(self.student, direct)['capabilities'], {'write': True, 'pin': True, 'announcement': False, 'delete': False, 'download': True, 'manage_downloads': False})
 
 
 class MembersLastSeenTests(ChatV2Base):
@@ -266,7 +266,7 @@ class FilesAndMediaTabsTests(ChatV2Base):
         self.assertEqual([m['name'] for m in media['results']], ['rasm1.png', 'rasm2.png'])
         first = media['results'][0]
         self.assertEqual(
-            set(first), {'id', 'message_id', 'name', 'mime_type', 'mime', 'size', 'url', 'thumbnail_url', 'page_count', 'preview_url', 'created_at', 'sender'},
+            set(first), {'id', 'message_id', 'name', 'mime_type', 'mime', 'size', 'url', 'thumbnail_url', 'page_count', 'preview_url', 'can_download', 'created_at', 'sender'},
         )
         self.assertEqual((first['mime_type'], first['sender']['name']), ('image/png', 's3'))
         self.assertTrue(first['thumbnail_url'].endswith('?thumb=1'))

@@ -550,6 +550,25 @@ def unpin_message(*, user: User, room_id, message_id=None) -> ChatRoom:
     return room
 
 
+class DownloadForbidden(PermissionDenied):
+    default_code = 'download_forbidden'
+    default_detail = _("Bu guruhda fayllarni faqat platforma ichida ko'rish mumkin.")
+
+
+@transaction.atomic
+def set_allow_downloads(*, teacher: User, room_id, value: bool, request=None) -> None:
+    """Guruh, klub yoki kanal: a'zolar fayl va rasmni qurilmasiga yuklab ola oladimi (faqat o'qituvchi / kanal egasi)."""
+    room = _get_room(room_id)
+    if not selectors.is_room_teacher(teacher, room):
+        raise PermissionDenied(_("Guruh sozlamasini faqat kurs o'qituvchisi o'zgartira oladi."))
+    if room.allow_downloads == value:
+        return
+    room.allow_downloads = value
+    room.save(update_fields=['allow_downloads', 'updated_at'])
+    audit.record(action='chat.downloads_set', actor=teacher, target=room, meta={'allow_downloads': value}, request=request)
+    realtime.announce_room_updated(room, request)
+
+
 def disable_announcement_mode(*, teacher: User, room_id, value: bool) -> None:
     """E'lon rejimi olib tashlangan (2026-12-19): guruhda hamma yozadi. Eski mijoz `false` yuborsa — o'zgarishsiz 200,
     `true` yuborsa — tushunarli xato (tugma "yoqildi" bo'lib ko'rinib, aslida ishlamay qolmasin)."""
@@ -662,6 +681,8 @@ def forward_messages(*, user: User, room_id, message_ids: list) -> list:
     for source in sources:
         if source.kind != Message.Kind.USER or source.message_type == Message.Type.ASSIGNMENT:
             raise ValidationError({'message_ids': _("Tizim xabari va vazifa kartasini uzatib bo'lmaydi.")})
+        if source.file and not selectors.can_download(user, source.room, source):
+            raise DownloadForbidden()  # aks holda faylni o'z chatiga uzatib, o'sha yerdan yuklab olardi
         origin = source.forwarded_from_name or source.sender.get_full_name() or source.sender.username
         created.append(Message.objects.create(
             room=room, sender=user, text=source.text, file=source.file.name if source.file else '',

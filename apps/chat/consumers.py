@@ -73,7 +73,7 @@ class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJs
             return
         self.room_id = room_id
         self.group = group_name(room_id)
-        self.is_teacher, self.can_pin, self.is_direct = await self._room_flags(user, room_id)
+        self.is_teacher, self.can_pin, self.is_direct, self.allow_downloads = await self._room_flags(user, room_id)
         self.user_group = user_group_name(user.id)
         await self.channel_layer.group_add(self.group, self.channel_name)
         await self.channel_layer.group_add(self.user_group, self.channel_name)
@@ -143,13 +143,16 @@ class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJs
         user_message = message.get('kind') == 'user'
         own = str((message.get('sender') or {}).get('id')) == str(user.id)
         message_type = message.get('message_type')
+        has_file = bool(message.get('attachments'))
+        downloadable = self.allow_downloads or self.is_teacher or own
         message['capabilities'] = {
             'edit': own and user_message and message_type in ('text', 'file', 'image', 'video'),
             'delete': True,
             'delete_everyone': own or self.is_teacher,
             'pin': self.can_pin,
             'react': True,
-            'forward': user_message and message_type != 'assignment',
+            'forward': user_message and message_type != 'assignment' and (downloadable or not has_file),
+            'download': has_file and downloadable,
         }
         return message
 
@@ -161,6 +164,8 @@ class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJs
 
     async def chat_event(self, event):
         payload = dict(event['event'])
+        if payload.get('type') == 'room_updated' and not self.is_direct:  # ochiq ulanish yangi sozlama bilan davom etadi
+            self.allow_downloads = payload.get('allow_downloads', self.allow_downloads)
         if payload.get('type') == 'message_updated' and isinstance(payload.get('message'), dict):
             payload['message'] = self._with_capabilities(dict(payload['message']))
         await self.send_json(payload)
@@ -224,7 +229,8 @@ class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJs
         from .models import ChatRoom
 
         room = ChatRoom.objects.select_related('course').get(pk=room_id)
-        return selectors.is_room_teacher(user, room), selectors.can_pin(user, room), room.kind == ChatRoom.Kind.DIRECT
+        direct = room.kind == ChatRoom.Kind.DIRECT
+        return selectors.is_room_teacher(user, room), selectors.can_pin(user, room), direct, direct or room.allow_downloads
 
     @database_sync_to_async
     def _typing_targets(self, user) -> list:

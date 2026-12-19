@@ -115,18 +115,27 @@ def can_pin(user: User, room: ChatRoom) -> bool:
     return can_read(user, room)
 
 
+def can_download(user: User, room: ChatRoom, message: Message | None = None) -> bool:
+    """Faylni qurilmaga saqlash (va uzatish): sozlama yoniq, yoki o'qituvchi, yoki faylni o'zi yuborgan. Shaxsiy chatda doim."""
+    if room.allow_downloads or room.kind == ChatRoom.Kind.DIRECT or is_room_teacher(user, room):
+        return True
+    return message is not None and message.sender_id == user.id
+
+
 def capabilities(user: User, room: ChatRoom, message: Message) -> dict:
     """Shu foydalanuvchi bu xabar bilan nima qila oladi (frontend tugmalarni shunga qarab yashiradi).
     `delete` — "men uchun o'chirish" (har doim mumkin), `delete_everyone` — hamma uchun (muallif yoki guruh o'qituvchisi)."""
     user_message = message.kind == Message.Kind.USER
     own = message.sender_id == user.id
+    has_file, downloadable = bool(message.file), can_download(user, room, message)
     return {
         'edit': own and user_message and message.message_type in (Message.Type.TEXT, Message.Type.FILE, Message.Type.IMAGE, Message.Type.VIDEO),
         'delete': True,
         'delete_everyone': own or is_room_teacher(user, room),
         'pin': can_pin(user, room),
         'react': True,
-        'forward': user_message and message.message_type != Message.Type.ASSIGNMENT,
+        'forward': user_message and message.message_type != Message.Type.ASSIGNMENT and (downloadable or not has_file),
+        'download': has_file and downloadable,
     }
 
 

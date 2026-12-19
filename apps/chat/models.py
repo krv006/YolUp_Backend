@@ -67,6 +67,9 @@ class ChatRoom(TimeStampedUUIDModel):
     image = ImageField(upload_to='group_images/', null=True, blank=True)
     # ESKIRGAN: e'lon rejimi 2026-12-19 da olib tashlandi, doim False (javobdagi maydon eski mijozlar uchun qoldi)
     announcement_only = BooleanField(default=False)
+    # Guruh/kanal sozlamasi (2026-12-19): False — a'zolar fayl va rasmni faqat platforma ichida ko'radi, yuklab ololmaydi va
+    # boshqa chatga uzata olmaydi. O'qituvchiga va faylni yuborgan odamning o'ziga ta'sir qilmaydi (`selectors.can_download`).
+    allow_downloads = BooleanField(default=True)
     # kind=CHANNEL: nomi va tavsifi (egasi `teacher` maydonida)
     title = CharField(max_length=200, blank=True, default='')
     description = TextField(blank=True, default='')

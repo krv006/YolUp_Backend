@@ -236,12 +236,12 @@ class ChatRoomSerializer(serializers.ModelSerializer):
         model = ChatRoom
         fields = [
             'id', 'kind', 'course', 'direct_status', 'image', 'announcement_only', 'announcement_mode', 'can_write', 'can_comment',
-            'capabilities', 'description', 'members_count', 'course_ids', 'courses', 'course_kind', 'unpaid_count', 'overdue_count',
+            'allow_downloads', 'capabilities', 'description', 'members_count', 'course_ids', 'courses', 'course_kind', 'unpaid_count', 'overdue_count',
             'title', 'last_message', 'unread', 'unread_count', 'first_unread_message_id',
             'other_user', 'live_lesson', 'is_pinned', 'is_muted', 'pinned_message', 'pinned_messages', 'last_read_message_id', 'has_unread_mention',
             'online_count', 'updated_at',
         ]
-        read_only_fields = ['image']
+        read_only_fields = ['image', 'allow_downloads']
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -433,6 +433,8 @@ class ChatRoomSerializer(serializers.ModelSerializer):
             'write': selectors.can_write(user, obj), 'pin': selectors.can_pin(user, obj),
             'announcement': False,  # e'lon rejimi olib tashlangan; maydon eski mijozlar uchun qoldi
             'delete': teacher,
+            'download': selectors.can_download(user, obj),
+            'manage_downloads': teacher,  # "Yuklab olish" sozlamasini o'zgartira oladi
         }
         if obj.kind == ChatRoom.Kind.CHANNEL:  # kanalda alohida: post yozish (`write`) faqat egasi, izoh (`comment`) — a'zolar
             caps['comment'] = selectors.can_comment(user, obj)

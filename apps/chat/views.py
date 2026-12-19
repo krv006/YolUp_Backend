@@ -212,12 +212,12 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
         rows = rows.filter(media) if kind == 'media' else rows.exclude(media)
         params = request.query_params
         if params.get('cursor') or params.get('limit'):
-            return self._attachments_by_cursor(rows, params)
+            return self._attachments_by_cursor(rows, params, room)
         page = self.paginate_queryset(rows)
-        data = [_attachment_row(row) for row in page]
+        data = [_attachment_row(row, request.user, room) for row in page]
         return self.get_paginated_response(data)
 
-    def _attachments_by_cursor(self, rows, params):
+    def _attachments_by_cursor(self, rows, params, room):
         """`?limit=&cursor=` — cursor (oldingi sahifadagi oxirgi biriktirma id'si) bilan: `{count, results, next_cursor}`."""
         try:
             size = max(1, min(int(params.get('limit') or DEFAULT_PAGE), MAX_PAGE))
@@ -237,7 +237,7 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
         more = len(page) > size
         page = page[:size]
         return Response({
-            'count': total, 'results': [_attachment_row(row) for row in page],
+            'count': total, 'results': [_attachment_row(row, self.request.user, room) for row in page],
             'next_cursor': str(page[-1].id) if more and page else None,
         })
 
@@ -355,10 +355,17 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
         ))
 
     def partial_update(self, request, pk=None):
-        """Eski mijozlar uchun: {"announcement_mode": bool} (yoki `announcement_only`). Rejim olib tashlangan, `true` -> 400."""
+        """Guruh/kanal sozlamasi: `{"allow_downloads": bool}` — a'zolar fayllarni yuklab ola oladimi.
+        Eski mijozlar uchun `announcement_mode` (yoki `announcement_only`) ham qabul qilinadi: rejim olib tashlangan, `true` -> 400."""
+        if 'allow_downloads' in request.data:
+            allowed = _strict_bool(request.data['allow_downloads'])
+            if allowed is None:
+                raise ValidationError({'allow_downloads': _("true yoki false bo'lishi kerak.")})
+            services.set_allow_downloads(teacher=request.user, room_id=pk, value=allowed, request=request)
+            return self._room_response(pk)
         key = 'announcement_mode' if 'announcement_mode' in request.data else 'announcement_only'
         if key not in request.data:
-            raise ValidationError({'announcement_mode': _('Maydon kerak.')})
+            raise ValidationError({'allow_downloads': _('Maydon kerak.')})
         value = request.data.get(key)
         flag = value if isinstance(value, bool) else str(value).lower() in ('1', 'true', 'yes')
         services.disable_announcement_mode(teacher=request.user, room_id=pk, value=flag)
@@ -600,12 +607,17 @@ class MessageForwardView(APIView):
         return Response(data, status=status.HTTP_201_CREATED)
 
 
+def _strict_bool(value):
+    """JSON yoki forma qiymati -> bool; tushunarsiz bo'lsa `None`."""
+    return {'true': True, '1': True, 'false': False, '0': False}.get(str(value).strip().lower())
+
+
 def _content_disposition(kind: str, name: str) -> str:
     ascii_name = re.sub(r'[^A-Za-z0-9._-]+', '_', name) or 'fayl'
     return f"{kind}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"
 
 
-def _attachment_row(row) -> dict:
+def _attachment_row(row, viewer, room) -> dict:
     message = row.message
     url = f'/api/v1/chat/attachments/{row.id}/'
     is_image = row.mime.startswith('image/')
@@ -613,6 +625,7 @@ def _attachment_row(row) -> dict:
         'id': str(row.id), 'message_id': str(message.id), 'name': row.name, 'mime_type': row.mime, 'mime': row.mime, 'size': row.size,
         'url': url, 'thumbnail_url': f'{url}?thumb=1' if is_image else None, 'page_count': row.page_count,
         'preview_url': f'{url}preview/' if preview.kind_for(row.mime) else None,
+        'can_download': selectors.can_download(viewer, room, message),
         'created_at': message.created_at,
         'sender': {'id': str(message.sender_id), 'name': message.sender.get_full_name() or message.sender.username},
     }
@@ -675,9 +688,16 @@ def _preview(request, message, field_file, content_type, name):
 
 
 def _serve(request, message, field_file, content_type, name):
-    """Faylni himoyalangan holda beradi (audio uchun Range, rasm uchun `?thumb=1` eskiz)."""
+    """Faylni himoyalangan holda beradi (audio uchun Range, rasm uchun `?thumb=1` eskiz).
+
+    `?download=1` — qurilmaga saqlash. Guruhda yuklab olish yopiq bo'lsa u, va brauzer o'zi ko'rsata olmaydigan turlar (DOCX, ZIP...:
+    ularni olish — yuklab olishning o'zi) 403 `download_forbidden` qaytaradi; rasm, video, audio va PDF ko'rish uchun ochiq qoladi."""
     _check_file_access(request, message, field_file)
-    if request.query_params.get('thumb') and content_type.startswith('image/'):
+    viewable = content_type in attachments.INLINE_TYPES
+    download = _strict_bool(request.query_params.get('download')) is True
+    if (download or not viewable) and not selectors.can_download(request.user, message.room, message):
+        raise services.DownloadForbidden()
+    if request.query_params.get('thumb') and not download and content_type.startswith('image/'):
         try:
             response = HttpResponse(_thumbnail(field_file), content_type='image/jpeg')
             disposition = _content_disposition('inline', name)
@@ -686,7 +706,7 @@ def _serve(request, message, field_file, content_type, name):
     else:
         response = None
     if response is None:
-        disposition = _content_disposition('inline' if content_type in attachments.INLINE_TYPES else 'attachment', name)
+        disposition = _content_disposition('inline' if viewable and not download else 'attachment', name)
         response = _ranged(request, field_file, content_type) or FileResponse(field_file.open('rb'), content_type=content_type)
     response['Content-Disposition'] = disposition
     response['Cache-Control'] = 'no-store'

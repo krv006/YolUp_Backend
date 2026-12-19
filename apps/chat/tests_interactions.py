@@ -341,13 +341,13 @@ class CapabilitiesTests(ChatV2Base):
     def test_author_teacher_and_other_student(self):
         message = self.send(self.student, 'mening')
         self.assertEqual(self.caps(self.student, message), {
-            'edit': True, 'delete': True, 'delete_everyone': True, 'pin': False, 'react': True, 'forward': True,
+            'edit': True, 'delete': True, 'delete_everyone': True, 'pin': False, 'react': True, 'forward': True, 'download': False,
         })
         self.assertEqual(self.caps(self.teacher, message), {
-            'edit': False, 'delete': True, 'delete_everyone': True, 'pin': True, 'react': True, 'forward': True,
+            'edit': False, 'delete': True, 'delete_everyone': True, 'pin': True, 'react': True, 'forward': True, 'download': False,
         })
         self.assertEqual(self.caps(self.student2, message), {
-            'edit': False, 'delete': True, 'delete_everyone': False, 'pin': False, 'react': True, 'forward': True,
+            'edit': False, 'delete': True, 'delete_everyone': False, 'pin': False, 'react': True, 'forward': True, 'download': False,
         })
 
     def test_voice_cards_and_direct_chats(self):

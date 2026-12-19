@@ -853,3 +853,11 @@ msgstr "Файл изображения повреждён."
 #: apps/core/uploads.py
 msgid "Faqat JPEG, PNG yoki WebP rasm."
 msgstr "Только изображение JPEG, PNG или WebP."
+
+#: apps/chat
+msgid "Bu guruhda fayllarni faqat platforma ichida ko'rish mumkin."
+msgstr "В этой группе файлы можно только просматривать внутри платформы."
+
+#: apps/chat
+msgid "true yoki false bo'lishi kerak."
+msgstr "Должно быть true или false."

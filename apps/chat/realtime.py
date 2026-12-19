@@ -187,6 +187,7 @@ def _broadcast_room_updated(room_id, request) -> None:
             'title': room.course.title if room.course_id else room.title,
             'description': room.course.description if room.course_id else room.description,
             'image': request.build_absolute_uri(url) if url and request is not None else url,
+            'allow_downloads': room.allow_downloads,
         }
         user_ids = {str(i) for i in selectors.member_ids(room)}
     except Exception:  # noqa: BLE001 — o'zgarish saqlangan, xabar yetmasa ham amal muvaffaqiyatli
