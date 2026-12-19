@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-19 | Guruh sozlamasi "Yuklab olish" (`allow_downloads`): fayl va rasmni qurilmaga saqlash yoki faqat platforma ichida ko'rish | main | [ochish](changelog/2026-12-19-yuklab-olish-ruxsati.md) |
 | 2026-12-19 | Profil rasmi va ismi hamma ekranda real vaqtda almashadi (`user_updated`) | main | [ochish](changelog/2026-12-19-profil-real-vaqtda.md) |
 | 2026-12-19 | Profil rasmi: `POST /auth/me/avatar/`, rasm manzili endi hamma javobda to'liq (`https://...`); o'quvchi profilini tahrirlash | main | [ochish](changelog/2026-12-19-profil-rasmi.md) |
 | 2026-12-19 | Guruhdagi e'lon rejimi olib tashlandi (buzuvchi): yoqish `400`, hamma a'zo yozadi. Tugmani olib tashlang | main | [ochish](changelog/2026-12-19-elon-rejimi-olib-tashlandi.md) |

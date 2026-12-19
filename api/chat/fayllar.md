@@ -7,11 +7,11 @@ Xonadagi fayl va media ro'yxati, faylni olish.
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | GET | `/api/v1/chat/rooms/<id>/attachments/?kind=file\|media` | `chat.use`, xona a'zosi | `&page=` yoki `&limit=&cursor=` -> `{count, results, next_cursor}`. `type` — `kind` ning muqobili (eski mijozlar uchun) |
-| GET | `/api/v1/chat/files/<message_id>/` | `chat.use`, xona a'zosi | Xabar fayli |
-| GET | `/api/v1/chat/attachments/<attachment_id>/?thumb=1` | `chat.use`, xona a'zosi | Biriktirma; `Range` qo'llab-quvvatlanadi |
+| GET | `/api/v1/chat/files/<message_id>/` | `chat.use`, xona a'zosi | Xabar fayli; `?download=1` — qurilmaga saqlash |
+| GET | `/api/v1/chat/attachments/<attachment_id>/?thumb=1` | `chat.use`, xona a'zosi | Biriktirma; `Range` qo'llab-quvvatlanadi. `?download=1` — qurilmaga saqlash |
 | GET | `/api/v1/chat/attachments/<attachment_id>/preview/` | `chat.use`, xona a'zosi | CSV/XLSX jadval, TXT/DOCX matn (JSON): [fayl-korish.md](fayl-korish.md) |
 
-Ro'yxatdagi har elementda `preview_url` bor: CSV, XLSX, TXT, MD, DOCX uchun ko'rish manzili, boshqa turlarda `null`.
+Ro'yxatdagi har elementda `preview_url` bor: CSV, XLSX, TXT, MD, DOCX uchun ko'rish manzili, boshqa turlarda `null`. `can_download` — "Yuklab olish" tugmasini ko'rsatish mumkinmi ([yuklab-olish-ruxsati.md](yuklab-olish-ruxsati.md)).
 
 ## Ruxsat
 
@@ -39,6 +39,7 @@ Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik 
 | 400 | `kind` `file` yoki `media` emas; sahifa parametri noto'g'ri |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Ruxsat yo'q |
+| 403 | `download_forbidden`: guruhda yuklab olish yopiq |
 | 404 | Fayl yoki xabar topilmadi |
 
 ## Bog'liq hujjatlar

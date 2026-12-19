@@ -6,6 +6,7 @@ Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik 
 |---|---|
 | [xonalar.md](xonalar.md) | Chat xonalari. Xonalar ro'yxati, xona ma'lumoti, a'zolar, chiqish. |
 | [xona-sozlamalari.md](xona-sozlamalari.md) | Xona sozlamalari. Xona rasmi, ovozsiz qilish va ro'yxatda qadash. |
+| [yuklab-olish-ruxsati.md](yuklab-olish-ruxsati.md) | Yuklab olish ruxsati. Guruhda fayl va rasmni qurilmaga saqlash yoki faqat platforma ichida ko'rish. |
 | [shaxsiy-chat.md](shaxsiy-chat.md) | Shaxsiy chat. O'qituvchilar ro'yxati, so'rov yuborish, chat ochish va so'rovga javob. |
 | [xabarlarni-oqish.md](xabarlarni-oqish.md) | Xabarlarni o'qish va qidirish. Xabarlar tarixi, xona ichida qidiruv va o'qildi belgisi. |
 | [xabar-yuborish.md](xabar-yuborish.md) | Xabar yuborish. Matn, fayl, ovozli xabar, izoh va vazifa kartasi yuborish. |

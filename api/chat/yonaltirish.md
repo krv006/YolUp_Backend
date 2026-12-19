@@ -20,6 +20,7 @@ Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik 
 | 400 | Ro'yxat bo'sh; 50 tadan ko'p xabar yoki 10 tadan ko'p chat; tizim xabari va vazifa kartasi uzatilmaydi |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Chatga yozish huquqi yo'q |
+| 403 | `download_forbidden`: yuklab olish yopiq guruhdagi faylni a'zo uzata olmaydi |
 | 404 | Chat yoki xabar topilmadi |
 
 ## Bog'liq hujjatlar
