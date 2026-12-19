@@ -480,6 +480,34 @@ class CameraRequest(TimeStampedUUIDModel):
         return f'{self.student.username} @ {(self.lesson.title or self.lesson.course.title)} [camera requested]'
 
 
+class ScreenAccess(TimeStampedUUIDModel):
+    """O'qituvchi so'ragan o'quvchi ekrani (ko'rish yoki masofadan boshqarish) va o'quvchining roziligi (2026-12-20).
+    Yozuv o'chirilmaydi: kim, qachon, nimaga rozi bo'lgani saqlanadi."""
+
+    class Status(TextChoices):
+        PENDING = 'pending', 'Kutilmoqda'
+        ACTIVE = 'active', 'Ochiq'
+        DECLINED = 'declined', 'Rad etilgan'
+        ENDED = 'ended', 'Tugagan'
+
+    lesson = ForeignKey('lessons.Lesson', CASCADE, related_name='screen_accesses')
+    teacher = ForeignKey(settings.AUTH_USER_MODEL, CASCADE, related_name='+')
+    student = ForeignKey(settings.AUTH_USER_MODEL, CASCADE, related_name='+')
+    control_requested = BooleanField(default=False)
+    control = BooleanField(default=False)  # o'quvchi boshqarishga ham rozi bo'lgan
+    status = CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    reason = CharField(max_length=20, blank=True, default='')  # nega yopildi: teacher / student / replaced / left / lesson_ended ...
+    started_at = DateTimeField(null=True, blank=True)
+    ended_at = DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['created_at']
+        indexes = [Index(fields=['lesson', 'status'])]
+
+    def __str__(self):
+        return f'{self.student.username} @ {self.lesson_id} [{self.status}]'
+
+
 class LessonReminder(TimeStampedUUIDModel):
     """'Dars N daqiqadan keyin boshlanadi' bildirishnomasi — har (dars,
     foydalanuvchi) juftligiga FAQAT BIR MARTA yuboriladi (o'qituvchi ham,

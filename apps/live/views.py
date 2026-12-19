@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from apps.core.permissions import RequirePerm, RoomHost
 
-from . import services
+from . import screen_access, services
 
 
 class RoomTokenView(APIView):
@@ -135,6 +135,50 @@ class MuteOneView(APIView):
             student_id=request.data.get('student_id'), kind=request.data.get('kind') or 'audio', request=request,
         )
         return Response({'muted': muted})
+
+
+class ScreenAccessView(APIView):
+    """`POST {student_id, control?}` — o'qituvchi o'quvchi ekranini so'raydi (`control: true` — boshqarishni ham).
+    `GET` — shu foydalanuvchining ochiq so'rovlari/seanslari (sahifa yangilanganda)."""
+
+    def get_permissions(self):
+        return [RequirePerm('room.moderate' if self.request.method == 'POST' else 'room.token')()]
+
+    def get(self, request, lesson_id):
+        return Response(screen_access.open_for(user=request.user, lesson_id=lesson_id))
+
+    def post(self, request, lesson_id):
+        return Response(screen_access.request_access(
+            teacher=request.user, lesson_id=lesson_id, student_id=request.data.get('student_id'),
+            control=request.data.get('control', False), request=request,
+        ), status=201)
+
+
+class ScreenAccessAcceptView(APIView):
+    """O'quvchi rozi: `{control?}` — boshqarishga ham rozi bo'lsa `true`."""
+
+    permission_classes = [RequirePerm('room.token')]
+
+    def post(self, request, access_id):
+        return Response(screen_access.accept(
+            student=request.user, access_id=access_id, control=request.data.get('control'), request=request))
+
+
+class ScreenAccessDeclineView(APIView):
+    permission_classes = [RequirePerm('room.token')]
+
+    def post(self, request, access_id):
+        return Response(screen_access.decline(student=request.user, access_id=access_id, request=request))
+
+
+class ScreenAccessStopView(APIView):
+    """O'qituvchi yoki o'quvchi to'xtatadi; `{control_only: true}` — faqat boshqarish yopiladi."""
+
+    permission_classes = [RequirePerm('room.token')]
+
+    def post(self, request, access_id):
+        return Response(screen_access.stop(
+            user=request.user, access_id=access_id, control_only=request.data.get('control_only', False), request=request))
 
 
 class CameraOffAllView(MuteAllView):

@@ -15,6 +15,7 @@ Server -> client (barcha ishtirokchilarga):
     {"type": "stroke_updated", "sheet": 0, "stroke": {...}}  — element o'zgardi (id bo'yicha to'liq almashtiriladi)
     {"type": "board_replace", "sheet": 0, "stroke_id": "...", "pieces": [{...}, ...]}  — qisman o'chirish: `stroke_id`
         o'rniga (shu joyga) `pieces` qo'yiladi; `pieces: []` — chiziq butunlay o'chdi
+    {"type": "screen_access", "access": {...}}            — faqat so'ragan o'qituvchi va shu o'quvchiga (ekran ko'rish/boshqarish)
     {"type": "erase", "sheet": 0, "stroke_ids": [...], "by", "reason"}
     {"type": "sheet", "index": 2}                        — yangi sheet
     {"type": "error", "detail": "..."}                   — faqat yuboruvchiga

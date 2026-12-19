@@ -895,3 +895,15 @@ msgstr "Допустимо: teacher, student или parent."
 #: apps/voice/views.py
 msgid "Ovozli xonani faqat o'qituvchi ochadi."
 msgstr "Голосовую комнату открывает только учитель."
+
+#: apps/live/screen_access.py
+msgid "O'quvchi hozir darsda emas."
+msgstr "Ученик сейчас не на уроке."
+
+#: apps/live/screen_access.py
+msgid "O'quvchi ekrani allaqachon ochiq."
+msgstr "Экран ученика уже открыт."
+
+#: apps/live/screen_access.py
+msgid "So'rov muddati tugagan yoki bekor qilingan."
+msgstr "Срок запроса истёк или он отменён."

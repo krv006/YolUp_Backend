@@ -207,6 +207,7 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
         lesson.save(update_fields=['live_started_at'])
     if user.role == User.Role.STUDENT:
         lesson_services.mark_joined(lesson=lesson, student=user)
+        _end_screen_access(lesson.id, 'rejoined', user.id)  # yangi tokenda ekran ruxsati yo'q — eski seans osilib qolmasin
         _ensure_attention_schedule_once(lesson_id=lesson.id, student=user, lesson=lesson)
 
     audit.record(action='room.join', actor=user, target=lesson, request=request)
@@ -273,7 +274,15 @@ def leave_room(*, user: User, lesson_id, request=None) -> bool:
     updated = lesson_services.mark_left(lesson_id=lesson_id, student=user)
     if updated:
         audit.record(action='room.leave', actor=user, meta={'lesson_id': str(lesson_id)}, request=request)
+    if _is_uuid(lesson_id):
+        _end_screen_access(lesson_id, 'left', user.id)
     return updated
+
+
+def _end_screen_access(lesson_id, reason: str, user_id=None) -> None:
+    from . import screen_access
+
+    screen_access.end_for(lesson_id=lesson_id, reason=reason, user_id=user_id)
 
 
 # ── "Siz shu yerdamisiz?" — diqqat tekshiruvi ──────────────────────────────
@@ -757,6 +766,16 @@ def grant_screen_share(*, teacher: User, lesson_id, identity: str, request=None)
     return True
 
 
+def grant_screen_share_quietly(*, lesson: Lesson, student_id, request=None) -> bool:
+    """O'quvchi ekran so'roviga rozi bo'lganda ruxsat (`screen_access`). Xonada bo'lmasa yoki LiveKit javob bermasa `False`."""
+    try:
+        return grant_screen_share(
+            teacher=lesson.course.teacher, lesson_id=lesson.id, identity=f'user-{student_id}', request=request)
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger('apps').warning('screen_access LiveKit xatosi: %s', exc)
+        return False
+
+
 def grant_mic(*, teacher: User, lesson_id, student_id, request=None) -> bool:
     """O'qituvchi o'quvchiga mikrofon ruxsatini jonli ochadi (LiveKit server
     API) — (agar oldin berilgan bo'lsa) kamera/ekran ulashish ruxsatini
@@ -1037,6 +1056,8 @@ def release_media(*, user: User, lesson_id, kind, request=None) -> dict:
         raise PermissionDenied(_("Bu darsga kirish huquqingiz yo'q."))
     if (kind == 'audio' and lesson.open_mic) or (kind == 'video' and lesson.open_camera):
         return {'revoked': False, 'open': True}
+    if kind == 'screen':
+        _end_screen_access(lesson.id, 'student', user.id)
     identity = f'user-{user.id}'
     try:
         touched = asyncio.run(_revoke_media(lesson.room_name, kind, set(), only={identity}, mute=False))
@@ -1312,6 +1333,7 @@ def ban_participant(*, teacher: User, lesson_id, student_id, request=None) -> bo
         lesson.host_delegate = None
         lesson.save(update_fields=['host_delegate'])
         _broadcast(lesson.id, 'broadcast_host_changed', None)
+    _end_screen_access(lesson.id, 'banned', student.id)
 
     async def _remove():
         from livekit.protocol.room import RoomParticipantIdentity

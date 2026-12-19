@@ -864,6 +864,13 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
     except Exception:  # noqa: BLE001
         import logging
         logging.getLogger('apps').exception('attendance.missed notify failed')
+    try:  # ochiq ekran ko'rish/boshqarish dars bilan birga yopiladi
+        from apps.live import screen_access
+        with transaction.atomic():
+            screen_access.end_for(lesson_id=lesson.id, reason='lesson_ended')
+    except Exception:  # noqa: BLE001
+        import logging
+        logging.getLogger('apps').exception('screen access close failed')
     # Guruh chatga "jonli dars tugadi" signali (Telegram uslubidagi chiziq yo'qoladi)
     try:
         from apps.chat import realtime as chat_realtime

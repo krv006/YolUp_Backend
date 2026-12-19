@@ -895,3 +895,15 @@ msgstr "Must be teacher, student or parent."
 #: apps/voice/views.py
 msgid "Ovozli xonani faqat o'qituvchi ochadi."
 msgstr "Only the teacher can open a voice room."
+
+#: apps/live/screen_access.py
+msgid "O'quvchi hozir darsda emas."
+msgstr "The student is not in the lesson right now."
+
+#: apps/live/screen_access.py
+msgid "O'quvchi ekrani allaqachon ochiq."
+msgstr "The student's screen is already open."
+
+#: apps/live/screen_access.py
+msgid "So'rov muddati tugagan yoki bekor qilingan."
+msgstr "The request has expired or was cancelled."
