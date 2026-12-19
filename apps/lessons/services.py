@@ -147,6 +147,9 @@ def apply_to_series(*, lesson: Lesson, changes: dict, shift) -> int:
     others = Lesson.objects.filter(
         recurrence_id=lesson.recurrence_id, status=Lesson.Status.SCHEDULED, starts_at__gt=timezone.now(),
     ).exclude(pk=lesson.pk)
+    others, now = list(others), timezone.now()
+    if shift and any(other.starts_at + shift < now for other in others):
+        raise ValidationError({'starts_at': _("Seriyadagi ba'zi darslar o'tgan vaqtga tushib qoladi.")})
     count = 0
     for other in others:
         for field, value in changes.items():

@@ -828,3 +828,7 @@ msgstr "Group not found."
 #: apps/analytics/teacher.py
 msgid "Faqat o'qituvchi uchun."
 msgstr "Teachers only."
+
+#: apps/lessons/services.py
+msgid "Seriyadagi ba'zi darslar o'tgan vaqtga tushib qoladi."
+msgstr "Some lessons in the series would fall in the past."

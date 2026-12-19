@@ -828,3 +828,7 @@ msgstr "Группа не найдена."
 #: apps/analytics/teacher.py
 msgid "Faqat o'qituvchi uchun."
 msgstr "Только для учителя."
+
+#: apps/lessons/services.py
+msgid "Seriyadagi ba'zi darslar o'tgan vaqtga tushib qoladi."
+msgstr "Некоторые занятия серии попадут в прошедшее время."

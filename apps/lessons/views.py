@@ -459,6 +459,7 @@ class LessonViewSet(viewsets.ModelViewSet):
             status=status.HTTP_201_CREATED,
         )
 
+    @transaction.atomic  # seriyani surish rad etilsa, shu darsning o'zi ham o'zgarmay qoladi
     def perform_update(self, serializer):
         # `quiz` Lesson modelining o'z maydoni emas (Quiz'ning `lesson` FK'si
         # orqali teskari bog'lanadi) — shuning uchun `serializer.save()`dan

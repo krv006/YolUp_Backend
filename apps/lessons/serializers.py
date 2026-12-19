@@ -204,9 +204,11 @@ class LessonSerializer(serializers.ModelSerializer):
         return {'freq': 'weekly', 'weeks': weeks, 'weekdays': sorted(set(weekdays))}
 
     def validate_starts_at(self, value):
-        # Faqat YANGI dars yaratishda tekshiramiz — mavjud (o'tgan) darsni
-        # boshqa maydon bo'yicha tahrirlash bloklanib qolmasin.
-        if self.instance is None and value < timezone.now():
+        # O'tgan vaqtga dars qo'shib ham, mavjud darsni ko'chirib ham bo'lmaydi. Vaqti o'zgarmagan (forma eski vaqtni soniyasiz
+        # qaytarishi mumkin) o'tgan darsning nomi yoki izohini tahrirlash bloklanmaydi.
+        if self.instance is not None and value.replace(second=0, microsecond=0) == self.instance.starts_at.replace(second=0, microsecond=0):
+            return self.instance.starts_at
+        if value < timezone.now():
             raise serializers.ValidationError(_("Dars boshlanish vaqti o'tgan bo'lishi mumkin emas."))
         return value
 
