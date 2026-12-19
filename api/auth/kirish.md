@@ -17,6 +17,8 @@ Login yoki email va parol bilan kirish, ikki bosqichli himoyaning ikkinchi qadam
 { "username": "<login yoki tasdiqlangan email>", "password": "<parol>" }
 ```
 
+Login katta-kichik harfga bog'liq emas: `Kamron` akkauntiga `kamron` yoki `KAMRON` deb ham kiriladi. Parolda harf kattaligi muhim.
+
 Javob (200):
 
 ```json
