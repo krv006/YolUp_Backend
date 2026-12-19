@@ -1,6 +1,6 @@
 # Profil
 
-O'z profilini ko'rish, tahrirlash, avatarni o'chirish, akkauntni o'chirish, o'qituvchi ko'rsatkichlari.
+O'z profilini ko'rish, tahrirlash, avatarni yuklash va o'chirish, akkauntni o'chirish, o'qituvchi ko'rsatkichlari.
 
 ## Endpointlar
 
@@ -9,6 +9,7 @@ O'z profilini ko'rish, tahrirlash, avatarni o'chirish, akkauntni o'chirish, o'qi
 | GET | `/api/v1/auth/me/` | kirgan | Profil (maydonlar quyida) |
 | PUT, PATCH | `/api/v1/auth/me/` | kirgan | Profilni tahrirlash (avatar uchun multipart) |
 | DELETE | `/api/v1/auth/me/` | kirgan | Akkauntni o'chirish, `{password?}` |
+| POST, PUT | `/api/v1/auth/me/avatar/` | kirgan (hamma rol) | multipart `avatar` (yoki `image`): JPEG, PNG, WebP, 10 MB gacha -> `200`, `me` obyekti |
 | DELETE | `/api/v1/auth/me/avatar/` | kirgan | Avatarni o'chirish |
 | GET | `/api/v1/auth/me/stats/` | kirgan | `{groups, students, experience_years}` |
 
@@ -22,7 +23,7 @@ O'z profilini ko'rish, tahrirlash, avatarni o'chirish, akkauntni o'chirish, o'qi
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Maydon xatosi; email boshqa akkauntda ishlatilgan; akkauntni o'chirishda parol noto'g'ri |
+| 400 | Maydon xatosi; rasm yo'q, buzilgan, 10 MB dan katta yoki formati boshqa; email boshqa akkauntda ishlatilgan; akkauntni o'chirishda parol noto'g'ri |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Admin o'z akkauntini o'chira olmaydi |
 

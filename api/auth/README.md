@@ -9,7 +9,7 @@ Ro'yxatdan o'tish, kirish, profil, xavfsizlik, ota-ona va farzand, akkauntlar.
 | [kirish.md](kirish.md) | Kirish (login). Login yoki email va parol bilan kirish, ikki bosqichli himoyaning ikkinchi qadami. |
 | [ijtimoiy-kirish.md](ijtimoiy-kirish.md) | Google va Apple orqali kirish. Provayderdan olingan `id_token` bilan kirish yoki ro'yxatdan o'tish. |
 | [tokenlar-va-chiqish.md](tokenlar-va-chiqish.md) | Token yangilash va chiqish. `refresh` bilan yangi token olish va seansni yopish. |
-| [profil.md](profil.md) | Profil. O'z profilini ko'rish, tahrirlash, avatarni o'chirish, akkauntni o'chirish, o'qituvchi ko'rsatkichlari. |
+| [profil.md](profil.md) | Profil. O'z profilini ko'rish, tahrirlash, avatarni yuklash va o'chirish, akkauntni o'chirish, o'qituvchi ko'rsatkichlari. |
 | [email-va-telefon.md](email-va-telefon.md) | Email va telefonni tasdiqlash va almashtirish. Joriy email/telefonni kod bilan tasdiqlash va yangisiga almashtirish. |
 | [sertifikatlar.md](sertifikatlar.md) | O'qituvchi sertifikatlari. O'qituvchi o'z sertifikatlarini yuklaydi, ko'radi va o'chiradi. |
 | [oqituvchi-baholari.md](oqituvchi-baholari.md) | O'qituvchiga qo'yilgan baholar. O'qituvchi o'ziga qo'yilgan dars baholarini ko'radi. |
