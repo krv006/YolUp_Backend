@@ -6,12 +6,13 @@ Login yoki ism bo'yicha odam qidirish.
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| GET | `/api/v1/auth/users/search/?q=` | o'qituvchi, ota-ona, o'quvchi; boshqalar uchun `user.manage` | Kamida 2 belgi; qoidalar pastda |
+| GET | `/api/v1/auth/users/search/?q=&role=` | o'qituvchi, ota-ona, o'quvchi; boshqalar uchun `user.manage` | Kamida 2 belgi; qoidalar pastda |
 
 ## Qidiruv qoidasi (o'qituvchi, o'quvchi, ota-ona)
 
 - **Login** bo'yicha: butun platformadan.
 - **Ism va familiya** bo'yicha: faqat siz bilan ochiq yoki kutilayotgan 1:1 suhbati bor odamlar orasidan.
+- `role` (ixtiyoriy): `teacher`, `student` yoki `parent`. Berilsa faqat shu roldagilar chiqadi, boshqa qiymatda `400`.
 - Boshidagi `@` ixtiyoriy: `@krv006` va `krv006` bir xil natija beradi.
 - Tartib: login aniq mos kelgan odam birinchi, keyin ism bo'yicha topilgan suhbatdoshlar, keyin qolgan login mosliklari (avval boshlanishi, keyin ichida). 20 tagacha.
 - Kimga yozish mumkinligi `can_message` da qaytadi: `write` (darhol yozadi), `request` (avval so'rov), `none` (yozib bo'lmaydi). O'qituvchiga hamma natija `write`; istisno: spam chat va uni bloklagan o'qituvchi.

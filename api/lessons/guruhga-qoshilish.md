@@ -8,7 +8,7 @@ Yopiq guruh (`is_listed: false`) katalogda ko'rinmaydi va so'rov qabul qilmaydi:
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| GET | `/api/v1/courses/catalog/` | `course.enroll` | Katalog |
+| GET | `/api/v1/courses/catalog/?teacher=` | `course.enroll` | Ochiq guruhlar. `teacher` — o'qituvchi id'si yoki username'i (aniq mos). O'quvchiga `teacher` siz ro'yxat bo'sh qaytadi |
 | POST | `/api/v1/courses/join/` | `course.enroll` | `{code}` -> `{course_id, status: joined \| pending}` |
 | GET | `/api/v1/courses/requests/` | `course.edit` | Qo'shilish so'rovlari |
 | POST | `/api/v1/courses/requests/respond/` | `course.edit` | `{enrollment_id, action}` |

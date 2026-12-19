@@ -7,7 +7,7 @@ Xona ro'yxati, yaratish, ko'rish va yopish.
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | GET | `/api/v1/voice-rooms/?course=` | `voice.join` | Ro'yxat |
-| POST | `/api/v1/voice-rooms/` | `voice.create` | `{course, title, access_mode, scheduled_at? (kelajakda)}` |
+| POST | `/api/v1/voice-rooms/` | faqat guruh o'qituvchisi (`voice.create`) | `{course, title, access_mode, scheduled_at? (kelajakda)}` |
 | GET | `/api/v1/voice-rooms/<id>/` | `voice.join` | |
 | POST | `/api/v1/voice-rooms/<id>/close/` | xona egasi yoki guruh o'qituvchisi | |
 
@@ -21,7 +21,7 @@ Xona maydonlari: `id, course, created_by, created_by_name, title, access_mode, s
 |---|---|
 | 400 | Guruhda allaqachon faol ovozli xona bor |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
-| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Guruh a'zosi emassiz; yopish faqat xona egasi yoki guruh o'qituvchisi |
+| 403 | O'quvchi xona ochmoqchi bo'ldi; Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Guruh a'zosi emassiz; yopish faqat xona egasi yoki guruh o'qituvchisi |
 | 404 | Xona topilmadi |
 
 ## Bog'liq hujjatlar
