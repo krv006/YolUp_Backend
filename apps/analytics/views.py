@@ -7,7 +7,7 @@ from apps.accounts import consent
 from apps.accounts.models import User
 from apps.core.permissions import RequirePerm
 
-from . import child, dashboard, selectors
+from . import child, dashboard, selectors, teacher
 
 
 class DashboardSummaryView(APIView):
@@ -75,6 +75,43 @@ class MyAnalyticsView(APIView):
         if request.user.role == User.Role.STUDENT:
             return Response(selectors.student_own_stats(request.user))
         return Response(selectors.teacher_own_stats(request.user))
+
+
+class _TeacherAnalyticsView(APIView):
+    permission_classes = [RequirePerm('stats.view_own')]
+
+    def range_key(self, request) -> str:
+        """O'qituvchi ekanini va `?range=7d|30d|90d|all` (standart `30d`) ni tekshiradi."""
+        if request.user.role != User.Role.TEACHER:
+            raise PermissionDenied(_("Faqat o'qituvchi uchun."))
+        key = request.query_params.get('range') or '30d'
+        if key not in teacher.RANGES:
+            raise ValidationError({'range': _("Noto'g'ri davr: 7d, 30d, 90d yoki all bo'lishi kerak.")})
+        return key
+
+
+class TeacherAnalyticsOverviewView(_TeacherAnalyticsView):
+    """GET /analytics/teacher/overview/?range= — hamma guruhlar: jami, dinamika, solishtiruv, e'tibor kerak o'quvchilar."""
+
+    def get(self, request):
+        return Response(teacher.overview(request.user, self.range_key(request)))
+
+
+class TeacherAnalyticsCourseView(_TeacherAnalyticsView):
+    """GET /analytics/teacher/courses/<id>/?range= — bitta guruh: o'quvchilar, darslar, vazifalar, testlar, qiyin savollar."""
+
+    def get(self, request, course_id):
+        return Response(teacher.course_detail(request.user, course_id, self.range_key(request)))
+
+
+class TeacherAnalyticsStudentView(_TeacherAnalyticsView):
+    """GET /analytics/teacher/students/<id>/?range=&course= — bitta o'quvchi (faqat o'z guruhlari bo'yicha)."""
+
+    def get(self, request, student_id):
+        key, course = self.range_key(request), request.query_params.get('course')
+        return Response(teacher.student_detail(
+            request.user, student_id, key, course_id=consent.as_uuid(course, 'course') if course else None,
+        ))
 
 
 class ChildSummaryView(APIView):

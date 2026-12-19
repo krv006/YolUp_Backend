@@ -10,5 +10,8 @@ urlpatterns = [
     path('child/<uuid:student_id>/scores/', views.ChildScoresView.as_view(), name='analytics-child-scores'),
     path('child/<uuid:student_id>/rank/', views.ChildRankView.as_view(), name='analytics-child-rank'),
     path('children/summary/', views.ChildrenSummaryView.as_view(), name='analytics-children-summary'),
+    path('teacher/overview/', views.TeacherAnalyticsOverviewView.as_view(), name='analytics-teacher-overview'),
+    path('teacher/courses/<uuid:course_id>/', views.TeacherAnalyticsCourseView.as_view(), name='analytics-teacher-course'),
+    path('teacher/students/<uuid:student_id>/', views.TeacherAnalyticsStudentView.as_view(), name='analytics-teacher-student'),
     path('me/trends/', views.MyTrendsView.as_view(), name='analytics-me-trends'),
 ]

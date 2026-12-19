@@ -791,3 +791,40 @@ msgstr "%(student)s принят(а) в группу «%(title)s»."
 #: apps/lessons/views.py
 msgid "Faqat darsda qatnashgan o'quvchi darsni baholay oladi."
 msgstr "Оценить урок может только ученик, присутствовавший на нём."
+
+#: apps/analytics/teacher.py
+#, python-format
+msgid "Ketma-ket %(n)s ta darsga kelmadi"
+msgstr "Пропустил(а) подряд занятий: %(n)s"
+
+#: apps/analytics/teacher.py
+#, python-format
+msgid "Davomati past: %(n)s%%"
+msgstr "Низкая посещаемость: %(n)s%%"
+
+#: apps/analytics/teacher.py
+#, python-format
+msgid "%(n)s ta vazifani topshirmagan"
+msgstr "Не сдано заданий: %(n)s"
+
+#: apps/analytics/teacher.py
+#, python-format
+msgid "O'rtacha bali past: %(n)s%%"
+msgstr "Низкий средний балл: %(n)s%%"
+
+#: apps/analytics/teacher.py
+#, python-format
+msgid "O'rtacha bali %(n)s foizga tushdi"
+msgstr "Средний балл снизился на %(n)s п.п."
+
+#: apps/analytics/teacher.py
+msgid "Noto'g'ri davr: 7d, 30d, 90d yoki all bo'lishi kerak."
+msgstr "Неверный период: допустимы 7d, 30d, 90d или all."
+
+#: apps/analytics/teacher.py
+msgid "Guruh topilmadi."
+msgstr "Группа не найдена."
+
+#: apps/analytics/teacher.py
+msgid "Faqat o'qituvchi uchun."
+msgstr "Только для учителя."

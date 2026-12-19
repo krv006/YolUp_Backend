@@ -791,3 +791,40 @@ msgstr "%(student)s was accepted into «%(title)s»."
 #: apps/lessons/views.py
 msgid "Faqat darsda qatnashgan o'quvchi darsni baholay oladi."
 msgstr "Only a student who attended the lesson can rate it."
+
+#: apps/analytics/teacher.py
+#, python-format
+msgid "Ketma-ket %(n)s ta darsga kelmadi"
+msgstr "Missed %(n)s lessons in a row"
+
+#: apps/analytics/teacher.py
+#, python-format
+msgid "Davomati past: %(n)s%%"
+msgstr "Low attendance: %(n)s%%"
+
+#: apps/analytics/teacher.py
+#, python-format
+msgid "%(n)s ta vazifani topshirmagan"
+msgstr "Assignments not submitted: %(n)s"
+
+#: apps/analytics/teacher.py
+#, python-format
+msgid "O'rtacha bali past: %(n)s%%"
+msgstr "Low average score: %(n)s%%"
+
+#: apps/analytics/teacher.py
+#, python-format
+msgid "O'rtacha bali %(n)s foizga tushdi"
+msgstr "Average score dropped by %(n)s points"
+
+#: apps/analytics/teacher.py
+msgid "Noto'g'ri davr: 7d, 30d, 90d yoki all bo'lishi kerak."
+msgstr "Invalid period: use 7d, 30d, 90d or all."
+
+#: apps/analytics/teacher.py
+msgid "Guruh topilmadi."
+msgstr "Group not found."
+
+#: apps/analytics/teacher.py
+msgid "Faqat o'qituvchi uchun."
+msgstr "Teachers only."
