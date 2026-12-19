@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-19 | Bitta dars yozuvi ikkiga bo'linmaydi, guruhga bitta xabar boradi | main | [ochish](changelog/2026-12-19-bitta-yozuv.md) |
 | 2026-12-19 | Xato yozilgan email kod yuborilishidan oldin aniqlanadi: `400 email_invalid` va `suggestion` | main | [ochish](changelog/2026-12-19-xato-email.md) |
 | 2026-12-19 | O'qituvchi qidiruvda chiqqan istalgan o'quvchi, kuzatuvchi va o'qituvchiga yoza oladi (`can_message: write`) | main | [ochish](changelog/2026-12-19-oqituvchi-hammaga-yozadi.md) |
 | 2026-12-19 | Hamma `username` kichik harfda saqlanadi va qaytadi (eskilari ham) | main | [ochish](changelog/2026-12-19-username-kichik-harfda.md) |

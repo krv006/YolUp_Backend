@@ -12,6 +12,12 @@ O'qituvchi brauzeri video va audioni bo'lak-bo'lak yuklaydi va yozuvni chatga yu
 | POST | `/api/v1/lessons/<id>/recording/audio/finalize/` | dars o'qituvchisi | `204` |
 | GET, PATCH | `/api/v1/lessons/<id>/recording-choice/` | dars o'qituvchisi | PATCH `{post_recording: bool}`. Javob `{post_recording: true \| false \| null, decided}` (`null`: hali tanlanmagan) |
 
+## Yakunlash qoidasi (2026-12-19)
+
+- `finalize` dars davomida yuborilsa ham yozuv yopilmaydi. Video va ovoz dars tugagach (`finish`) bitta faylga birlashtiriladi.
+- Ekran ulashish to'xtab, qayta yoqilsa, yangi `session` bilan (`index` 0 dan) yuklashda davom eting. Hammasi bitta yozuvga tushadi.
+- Oxirgi sessiya tugagach ikkala `finalize` ni yana yuboring.
+
 ## Xatolar
 
 | HTTP | Qachon |

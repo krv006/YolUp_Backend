@@ -9,7 +9,7 @@ Yozuv holati, video oqimi, o'chirish va chatga yuborish.
 | GET | `/api/v1/lessons/<id>/recording/` | dars ishtirokchilari | Yozuv holati (quyida) |
 | DELETE | `/api/v1/lessons/<id>/recording/` | dars o'qituvchisi | |
 | GET | `/api/v1/lessons/<id>/recording/stream/?t=` | imzolangan havola | Video, `Range` qo'llab-quvvatlanadi (`206`) |
-| POST | `/api/v1/lessons/<id>/recording/share/` | dars o'qituvchisi | `201 {ok, message_id}`: yozuvni chatga yuborish |
+| POST | `/api/v1/lessons/<id>/recording/share/` | dars o'qituvchisi | `201 {ok, message_id}`: yozuvni chatga yuborish. Yozuv guruhda allaqachon bo'lsa yangi xabar yaratilmaydi, o'sha xabarning `message_id` si qaytadi |
 
 ## Yozuv holati
 
