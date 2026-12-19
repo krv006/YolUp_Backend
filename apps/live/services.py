@@ -220,6 +220,8 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
         'join_delay_ms': join_delay_ms,
         'open_mic': lesson.open_mic,
         'open_camera': lesson.open_camera,
+        # O'quvchi ilovasi ulangan zahoti kamerani yoqsinmi (2026-12-20): ruxsat bor va ota-ona kamerani taqiqlamagan
+        'camera_on_join': not is_teacher and 'camera' in student_sources,
         # Tashkilotchi (2026-12-06): `host` — boshqaruv topshirilgan o'quvchi ({id, name}) yoki null; `is_host` — siz xonani
         # boshqarasizmi. O'qituvchi qaytib kirganda `host` bo'lsa, frontend "Huquqlarni qaytarib olasizmi?" deb so'raydi.
         'host': _host_dict(lesson),

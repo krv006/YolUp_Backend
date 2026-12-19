@@ -219,7 +219,8 @@ class Lesson(TimeStampedUUIDModel, SoftDeleteModel):
     # Ochiq rejim (2026-11-10, speaking club): yoqilganda barcha o'quvchilar (hozirgi va keyin kirganlar) so'rovsiz mikrofon/kamera
     # yoqa oladi; o'chirilganda ruxsatlar qaytarib olinadi. Ota-ona roziligi (consent camera) baribir amal qiladi.
     open_mic = BooleanField(default=False)
-    open_camera = BooleanField(default=False)
+    # Kamera standart OCHIQ (2026-12-20): o'quvchi darsga kamerasi yoniq kiradi; o'qituvchi `media-mode` orqali yopa oladi.
+    open_camera = BooleanField(default=True)
     # Tashkilotchi (2026-12-06): o'qituvchi jonli darsdan chiqib ketayotib boshqarishni o'quvchiga topshirsa — shu o'quvchi
     # xonada o'qituvchi huquqlariga ega (mikrofon/kamera/ekran ruxsatlari, ovozsiz qilish, chetlatish, doska). O'qituvchi
     # qaytib "qaytarib olish"ni tasdiqlasa yoki dars tugasa bo'shaydi. Darsni yakunlash baribir faqat o'qituvchida.

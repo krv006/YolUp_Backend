@@ -81,6 +81,7 @@ class MediaBase(APITestCase):
         ParentChildLink.objects.create(parent=self.parent, student=self.s3, status=ParentChildLink.Status.APPROVED)
         self.lesson = Lesson.objects.create(
             course=self.course, starts_at=timezone.now(), duration_min=60, status=Lesson.Status.LIVE, live_started_at=timezone.now(),
+            open_camera=False,  # yopiq rejim testlari; standart ochiq kamera — tests_token_grants.py
         )
         self.client = APIClient()
         self.events = []

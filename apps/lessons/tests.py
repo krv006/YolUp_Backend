@@ -1952,7 +1952,7 @@ class MicPermissionTests(APITestCase):
 
         return jwt.decode(token, settings.LIVEKIT_API_SECRET, algorithms=['HS256'])
 
-    def test_student_token_excludes_camera_and_microphone_by_default(self):
+    def test_student_token_excludes_camera_and_microphone_when_closed(self):
         """2026-09-04: kamera ham endi ruxsat bilan ochiladi (avval erkin edi).
 
         KRITIK REGRESSIYA TEKSHIRUVI (2026-09-05, ikki ishtirokchi bilan
@@ -1965,6 +1965,7 @@ class MicPermissionTests(APITestCase):
         bo'lishi mumkin emas, lekin bu hech narsani cheklamasdi!). Haqiqiy
         kafolat — `canPublish: False` bo'lishi kerak (LiveKit'ning "bosh
         kalit"i, faqat shu chindan bloklaydi)."""
+        type(self.lesson).objects.filter(pk=self.lesson.pk).update(open_camera=False)  # standart ochiq (2026-12-20)
         resp = self.api(self.student).post('/api/v1/live/token/', {'lesson_id': str(self.lesson.id)})
         self.assertEqual(resp.status_code, 200)
         video_claim = self._decode(resp.data['token'])['video']

@@ -38,7 +38,27 @@ class TokenGrantTests(TestCase):
             sorted(video['canPublishSources']), ['camera', 'microphone', 'screen_share', 'screen_share_audio'],
         )
 
-    def test_student_starts_with_no_publish_rights(self):
+    def join(self, user):
+        client = APIClient()
+        client.force_authenticate(user)
+        return client.post('/api/v1/live/token/', {'lesson_id': str(self.lesson.id)}).json()
+
+    def test_student_joins_with_the_camera_only(self):
+        video = self.claims(self.student)  # 2026-12-20: kamera darhol, mikrofon va ekran — ruxsat bilan
+        self.assertTrue(video['canPublish'])
+        self.assertEqual(video['canPublishSources'], ['camera'])
+        self.assertIs(self.join(self.student)['camera_on_join'], True)
+        self.assertIs(self.join(self.teacher)['camera_on_join'], False)
+
+    def test_camera_stays_off_when_closed_by_the_teacher_or_the_parent(self):
+        from apps.accounts.models import Consent
+
+        Lesson.objects.filter(pk=self.lesson.pk).update(status='live', open_camera=False)
+        self.lesson.refresh_from_db()
+        self.assertIs(self.join(self.student)['camera_on_join'], False)
         video = self.claims(self.student)
         self.assertFalse(video.get('canPublish', False))
         self.assertEqual(video.get('canPublishSources', []), [])
+        Lesson.objects.filter(pk=self.lesson.pk).update(open_camera=True)
+        Consent.objects.create(student=self.student, granted_by=self.teacher, kind=Consent.Kind.CAMERA, granted=False)
+        self.assertIs(self.join(self.student)['camera_on_join'], False)
