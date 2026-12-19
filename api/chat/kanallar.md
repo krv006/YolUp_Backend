@@ -17,6 +17,12 @@ O'qituvchi kanal ochadi, a'zo va guruhlarni boshqaradi.
 
 Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik va amal huquqi tekshiriladi. Ota-ona kurs guruhlari chatini ko'rmaydi: unga shaxsiy chat va farzandi orqali a'zo bo'lgan kanallar ochiq. Nima mumkinligini xona va xabardagi `capabilities` dan o'qing, rolga qarab taxmin qilmang.
 
+## A'zosiz kanal
+
+Faqat `title` majburiy. `course_ids` va `student_ids` yuborilmasa yoki bo'sh ro'yxat (`[]`) bo'lsa ham kanal ochiladi (`201`,
+`members_count: 1`, ya'ni faqat egasi). Egasi darhol post yozadi, a'zolarni keyin `POST /api/v1/chat/channels/<id>/members/`
+bilan qo'shadi; ular avvalgi postlarni ham ko'radi.
+
 ## A'zolar
 
 Tanlangan guruhlarning o'quvchilari va alohida tanlangan o'quvchilar bilan birga ularning tasdiqlangan ota-onalari ham qo'shiladi. Kanalga bog'langan guruhga yangi o'quvchi qo'shilsa, u avtomatik a'zo bo'ladi.
