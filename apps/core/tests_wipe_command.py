@@ -4,11 +4,14 @@ from io import StringIO
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from apps.accounts.models import ParentChildLink, User
+from apps.accounts.models import ParentChildLink, SocialIdentity, User, UserSession
 from apps.accounts.tests import login, register
-from apps.lessons.models import Course
+from apps.adminpanel.models import Plan
+from apps.chat.models import ChatRoom, Message, RoomMember
+from apps.lessons.models import Course, Enrollment
 from apps.quizzes.models import Quiz
 
 
@@ -84,3 +87,29 @@ class WipeDataKeepAccountsTests(APITestCase):
         finally:
             os.unlink(backup.name)
         self.assertEqual(Course.all_objects.count(), 0)
+
+    def test_every_login_way_and_platform_settings_survive(self):
+        """Parol, Google/Apple kirishi, bekor qilingan seans belgisi va tariflar qoladi; kurs ichidagi hamma narsa ketadi."""
+        teacher, student = User.objects.get(username='t1'), User.objects.get(username='s1')
+        SocialIdentity.objects.create(user=teacher, provider='google', subject='g-1')
+        UserSession.objects.create(user=student, revoked_at=timezone.now())
+        Enrollment.objects.create(course=Course.objects.get(), student=student, status=Enrollment.Status.APPROVED)
+        kept = (User, ParentChildLink, SocialIdentity, UserSession, Plan)
+        before = [m.objects.count() for m in kept]
+        passwords = dict(User.objects.values_list('username', 'password'))
+        self.assertGreater(before[-1], 0)
+
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.sql') as backup:
+            backup.write(b'-- dump')
+        try:
+            self.run_cmd('--confirm', '--backup-file', backup.name)
+        finally:
+            os.unlink(backup.name)
+
+        self.assertEqual([m.objects.count() for m in kept], before)
+        self.assertEqual(dict(User.objects.values_list('username', 'password')), passwords)
+        for model in (Enrollment, ChatRoom, RoomMember, Message):
+            self.assertEqual(model.objects.count(), 0, model)
+        self.assertIn('JAMI: 0 qator', self.run_cmd())
+        self.client.credentials()
+        self.assertTrue(login(self.client, 't1'))

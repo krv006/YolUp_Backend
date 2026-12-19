@@ -4,9 +4,15 @@
     python manage.py wipe_data_keep_accounts --confirm \
         --backup-file /path/backup.sql                            # haqiqiy o'chirish
 
-Qoladi: `accounts.User`, `accounts.ParentChildLink` (+ standart: `Consent`,
-`TeacherCertificate` — `--wipe-account-extras` bilan ular ham o'chadi) va
-tizim jadvallari (contenttypes, auth ruxsatlari, sessiyalar, JWT blacklist).
+Qoladi:
+  - hisoblar: `User` (login, parol, profil), `ParentChildLink`, Google/Apple
+    kirishi (`SocialIdentity`) va seanslar (`UserSession`: o'chirilsa, chiqarib
+    yuborilgan qurilmaning tokeni yana yaroqli bo'lib qoladi);
+  - `Consent`, `TeacherCertificate` (`--wipe-account-extras` bilan ular ham o'chadi);
+  - platforma sozlamalari: tariflar (`Plan`), yordam markazi (`HelpConfig`, `FaqItem`, `HelpVideo`);
+  - tizim jadvallari (contenttypes, auth ruxsatlari, sessiyalar, JWT blacklist).
+
+Serverda zaxira bilan birga bitta buyruqda: `bash scripts/wipe_keep_users.sh`.
 
 Faqat BAZA tozalanadi — diskdagi fayllar (`recordings`, `media`) tegilmaydi.
 Hammasi bitta tranzaksiyada: xato bo'lsa hech narsa o'chmaydi. Haqiqiy
@@ -20,7 +26,10 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import CASCADE, ProtectedError
 
-KEEP = {'accounts.user', 'accounts.parentchildlink'}
+KEEP = {
+    'accounts.user', 'accounts.parentchildlink', 'accounts.socialidentity', 'accounts.usersession',
+    'adminpanel.plan', 'support.helpconfig', 'support.faqitem', 'support.helpvideo',
+}
 ACCOUNT_EXTRAS = {'accounts.consent', 'accounts.teachercertificate'}
 KEEP_APPS = {'contenttypes', 'auth', 'sessions', 'token_blacklist'}
 
@@ -38,7 +47,7 @@ def _rows(model):
 
 
 class Command(BaseCommand):
-    help = "Hisoblardan (User, ParentChildLink) tashqari barcha ma'lumotni o'chiradi."
+    help = "Hisoblar va platforma sozlamalaridan tashqari barcha ma'lumotni o'chiradi."
 
     def add_arguments(self, parser):
         parser.add_argument('--confirm', action='store_true', help="Haqiqatan o'chirish (usiz — dry-run).")
@@ -77,8 +86,19 @@ class Command(BaseCommand):
         if not backup or not os.path.isfile(backup) or os.path.getsize(backup) == 0:
             raise CommandError("--confirm uchun bo'sh bo'lmagan --backup-file majburiy (avval pg_dump qiling).")
 
+        kept_before = {m: _rows(m).count() for m in kept_models}
         with transaction.atomic():
-            self._delete_all(wipe_models)
+            # O'chirish signallari (masalan kanal a'zoligini sinxronlash) yangi qator qo'shishi mumkin — toza bo'lguncha
+            for _ in range(5):
+                self._delete_all(wipe_models)
+                left = {_label(m): n for m in wipe_models if (n := _rows(m).count())}
+                if not left:
+                    break
+            else:
+                raise CommandError(f"To'liq tozalanmadi, hammasi bekor qilindi: {left}")
+            lost = [_label(m) for m, n in kept_before.items() if _rows(m).count() != n]
+            if lost:
+                raise CommandError(f"Saqlanadigan jadval o'zgardi, hammasi bekor qilindi: {lost}")
         self.stdout.write(self.style.SUCCESS(f"Tayyor: {total} qator o'chirildi."))
 
     def _guard_kept_models(self, kept_models, wipe_models):

@@ -2,7 +2,7 @@
 # Ishlatish: make <target>   (masalan: make fake)
 COMPOSE = docker compose -f docker-compose.prod.yml
 
-.PHONY: help deploy update remote up down build logs applog errlog ps fake seed-users reset-db superuser migrate shell dbshell
+.PHONY: help deploy update remote up down build logs applog errlog ps fake seed-users reset-db wipe-data superuser migrate shell dbshell
 
 help:  ## Buyruqlar ro'yxati
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -42,6 +42,9 @@ seed-users:  ## Ikki serverli prod (APP): boshlang'ich hisoblar — 7 o'qituvchi
 
 reset-db:  ## Ikki serverli prod: HAMMA ma'lumotni o'chirish (avval MEDIA RS 4000, keyin APP RS 2000; zaxira + seed_users)
 	SERVER=$(SERVER) bash scripts/reset_db.sh
+
+wipe-data:  ## Ikki serverli prod (APP): hisoblar (login/parol) qoladi, qolgan hamma ma'lumot o'chadi (zaxira bilan)
+	bash scripts/wipe_keep_users.sh
 
 superuser:  ## Django admin superuser yaratish
 	$(COMPOSE) exec backend python manage.py createsuperuser
