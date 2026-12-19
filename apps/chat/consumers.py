@@ -26,7 +26,7 @@ Server -> client:
     {"type": "pinned", "room": "...", "message": {id, sender_name, text, message_type} | null}
     {"type": "reaction", "room": "...", "message_id": "...", "emoji": "...", "user_id": "...",
         "added": true, "count": 2} — reaksiya qo'shildi/olindi (`reacted`ni o'z user_id'ingiz bo'yicha yangilang)
-    {"type": "room_updated", "room": "...", "announcement_only": true}
+    {"type": "room_updated", "room": "...", "title": "...", "image": "..."} — guruh/kanal rasmi, nomi yoki tavsifi o'zgardi
     {"type": "removed"} — xonadan chiqarildingiz; {"type": "removed", "reason": "room_deleted", "room": "..."} — xona
         o'chirildi. Ikkalasidan keyin ulanish 4403 bilan yopiladi
 """

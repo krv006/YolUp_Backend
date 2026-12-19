@@ -355,13 +355,13 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
         ))
 
     def partial_update(self, request, pk=None):
-        """Guruh sozlamasi: {"announcement_mode": bool} (eski nomi `announcement_only`) — faqat kurs o'qituvchisi."""
+        """Eski mijozlar uchun: {"announcement_mode": bool} (yoki `announcement_only`). Rejim olib tashlangan, `true` -> 400."""
         key = 'announcement_mode' if 'announcement_mode' in request.data else 'announcement_only'
         if key not in request.data:
             raise ValidationError({'announcement_mode': _('Maydon kerak.')})
         value = request.data.get(key)
         flag = value if isinstance(value, bool) else str(value).lower() in ('1', 'true', 'yes')
-        services.set_announcement_only(teacher=request.user, room_id=pk, value=flag)
+        services.disable_announcement_mode(teacher=request.user, room_id=pk, value=flag)
         return self._room_response(pk)
 
     @action(detail=False, methods=['post'], url_path='direct/request')

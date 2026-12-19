@@ -553,20 +553,6 @@ class GroupScreenTests(ChatV2Base):
         self.assertEqual(presence.online_ids([self.student.id]), set())
         presence.mark_offline(self.student.id)  # ortiqcha yopilish xato bermaydi
 
-    def test_announcement_mode(self):
-        url = f'{self.base}/rooms/{self.room.id}/'
-        self.assertEqual(self.api(self.student).patch(url, {'announcement_only': True}, format='json').status_code, 403)
-        resp = self.api(self.teacher).patch(url, {'announcement_only': True}, format='json')
-        self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertTrue(resp.json()['announcement_only'])
-        denied = self.api(self.student).post(f'{url}send/', {'text': 'savol'}, format='json')
-        self.assertEqual(denied.status_code, 403)
-        self.assertEqual(self.api(self.teacher).post(f'{url}send/', {'text': 'E\'lon'}, format='json').status_code, 201)
-        # o'qish mumkin: e'lon rejimi yoqilgani haqida tizim xabari + o'qituvchining e'loni
-        self.assertEqual([m['type'] for m in self.messages(self.student).json()], ['system', 'text'])
-        self.api(self.teacher).patch(url, {'announcement_only': False}, format='json')
-        self.assertEqual(self.api(self.student).post(f'{url}send/', {'text': 'savol'}, format='json').status_code, 201)
-
     def test_announcement_flag_is_not_for_direct_chats(self):
         direct = self.direct_room()
         resp = self.api(self.teacher).patch(f'{self.base}/rooms/{direct.id}/', {'announcement_only': True}, format='json')

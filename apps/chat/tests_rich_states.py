@@ -95,48 +95,36 @@ class HomeworkMessageTests(ChatV2Base):
         self.assertEqual((resp.status_code, resp.json()['type'], resp.json()['text']), (201, 'text', 'salom'))
 
 
-class AnnouncementModeTests(ChatV2Base):
+class AnnouncementModeRemovedTests(ChatV2Base):
+    """E'lon rejimi olib tashlangan (2026-12-19): guruhda doim hamma yozadi."""
+
     def patch(self, user, **data):
         return self.api(user).patch(f'{self.base}/rooms/{self.room.id}/', data, format='json')
 
-    def test_new_name_alias_can_write_and_system_notice(self):
-        self.assertTrue(self.room_info(self.student)['can_write'])
-        with self.captureOnCommitCallbacks(execute=True):
-            resp = self.patch(self.teacher, announcement_mode=True)
-        self.assertEqual(resp.status_code, 200, resp.content)
-        body = resp.json()
-        self.assertEqual((body['announcement_mode'], body['announcement_only'], body['can_write']), (True, True, True))
-        student = self.room_info(self.student)
-        self.assertEqual((student['announcement_mode'], student['can_write']), (True, False))
-        notice = self.messages(self.student).json()[-1]
-        self.assertEqual((notice['type'], notice['kind'], notice['system_key']), ('system', 'system', 'announcement_mode_on'))
-        self.assertEqual(self.patch(self.student, announcement_mode=False).status_code, 403)
-        self.assertEqual(self.api(self.student).post(f'{self.base}/rooms/{self.room.id}/send/', {'text': 'x'}, format='json').status_code, 403)
-
-    def test_notice_only_when_the_value_changes_and_old_name_still_works(self):
-        self.patch(self.teacher, announcement_only=True)
-        self.patch(self.teacher, announcement_mode=True)  # o'zgarmadi — yangi tizim xabari yo'q
-        self.assertEqual([m['system_key'] for m in self.messages(self.teacher).json()], ['announcement_mode_on'])
-        self.patch(self.teacher, announcement_mode=False)
-        self.assertEqual(
-            [m['system_key'] for m in self.messages(self.teacher).json()], ['announcement_mode_on', 'announcement_mode_off'],
-        )
-        self.assertTrue(self.room_info(self.student)['can_write'])
+    def test_it_cannot_be_turned_on_and_old_clients_may_still_turn_it_off(self):
+        for field in ('announcement_mode', 'announcement_only'):
+            self.assertEqual(self.patch(self.teacher, **{field: True}).status_code, 400)
+            self.assertEqual(self.patch(self.student, **{field: False}).status_code, 403)
+            off = self.patch(self.teacher, **{field: False})
+            self.assertEqual((off.status_code, off.json()['announcement_mode'], off.json()['announcement_only']), (200, False, False))
         self.assertEqual(self.patch(self.teacher).status_code, 400)
+        self.assertEqual(self.messages(self.teacher).json(), [])  # tizim xabari ham yo'q
+        self.assertTrue(self.room_info(self.student)['can_write'])
 
-    def test_event_has_payload_and_old_fields(self):
-        with mock.patch('apps.chat.realtime.broadcast_event') as broadcast, self.captureOnCommitCallbacks(execute=True):
-            self.patch(self.teacher, announcement_mode=True)
-        event = broadcast.call_args.args[1]
-        self.assertEqual(event['type'], 'room_updated')
-        self.assertEqual(event['payload'], {'room_id': str(self.room.id), 'announcement_mode': True, 'announcement_only': True})
-        self.assertEqual((event['room'], event['announcement_only']), (str(self.room.id), True))
+    def test_a_group_left_in_the_mode_is_open_and_the_migration_clears_the_flag(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        type(self.room).objects.filter(pk=self.room.pk).update(announcement_only=True)
+        sent = self.api(self.student).post(f'{self.base}/rooms/{self.room.id}/send/', {'text': 'x'}, format='json')
+        self.assertEqual(sent.status_code, 201, sent.content)
+        import_module('apps.chat.migrations.0018_drop_announcement_mode').open_rooms(apps, None)
+        self.assertFalse(self.room_info(self.student)['announcement_mode'])
 
     def test_room_capabilities(self):
-        self.assertEqual(self.room_info(self.teacher)['capabilities'], {'write': True, 'pin': True, 'announcement': True, 'delete': True})
+        self.assertEqual(self.room_info(self.teacher)['capabilities'], {'write': True, 'pin': True, 'announcement': False, 'delete': True})
         self.assertEqual(self.room_info(self.student)['capabilities'], {'write': True, 'pin': False, 'announcement': False, 'delete': False})
-        self.patch(self.teacher, announcement_mode=True)
-        self.assertFalse(self.room_info(self.student)['capabilities']['write'])
         direct = self.direct_room()
         self.assertEqual(self.room_info(self.student, direct)['capabilities'], {'write': True, 'pin': True, 'announcement': False, 'delete': False})
 
@@ -344,27 +332,3 @@ class SearchCursorTests(ChatV2Base):
         deleted = self.api(self.teacher).get(f'{self.base}/rooms/{self.room.id}/messages/?around={self.sent[1]["id"]}')
         self.assertEqual(deleted.status_code, 400)
         self.assertEqual(self.api(self.stranger).get(f'{self.base}/rooms/{self.room.id}/messages/?around={self.sent[0]["id"]}').status_code, 404)
-
-
-class RoomUpdatedSocketTests(TransactionTestCase):
-    async def test_socket_receives_room_updated_with_payload_and_the_system_notice(self):
-        from channels.db import database_sync_to_async
-        from channels.testing import WebsocketCommunicator
-        from rest_framework_simplejwt.tokens import AccessToken
-
-        from root.asgi import application
-
-        teacher = await database_sync_to_async(make)('rs_t', User.Role.TEACHER)
-        student = await database_sync_to_async(make)('rs_s', User.Role.STUDENT)
-        course = await database_sync_to_async(Course.objects.create)(teacher=teacher, title='RS')
-        room = await database_sync_to_async(services.ensure_course_room)(course)
-        await database_sync_to_async(Enrollment.objects.create)(course=course, student=student, status='approved')
-        comm = WebsocketCommunicator(application, f'/ws/chat/{room.id}/?token={AccessToken.for_user(student)}')
-        connected, _ = await comm.connect()
-        self.assertTrue(connected)
-        await database_sync_to_async(services.set_announcement_only)(teacher=teacher, room_id=room.id, value=True)
-        frames = [await comm.receive_json_from(timeout=3) for _ in range(2)]
-        by_type = {f['type']: f for f in frames}
-        self.assertEqual(by_type['room_updated']['payload']['announcement_mode'], True)
-        self.assertEqual(by_type['message']['message']['type'], 'system')
-        await comm.disconnect()

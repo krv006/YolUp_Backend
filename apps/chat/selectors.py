@@ -93,9 +93,7 @@ def can_write(user: User, room: ChatRoom) -> bool:
         return parent.role != User.Role.PARENT or room.teacher_id in contacts.children_teacher_ids(parent)
     if room.kind == ChatRoom.Kind.CHANNEL:
         return room.teacher_id == user.id  # post yozish — faqat egasi; a'zolar izoh yozadi (`can_comment`)
-    if room.announcement_only and not is_room_teacher(user, room):
-        return False  # e'lon rejimi: guruhga faqat o'qituvchi yozadi
-    return True
+    return True  # kurs guruhi: har bir a'zo yozadi (e'lon rejimi 2026-12-19 da olib tashlangan)
 
 
 def can_comment(user: User, room: ChatRoom) -> bool:

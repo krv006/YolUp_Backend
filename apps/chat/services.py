@@ -130,8 +130,6 @@ def send_message_ex(
     elif not selectors.can_write(user, room):
         if room.kind == ChatRoom.Kind.DIRECT and room.direct_status != ChatRoom.DirectStatus.ACTIVE:
             raise PermissionDenied(_("Chat hali ochiq emas (so'rov qabul qilinmagan yoki bloklangan)."))
-        if room.kind == ChatRoom.Kind.COURSE and room.announcement_only and selectors.can_read(user, room):
-            raise PermissionDenied(_("Bu guruhda faqat o'qituvchi yozadi (e'lon rejimi)."))
         raise PermissionDenied(_("Bu chatga yozish huquqingiz yo'q."))
 
     client_message_id = str(client_message_id or '').strip()
@@ -476,7 +474,7 @@ def hide_room(*, user: User, room_id) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Qadalgan xabar, e'lon rejimi, a'zolar
+# Qadalgan xabar, a'zolar
 # ---------------------------------------------------------------------------
 def _can_pin(user: User, room: ChatRoom) -> bool:
     return selectors.can_pin(user, room)
@@ -552,30 +550,13 @@ def unpin_message(*, user: User, room_id, message_id=None) -> ChatRoom:
     return room
 
 
-@transaction.atomic
-def set_announcement_only(*, teacher: User, room_id, value: bool) -> ChatRoom:
-    """E'lon rejimi (faqat o'qituvchi yozadi). O'zgarsa chatga tizim xabari tushadi."""
-    room = _get_room(room_id)
-    if not selectors.is_room_teacher(teacher, room):
-        raise PermissionDenied(_("Faqat kurs o'qituvchisi e'lon rejimini o'zgartira oladi."))
-    value = bool(value)
-    changed = room.announcement_only != value
-    room.announcement_only = value
-    room.save(update_fields=['announcement_only', 'updated_at'])
-    event = {
-        'type': 'room_updated', 'room': str(room.id), 'announcement_only': value, 'announcement_mode': value,
-        'payload': {'room_id': str(room.id), 'announcement_mode': value, 'announcement_only': value},
-    }
-    transaction.on_commit(lambda: realtime.broadcast_event(room.id, event))
-    if changed:
-        notice = Message.objects.create(
-            room=room, sender=teacher, kind=Message.Kind.SYSTEM,
-            system_key='announcement_mode_on' if value else 'announcement_mode_off',
-            text=_("Endi bu guruhda faqat o'qituvchilar yozishi mumkin.") if value
-            else _('Endi bu guruhda hamma yozishi mumkin.'),
-        )
-        transaction.on_commit(lambda: realtime.broadcast_message(notice))
-    return room
+def disable_announcement_mode(*, teacher: User, room_id, value: bool) -> None:
+    """E'lon rejimi olib tashlangan (2026-12-19): guruhda hamma yozadi. Eski mijoz `false` yuborsa — o'zgarishsiz 200,
+    `true` yuborsa — tushunarli xato (tugma "yoqildi" bo'lib ko'rinib, aslida ishlamay qolmasin)."""
+    if not selectors.is_room_teacher(teacher, _get_room(room_id)):
+        raise PermissionDenied(_("Guruh sozlamasini faqat kurs o'qituvchisi o'zgartira oladi."))
+    if value:
+        raise ValidationError({'announcement_mode': _("E'lon rejimi olib tashlangan: guruhda hamma yozishi mumkin.")})
 
 
 def room_members(*, user: User, room_id, request=None, query: str = '') -> list:

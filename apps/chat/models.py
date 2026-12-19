@@ -65,7 +65,7 @@ class ChatRoom(TimeStampedUUIDModel):
     )
     # kind=COURSE guruh rasmi — faqat o'qituvchi o'zgartira oladi
     image = ImageField(upload_to='group_images/', null=True, blank=True)
-    # E'lon rejimi: true bo'lsa guruhga faqat o'qituvchi yozadi
+    # ESKIRGAN: e'lon rejimi 2026-12-19 da olib tashlandi, doim False (javobdagi maydon eski mijozlar uchun qoldi)
     announcement_only = BooleanField(default=False)
     # kind=CHANNEL: nomi va tavsifi (egasi `teacher` maydonida)
     title = CharField(max_length=200, blank=True, default='')

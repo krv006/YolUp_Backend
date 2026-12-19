@@ -426,12 +426,13 @@ class ChatRoomSerializer(serializers.ModelSerializer):
         return len(selectors.member_ids(obj)) if obj.kind in (ChatRoom.Kind.CHANNEL, ChatRoom.Kind.COURSE) else None
 
     def get_capabilities(self, obj) -> dict:
-        """Xona darajasidagi huquqlar: yozish, qadash, e'lon rejimini o'zgartirish va boshqalarning xabarini hamma uchun o'chirish."""
+        """Xona darajasidagi huquqlar: yozish, qadash va boshqalarning xabarini hamma uchun o'chirish."""
         user = self.context['request'].user
         teacher = selectors.is_room_teacher(user, obj)
         caps = {
             'write': selectors.can_write(user, obj), 'pin': selectors.can_pin(user, obj),
-            'announcement': teacher, 'delete': teacher,
+            'announcement': False,  # e'lon rejimi olib tashlangan; maydon eski mijozlar uchun qoldi
+            'delete': teacher,
         }
         if obj.kind == ChatRoom.Kind.CHANNEL:  # kanalda alohida: post yozish (`write`) faqat egasi, izoh (`comment`) — a'zolar
             caps['comment'] = selectors.can_comment(user, obj)

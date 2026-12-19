@@ -832,3 +832,11 @@ msgstr "Только для учителя."
 #: apps/lessons/services.py
 msgid "Seriyadagi ba'zi darslar o'tgan vaqtga tushib qoladi."
 msgstr "Некоторые занятия серии попадут в прошедшее время."
+
+#: apps/chat/services.py
+msgid "Guruh sozlamasini faqat kurs o'qituvchisi o'zgartira oladi."
+msgstr "Менять настройки группы может только преподаватель курса."
+
+#: apps/chat/services.py
+msgid "E'lon rejimi olib tashlangan: guruhda hamma yozishi mumkin."
+msgstr "Режим объявлений удалён: в группе могут писать все."
