@@ -905,6 +905,10 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
             recording.ended_at = timezone.now()
             recording.post_to_chat = bool(post_recording)  # yozuv tayyor bo'lgach guruhga avtomatik tushsinmi
             recording.save(update_fields=['title', 'ended_at', 'post_to_chat', 'updated_at'])
+            if settings.RECORDINGS_LOCAL:  # fayllar boshqa serverda bo'lsa, buni u yerdagi `recover_recordings` bajaradi
+                from apps.live import services as live_services
+                # brauzer yozuvni dars tugashidan OLDIN yakunlagan bo'lishi mumkin — o'shanda birlashtirish shu yerda boshlanadi
+                transaction.on_commit(lambda: live_services.maybe_start_merge(lesson.id), robust=True)
     except Exception:  # noqa: BLE001
         import logging
         logging.getLogger('apps').exception('recording finalize failed')
@@ -1446,17 +1450,29 @@ def _is_uuid_text(value) -> bool:
         return False
 
 
+@transaction.atomic
 def share_recording(*, teacher: User, lesson: Lesson):
-    """Tayyor dars yozuvini guruh chatiga yuboradi. Qaytaradi: chat xabari."""
+    """Tayyor dars yozuvini guruh chatiga yuboradi. Qaytaradi: chat xabari. Yozuv guruhda allaqachon bo'lsa (avtomatik yoki
+    qo'lda yuborilgan, o'chirilmagan) yangi xabar yaratilmaydi — o'sha xabar qaytadi (2026-12-19)."""
+    from apps.chat.models import Message
+
     from .models import LessonRecording
 
     if lesson.course.teacher_id != teacher.id:
         raise PermissionDenied(_("Faqat kurs o'qituvchisi yozuvni chatga yuboradi."))
-    recording = LessonRecording.objects.filter(lesson=lesson).first()
+    recording = LessonRecording.objects.select_for_update().filter(lesson=lesson).first()
     from . import transcode
 
     if recording is None or recording.status != LessonRecording.Status.COMPLETED or transcode.is_converting(recording):
         raise ValidationError({'detail': _("Yozuv hali tayyor emas.")})
+    sent = Message.objects.filter(
+        room__course=lesson.course, system_key='recording_ready', system_params__lesson_id=str(lesson.id), deleted_at__isnull=True,
+    ).order_by('-created_at').first()
+    if sent is not None:
+        return sent
+    if recording.announced_at is None:  # avtomatik e'lon ham ikkinchi xabar yubormasin
+        recording.announced_at, recording.announce_failed_at = timezone.now(), None
+        recording.save(update_fields=['announced_at', 'announce_failed_at', 'updated_at'])
     return publish_recording_message(lesson, recording.title or lesson.title or lesson.course.title)
 
 
@@ -1705,6 +1721,11 @@ def _append_chunk(*, kind: str, teacher: User, lesson: Lesson, chunk, started_at
                 fields.append(session_field)
                 # Yangi yozuv sessiyasi (ekran ulashish qayta yoqildi, sahifa yangilandi...): xom faylning qaerida va
                 # brauzer soatida qachon boshlangani saqlanadi — birlashtirishda oradagi tanaffus shu bilan to'ldiriladi.
+                # Yozuv davom etyapti: oldingi "tugadi" belgisi bekor, aks holda yozuv shu qismsiz yopilib ketardi
+                ready_field = 'video_ready_at' if kind == 'video' else 'audio_finalized_at'
+                if getattr(recording, ready_field):
+                    setattr(recording, ready_field, None)
+                    fields.append(ready_field)
                 started.append({
                     'session': session,
                     'offset': path.stat().st_size if path.exists() else 0,

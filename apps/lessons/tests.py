@@ -1255,6 +1255,7 @@ class AudioChunkUploadTests(APITestCase):
         self.api(self.teacher).post(
             f'/api/v1/lessons/{self.lesson.id}/recording/audio/', {'chunk': c1}, format='multipart',
         )
+        type(self.lesson).objects.filter(pk=self.lesson.pk).update(status='finished')  # dars ketayotganda birlashtirilmaydi
         with patch.object(live_services._merge_executor, 'submit') as submit:
             r = self.api(self.teacher).post(f'/api/v1/lessons/{self.lesson.id}/recording/audio/finalize/')
         self.assertEqual(r.status_code, 204)
@@ -1276,6 +1277,7 @@ class AudioChunkUploadTests(APITestCase):
             audio_file_name='audio.webm', audio_finalized_at=timezone.now(),
             status=self.LessonRecording.Status.RECORDING,
         )
+        type(self.lesson).objects.filter(pk=self.lesson.pk).update(status='finished')  # dars ketayotganda birlashtirilmaydi
         with patch.object(live_services._merge_executor, 'submit') as submit:
             live_services.maybe_start_merge(self.lesson.id)
             live_services.maybe_start_merge(self.lesson.id)
@@ -1606,6 +1608,7 @@ class AudioChunkUploadTests(APITestCase):
             f'/api/v1/lessons/{self.lesson.id}/recording/audio/', {'chunk': a1}, format='multipart',
         )
         self.api(self.teacher).post(f'/api/v1/lessons/{self.lesson.id}/recording/video/finalize/')
+        type(self.lesson).objects.filter(pk=self.lesson.pk).update(status='finished')  # dars ketayotganda birlashtirilmaydi
         with patch.object(live_services._merge_executor, 'submit') as submit:
             r = self.api(self.teacher).post(f'/api/v1/lessons/{self.lesson.id}/recording/audio/finalize/')
         self.assertEqual(r.status_code, 204)

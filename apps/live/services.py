@@ -1490,8 +1490,12 @@ def maybe_start_merge(lesson_id) -> None:
     MERGING) ikki marta ishga tushishining oldini oladi."""
     from apps.lessons.models import LessonRecording
 
-    recording = LessonRecording.objects.filter(lesson_id=lesson_id).first()
+    recording = LessonRecording.objects.select_related('lesson').filter(lesson_id=lesson_id).first()
     if recording is None:
+        return
+    if recording.lesson.status == Lesson.Status.LIVE:
+        # Dars davom etyapti (2026-12-19): ekran ulashish to'xtab, brauzer "tugadi" desa ham yozuv yopilmaydi — aks holda darsning
+        # birinchi qismi guruhga ketib, qolgani yozuvga kirmay qolardi. Birlashtirish dars tugagach (`finish_lesson`) boshlanadi
         return
     if not (recording.video_ready_at and recording.audio_finalized_at):
         return
@@ -1508,6 +1512,7 @@ def maybe_start_merge(lesson_id) -> None:
 MERGE_MAX_ATTEMPTS = 3
 MERGE_STUCK_AFTER = timedelta(minutes=20)  # `MERGING` shundan uzoq tursa — merge jarayoni o'lgan (masalan deploy)
 FILE_IDLE_AFTER = timedelta(minutes=5)     # fayl shuncha vaqt o'zgarmagan bo'lsa — yuklash tugagan
+FINALIZED_IDLE_AFTER = timedelta(minutes=1)  # brauzer ikkala tomonni ham "tugadi" degan bo'lsa shuncha kutish yetarli
 
 
 def _usable(path) -> bool:
@@ -1539,6 +1544,8 @@ def recover_recordings(*, now=None, limit: int = 3) -> dict:
             # Dars majburan yakunlangan, lekin birlashtirish boshlanmagan (sayt serveri fayllarga ega emas) — fayllar
             # `FILE_IDLE_AFTER` dan beri o'zgarmagan bo'lsagina olinadi (pastda)
             | Q(status=LessonRecording.Status.RECORDING, updated_at__lt=now - FILE_IDLE_AFTER)
+            | Q(status=LessonRecording.Status.RECORDING, updated_at__lt=now - FINALIZED_IDLE_AFTER,
+                video_ready_at__isnull=False, audio_finalized_at__isnull=False)
         )
         .order_by('updated_at')
     )
@@ -1560,7 +1567,8 @@ def recover_recordings(*, now=None, limit: int = 3) -> dict:
         if not (has_video or has_audio):
             report['skipped'] += 1
             continue
-        idle_cutoff = now.timestamp() - FILE_IDLE_AFTER.total_seconds()
+        finalized = recording.video_ready_at and recording.audio_finalized_at
+        idle_cutoff = now.timestamp() - (FINALIZED_IDLE_AFTER if finalized else FILE_IDLE_AFTER).total_seconds()
         if any(p.stat().st_mtime > idle_cutoff for p in (video, audio) if _usable(p)):
             report['skipped'] += 1  # fayl hali yangilanyapti — o'qituvchi hamon yuklayotgan bo'lishi mumkin
             continue
