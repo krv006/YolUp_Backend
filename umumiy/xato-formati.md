@@ -20,6 +20,7 @@ API xatolari bitta konvertda keladi:
 | HTTP | `code` (misollar) | Ma'nosi |
 |---|---|---|
 | 400 | `invalid`, `parse_error`, `two_factor_enabled` | Noto'g'ri so'rov |
+| 400 | `email_invalid` | Email xato yozilgan yoki mavjud emas; `details.suggestion` (ixtiyoriy) — to'g'ri ko'rinishi |
 | 401 | `not_authenticated`, `authentication_failed`, `token_not_valid` | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | `permission_denied` | Ruxsat yo'q |
 | 403 | `consent_required` | Rozilik berilmagan; `details.kind` qaysi rozilik ekanini bildiradi |

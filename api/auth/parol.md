@@ -11,6 +11,10 @@ Unutilgan parolni kod orqali tiklash va kirgan holda almashtirish.
 | POST | `/api/v1/auth/password/reset/confirm/` | hammaga | `{reset_token, password}` -> `{ok}` |
 | POST | `/api/v1/auth/password/change/` | kirgan | `{current_password, new_password}` -> `{password_changed_at}`. Joriy qurilmadan boshqa hamma seanslar yopiladi (ular `session_revoked` oladi) |
 
+## Xato email (2026-12-19)
+
+Kod yuborilishidan oldin email tekshiriladi. Xato bo'lsa kod yuborilmaydi va `400`, `code: email_invalid` qaytadi: `details.email` — matn, `details.suggestion` (bo'lishi ham, bo'lmasligi ham mumkin) — taklif qilingan to'g'ri manzil. Batafsil: [changelog](../../changelog/2026-12-19-xato-email.md).
+
 ## Xatolar
 
 | HTTP | Qachon |
