@@ -157,6 +157,50 @@ def _broadcast_room_deleted(room_id: str, kind: str, course_id, user_ids: set) -
     _group_send(layer, group_name(room_id), {'type': 'chat.room_deleted', 'room': room_id})
 
 
+def announce_room_updated(room, request=None) -> None:
+    """Guruh, klub yoki kanalning rasmi/nomi/tavsifi o'zgardi: tranzaksiya yakunlangach hamma a'zo (o'zgartirganning boshqa
+    qurilmalari ham) sahifani yangilamasdan ko'radi. Qiymatlar yuborish paytida bazadan o'qiladi.
+
+    - `ws/notifications/`: `{type:"chat_room_updated", room, kind, course_id, title, description, image}` — ro'yxatlar uchun;
+    - ochiq `ws/chat/<id>/`: `{type:"room_updated", ...}` (e'lon rejimi ham ichida: eski mijoz uni shu hodisadan o'qiydi)."""
+    from django.db import transaction
+
+    room_id = room.id
+    transaction.on_commit(lambda: _broadcast_room_updated(room_id, request))
+
+
+def _broadcast_room_updated(room_id, request) -> None:
+    from channels.layers import get_channel_layer
+
+    from . import selectors
+    from .models import ChatRoom
+
+    layer = get_channel_layer()
+    if layer is None:
+        return
+    try:
+        room = ChatRoom.objects.select_related('course').get(pk=room_id)
+        picture = room.image or (room.course.avatar if room.course_id else None)
+        url = picture.url if picture else None
+        data = {
+            'kind': room.kind, 'course_id': str(room.course_id) if room.course_id else None,
+            'title': room.course.title if room.course_id else room.title,
+            'description': room.course.description if room.course_id else room.description,
+            'image': request.build_absolute_uri(url) if url and request is not None else url,
+        }
+        user_ids = {str(i) for i in selectors.member_ids(room)}
+    except Exception:  # noqa: BLE001 — o'zgarish saqlangan, xabar yetmasa ham amal muvaffaqiyatli
+        logger.exception('room_updated broadcast failed (%s)', room_id)
+        return
+    event = {'type': 'chat_room_updated', 'room': str(room_id), **data}
+    for user_id in user_ids:
+        _group_send(layer, notice_group(user_id), {'type': 'chat.signal', 'event': event})
+    flags = {'announcement_only': room.announcement_only, 'announcement_mode': room.announcement_only}
+    broadcast_event(room_id, {
+        'type': 'room_updated', 'room': str(room_id), **data, **flags, 'payload': {'room_id': str(room_id), **data, **flags},
+    })
+
+
 def broadcast_events(room_id, *events: dict) -> None:
     """Bir o'zgarish uchun bir nechta hodisa (eski nom + yangi `{type, payload}` shakli)."""
     for event in events:

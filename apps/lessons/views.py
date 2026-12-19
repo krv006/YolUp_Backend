@@ -177,6 +177,12 @@ class CourseViewSet(viewsets.ModelViewSet):
             teacher=self.request.user, request=self.request, **serializer.validated_data,
         )
 
+    def perform_update(self, serializer):
+        shown = {'title', 'description', 'avatar'} & set(serializer.validated_data)  # chat va ro'yxatlarda ko'rinadiganlari
+        course = serializer.save()
+        if shown:
+            services.announce_course_updated(course, self.request)
+
     def perform_destroy(self, instance):
         services.delete_course(teacher=self.request.user, course=instance, request=self.request)
 

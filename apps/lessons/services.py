@@ -760,6 +760,16 @@ def _notify_removed(teacher: User, course: Course, student: User) -> None:
         logging.getLogger('apps').warning('enrollment.removed bildirishnomasi yuborilmadi', exc_info=True)
 
 
+def announce_course_updated(course: Course, request=None) -> None:
+    """Guruh/klub rasmi, nomi yoki tavsifi o'zgardi — a'zolarning ochiq ekranlari sahifani yangilamasdan yangilanadi."""
+    from apps.chat.models import ChatRoom
+    from apps.chat.realtime import announce_room_updated
+
+    room = ChatRoom.objects.filter(kind=ChatRoom.Kind.COURSE, course_id=course.pk).first()
+    if room is not None:
+        announce_room_updated(room, request)
+
+
 @transaction.atomic
 def delete_course(*, teacher: User, course: Course, request=None) -> None:
     """Guruhni (kursni) o'chiradi — barcha a'zolar chiqib ketadi, chat/doska/video

@@ -162,6 +162,7 @@ def update_channel(*, teacher: User, room_id, title=None, description=None, requ
         room.description = str(description).strip()
     room.save(update_fields=['title', 'description', 'updated_at'])
     audit.record(action='chat.channel_update', actor=teacher, target=room, request=request)
+    realtime.announce_room_updated(room, request)
     return room
 
 

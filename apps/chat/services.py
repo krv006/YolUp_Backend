@@ -313,10 +313,12 @@ def set_group_image(*, teacher: User, room_id, image, request=None) -> ChatRoom:
         from apps.lessons.models import Course
 
         Course.objects.filter(pk=room.course_id).update(avatar=room.image.name)
+        room.course.avatar = room.image.name
     audit.record(
         action='chat.channel_image_set' if room.kind == ChatRoom.Kind.CHANNEL else 'chat.group_image_set',
         actor=teacher, target=room, request=request,
     )
+    realtime.announce_room_updated(room, request)
     return room
 
 
@@ -330,7 +332,9 @@ def remove_group_image(*, teacher: User, room_id, request=None) -> ChatRoom:
         from apps.lessons.models import Course
 
         Course.objects.filter(pk=room.course_id).update(avatar=None)
+        room.course.avatar = None  # aks holda javobda (kurs rasmi zaxira sifatida) eski rasm qaytardi
     audit.record(action='chat.image_removed', actor=teacher, target=room, request=request)
+    realtime.announce_room_updated(room, request)
     return room
 
 

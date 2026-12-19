@@ -101,6 +101,10 @@ def update_club(*, teacher: User, club_id, title=None, description=None, request
     if fields:
         club.save(update_fields=[*fields, 'updated_at'])
     audit.record(action='club.update', actor=teacher, target=club, request=request)
+    if fields:
+        from .services import announce_course_updated
+
+        announce_course_updated(club, request)
     return club
 
 
