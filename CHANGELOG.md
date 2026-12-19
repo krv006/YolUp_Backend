@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-19 | Kurs, klub yoki kanal o'chirilganda chat real vaqtda yo'qoladi (`chat_room_deleted`, `removed`) | main | [ochish](changelog/2026-12-19-chat-ochirilganda-real-vaqtda.md) |
 | 2026-12-19 | Login katta-kichik harfga bog'liq emas (`Kamron` = `kamron`) | main | [ochish](changelog/2026-12-19-login-harf-kattaligi.md) |
 | 2026-12-19 | O'qituvchi tahlili: guruhlar, guruh ichi va o'quvchi kesimi (`/analytics/teacher/overview/`, `courses/<id>/`, `students/<id>/`) | main | [ochish](changelog/2026-12-19-oqituvchi-tahlili.md) |
 | 2026-12-18 | Darsni faqat qatnashgan o'quvchi baholaydi (buzuvchi), qayta qo'shilganda a'zolik tarixi saqlanadi, parallel so'rovlar, `logout`, ota-ona bildirishnomalari, `new_assignment`/`new_quiz` | main | [ochish](changelog/2026-12-18-audit-e2e-tuzatishlar.md) |

@@ -35,7 +35,7 @@ Manzil: `wss://<API_DOMENI>/ws/chat/<room_id>/?token=<access>`. Yo'nalish: ikki 
 | `message_reaction` | `payload {room_id, message_id, reactions}` | Xabarning to'liq reaksiyalari |
 | `room_updated` | `room, announcement_only, announcement_mode` | Xona sozlamasi o'zgardi |
 | `channel_comment` | `post_id, comment_count, message` | Kanal postiga izoh |
-| `removed` | | Xonadan chiqarildingiz; keyin `4403` bilan yopiladi |
+| `removed` | `reason?, room?` | Xonadan chiqarildingiz; `reason: "room_deleted"` bo'lsa xonaning o'zi o'chirildi. Keyin `4403` bilan yopiladi, qayta ulanmang |
 | `error` | `detail` | Yuborgan xabaringiz qabul qilinmadi |
 
 Ba'zi o'zgarishlar ikki shaklda keladi (masalan `message_updated` va `message_edited`, `reaction` va `message_reaction`). Mijozda bittasini ishlating yoki takror qo'llashga chidamli qiling.
