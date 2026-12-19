@@ -19,6 +19,8 @@ O'z profilini ko'rish, tahrirlash, avatarni yuklash va o'chirish, akkauntni o'ch
 
 `email_setup_required: true` bo'lsa foydalanuvchiga email qo'shishni eslating (`email_setup_deadline` shu sanani bildiradi, `null` bo'lishi mumkin).
 
+Rasm, ism, familiya yoki login o'zgarsa o'zingizning hamma qurilmangizga va sizni ko'radiganlarga [`user_updated`](../../websocket/bildirishnomalar.md) keladi.
+
 ## Xatolar
 
 | HTTP | Qachon |
