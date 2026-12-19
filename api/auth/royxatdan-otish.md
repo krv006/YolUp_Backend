@@ -18,6 +18,7 @@ Kod 5 daqiqa amal qiladi (`expires_in: 300`); tasdiqlash javobi yo'qolsa o'sha k
 
 ## Qoidalar
 
+- `username` kichik harfga o'tkazib saqlanadi: `Kamron` yuborilsa `kamron` bo'ladi. Ekranda javobdagi qiymatni ko'rsating.
 - Ro'yxatdan o'tishda rol faqat `teacher`, `parent`, `student`.
 - `register/phone/verify/` va `register/email/verify/` dan olingan `phone_token` / `email_token` `register/` ga yuboriladi.
 
