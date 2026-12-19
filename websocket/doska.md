@@ -32,6 +32,7 @@ Ruxsat va tekshiruv REST (`stroke/`) bilan bir xil.
 | `camera_request` | `student_id, name` |
 | `camera_granted`, `camera_denied`, `camera_revoked`, `camera_request_cancelled` | `student_id` |
 | `screen_revoked` | `student_id` |
+| `screen_access` | `access {...}`; faqat so'ragan o'qituvchi va shu o'quvchiga ([ekran so'rash](../api/live/ekran-sorash.md)) |
 | `media_mode` | `open_mic, open_camera` |
 | `error` | `detail`; faqat yuboruvchiga |
 

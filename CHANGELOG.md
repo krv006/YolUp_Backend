@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-20 | O'qituvchi jonli darsda o'quvchi ekranini so'raydi: ko'rish va masofadan boshqarish | main | [ochish](changelog/2026-12-20-oquvchi-ekranini-sorash.md) |
 | 2026-12-20 | O'quvchi darsga kamerasi yoniq kiradi (`camera_on_join`) | main | [ochish](changelog/2026-12-20-oquvchi-kamerasi-yoniq.md) |
 | 2026-12-20 | O'quvchi: o'qituvchini username bilan qidirish, hamma guruhlar ro'yxati olib tashlandi; ovozli xonani faqat o'qituvchi ochadi | main | [ochish](changelog/2026-12-20-oquvchi-qidiruv-va-ovozli-xona.md) |
 | 2026-12-19 | Bitta dars yozuvi ikkiga bo'linmaydi, guruhga bitta xabar boradi | main | [ochish](changelog/2026-12-19-bitta-yozuv.md) |
