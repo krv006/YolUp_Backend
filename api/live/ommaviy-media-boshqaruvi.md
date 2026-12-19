@@ -11,6 +11,10 @@ O'qituvchi uchun xona rejimi va ommaviy o'chirish.
 | POST | `/api/v1/live/mute-all/` | `room.moderate` | `{lesson_id, kind?: audio \| video, except?}` -> `{muted}` yoki `{camera_off}` |
 | POST | `/api/v1/live/camera-off-all/` | `room.moderate` | `{lesson_id}` |
 
+## Standart holat (2026-12-20)
+
+Yangi darsda `open_camera: true`, `open_mic: false`. O'qituvchi `PATCH media-mode/ {open_camera: false}` bilan kameralarni yopadi, keyin kirganlarda ham kamera yoqilmaydi.
+
 ## Xatolar
 
 | HTTP | Qachon |

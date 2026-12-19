@@ -6,7 +6,7 @@ Xona tokeni olish, chiqish va xonadagilar.
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| POST | `/api/v1/live/token/` | `room.token` | `{lesson_id}` -> `{token, url, room, is_teacher, join_delay_ms, open_mic, open_camera, host, is_host, chat_room_id}` |
+| POST | `/api/v1/live/token/` | `room.token` | `{lesson_id}` -> `{token, url, room, is_teacher, join_delay_ms, open_mic, open_camera, camera_on_join, host, is_host, chat_room_id}` |
 | POST | `/api/v1/live/leave/` | `room.leave` | `{lesson_id}` -> `{updated}` |
 | GET | `/api/v1/live/lesson/<lesson_id>/presence/` | `room.token` | `{count, avatars}` |
 
@@ -65,6 +65,7 @@ Texnik eslatma:
 
 ## Token javobidagi qo'shimcha maydonlar (2026-12-06)
 
+- `camera_on_join` (2026-12-20) — `true` bo'lsa ulangan zahoti o'quvchining kamerasini yoqing: [changelog](../../changelog/2026-12-20-oquvchi-kamerasi-yoniq.md).
 - `host`, `is_host` — boshqaruv kimda: [tashkilotchi.md](tashkilotchi.md).
 - `chat_room_id` — meeting ichida ochiladigan guruh chati: [dars-ichida-chat.md](dars-ichida-chat.md).
 
