@@ -887,3 +887,11 @@ msgstr "Неверный email: почты %(domain)s не существует.
 #: apps/core/email_check.py
 msgid "Xato email: bunday pochta manzili mavjud emas."
 msgstr "Неверный email: такого почтового адреса не существует."
+
+#: apps/accounts/views.py
+msgid "teacher, student yoki parent bo'lishi kerak."
+msgstr "Допустимо: teacher, student или parent."
+
+#: apps/voice/views.py
+msgid "Ovozli xonani faqat o'qituvchi ochadi."
+msgstr "Голосовую комнату открывает только учитель."

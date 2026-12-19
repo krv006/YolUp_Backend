@@ -7,6 +7,7 @@ from django.utils import timezone
 from livekit.api import ServerError, ServerErrorCode
 from rest_framework.test import APITestCase
 
+from apps.accounts.models import User
 from apps.accounts.tests import login, register
 
 from .models import VoiceRoom
@@ -51,8 +52,14 @@ class VoiceRoomTestBase(APITestCase):
 
 
 class VoiceRoomFlowTests(VoiceRoomTestBase):
-    def test_student_opens_open_room_and_other_student_joins_directly(self):
+    def test_student_cannot_open_a_room(self):
         resp = self.create_room(self.student_token)
+        self.assertEqual(resp.status_code, 403)
+        self.assertIn("faqat o'qituvchi", resp.json()['error']['message'])
+        self.assertFalse(VoiceRoom.objects.exists())
+
+    def test_teacher_opens_open_room_and_student_joins_directly(self):
+        resp = self.create_room(self.teacher_token)
         self.assertEqual(resp.status_code, 201, resp.content)
         body = resp.json()
         self.assertEqual(body['status'], 'live')
@@ -101,13 +108,13 @@ class VoiceRoomFlowTests(VoiceRoomTestBase):
 
     def test_only_one_active_room_per_course(self):
         self.create_room(self.teacher_token)
-        resp = self.create_room(self.student_token)
+        resp = self.create_room(self.teacher_token)
         self.assertEqual(resp.status_code, 400)
 
     def test_new_room_allowed_after_previous_one_closed(self):
         first = self.create_room(self.teacher_token).json()['id']
         self.client.post(f'/api/v1/voice-rooms/{first}/close/')
-        resp = self.create_room(self.student_token)
+        resp = self.create_room(self.teacher_token)
         self.assertEqual(resp.status_code, 201, resp.content)
 
     def test_room_auto_closes_when_last_participant_leaves(self):
@@ -168,7 +175,10 @@ class VoiceRoomFlowTests(VoiceRoomTestBase):
         self.assertEqual(join.status_code, 403)
 
     def test_teacher_always_has_access_to_student_opened_room(self):
-        room_id = self.create_room(self.student_token, access_mode='invite_only').json()['id']
+        # 2026-12-20 gacha o'quvchi ochgan xona hali jonli bo'lishi mumkin
+        student = User.objects.get(username='v_student')
+        room_id = VoiceRoom.objects.create(
+            course_id=self.course_id, created_by=student, status='live', access_mode='invite_only').id
         self.auth(self.teacher_token)
         join = self.client.post(f'/api/v1/voice-rooms/{room_id}/join/')
         self.assertEqual(join.status_code, 200, join.content)
@@ -190,7 +200,7 @@ class VoiceRoomFlowTests(VoiceRoomTestBase):
         self.assertEqual(VoiceRoom.objects.get(pk=room_id).status, 'live')
 
     def test_only_owner_or_teacher_can_close(self):
-        room_id = self.create_room(self.student_token).json()['id']
+        room_id = self.create_room(self.teacher_token).json()['id']
         self.auth(self.other_student_token)
         resp = self.client.post(f'/api/v1/voice-rooms/{room_id}/close/')
         self.assertEqual(resp.status_code, 403)

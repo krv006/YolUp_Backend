@@ -109,7 +109,7 @@ def people_row(person: User, room: ChatRoom | None, can: str) -> dict:
 PEOPLE_LIMIT = 20
 
 
-def _username_matches(viewer: User, term: str):
+def _username_matches(viewer: User, term: str, role: str | None = None):
     """`@username`: butun platformadan, avval aniq mos, keyin boshlanishi, keyin ichida bo'lganlar."""
     from django.db.models import Case, IntegerField, Value, When
 
@@ -122,10 +122,12 @@ def _username_matches(viewer: User, term: str):
             default=Value(2), output_field=IntegerField(),
         ))
     )
+    if role:
+        qs = qs.filter(role=role)
     return list(qs.order_by('rank', 'username')[:PEOPLE_LIMIT])
 
 
-def _partner_name_matches(viewer: User, term: str):
+def _partner_name_matches(viewer: User, term: str, role: str | None = None):
     """Ism (`first_name`/`last_name`, "Ali Valiyev" ham): faqat so'rovchi bilan 1:1 xonasi (ochiq yoki kutilayotgan) bor odamlar."""
     rooms = ChatRoom.objects.filter(
         Q(teacher=viewer) | Q(student=viewer), kind=ChatRoom.Kind.DIRECT,
@@ -135,6 +137,8 @@ def _partner_name_matches(viewer: User, term: str):
     if not partner_ids:
         return []
     qs = User.objects.filter(pk__in=partner_ids, is_active=True)
+    if role:
+        qs = qs.filter(role=role)
     for word in term.split():
         qs = qs.filter(Q(first_name__icontains=word) | Q(last_name__icontains=word))
     return list(qs.order_by('first_name', 'last_name', 'username')[:PEOPLE_LIMIT])
@@ -147,19 +151,20 @@ def merge_people(username_hits: list, name_hits: list, term: str, limit: int = P
     return merged[:limit]
 
 
-def people_search(viewer: User, q: str) -> list:
+def people_search(viewer: User, q: str, role: str | None = None) -> list:
     """Odamlar qidiruvi (hamma rollar uchun bir xil qoida, 2026-12-05):
 
     - USERNAME bo'yicha — butun platformadan (faol, tasdiqlangan o'qituvchilar; o'zini chiqarmaydi).
     - ISM bo'yicha — faqat so'rovchi bilan 1:1 suhbati (ochiq yoki kutilayotgan) bor odamlar orasidan.
     Boshidagi `@` ixtiyoriy: `@krv006` va `krv006` bir xil natija beradi.
     Kim kimga yoza olishi (`can_message`) bu qoidadan mustaqil: masalan o'quvchi boshqa o'quvchini topadi, lekin `none`.
+    `role` (teacher | student | parent) berilsa — faqat shu roldagilar (masalan o'quvchi o'qituvchi qidiradi).
     Har natijada `role`, `room_id`, `direct_status`, `can_message`.
     """
     from apps.core.text import search_term
 
     term = search_term(q)
-    ordered = merge_people(_username_matches(viewer, term), _partner_name_matches(viewer, term), term) if term else []
+    ordered = merge_people(_username_matches(viewer, term, role), _partner_name_matches(viewer, term, role), term) if term else []
     rooms = _rooms_for_people(viewer, ordered)
     ctx = _context(viewer)
     return [people_row(p, rooms.get(p.pk), _policy(viewer, p, rooms.get(p.pk), ctx)) for p in ordered]

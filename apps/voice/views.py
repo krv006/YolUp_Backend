@@ -1,4 +1,5 @@
 """Voice views — yupqa qatlam: HTTP <-> service/selector."""
+from django.utils.translation import gettext_lazy as _
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -27,7 +28,10 @@ class VoiceRoomViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
 
     def get_permissions(self):
         perm = 'voice.create' if self.action == 'create' else 'voice.join'
-        return [RequirePerm(perm)()]
+        permission = RequirePerm(perm)()
+        if perm == 'voice.create' and getattr(self.request.user, 'role', None) == 'student':
+            permission.message = _("Ovozli xonani faqat o'qituvchi ochadi.")
+        return [permission]
 
     def get_serializer_class(self):
         if self.action == 'create':

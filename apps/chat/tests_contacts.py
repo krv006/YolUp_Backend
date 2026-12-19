@@ -174,6 +174,14 @@ class PeopleSearchRulesTests(BaseChatRules):
         self.assertLess(names.index('zz_p'), names.index('c_t2'))  # aniq mos bo'lmagan username'dan oldin
         self.assertEqual(self.search(self.student, 'C_T')[0]['username'], 'c_t')  # aniq mos username eng tepada
 
+    def test_role_filter_finds_only_teachers(self):
+        for i in range(21):
+            make(f'c_a{i:02}', User.Role.STUDENT)  # 20 talik chegara o'qituvchilarni siqib chiqarmasin
+        r = self.api(self.student).get('/api/v1/auth/users/search/', {'q': 'c_', 'role': 'teacher'})
+        self.assertEqual([row['username'] for row in r.json()], ['c_t', 'c_t2'])
+        bad = self.api(self.student).get('/api/v1/auth/users/search/', {'q': 'c_', 'role': 'admin'})
+        self.assertEqual(bad.status_code, 400)
+
     def test_at_search_is_limited_to_twenty(self):
         for i in range(25):
             make(f'c_many{i:02}', User.Role.STUDENT)

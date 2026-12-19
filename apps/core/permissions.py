@@ -50,7 +50,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         'course.view', 'course.enroll',
         'lesson.view', 'lesson.rate',
         'room.token', 'room.leave',
-        'voice.create', 'voice.join',
+        'voice.join',  # ovozli xonani faqat o'qituvchi ochadi (2026-12-20)
         'link.respond',
         'attendance.view',
         'chat.use',

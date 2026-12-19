@@ -887,3 +887,11 @@ msgstr "Wrong email: the mail domain %(domain)s does not exist."
 #: apps/core/email_check.py
 msgid "Xato email: bunday pochta manzili mavjud emas."
 msgstr "Wrong email: this mailbox does not exist."
+
+#: apps/accounts/views.py
+msgid "teacher, student yoki parent bo'lishi kerak."
+msgstr "Must be teacher, student or parent."
+
+#: apps/voice/views.py
+msgid "Ovozli xonani faqat o'qituvchi ochadi."
+msgstr "Only the teacher can open a voice room."

@@ -73,7 +73,7 @@ class CourseViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if self.action == 'catalog':
             return selectors.with_course_stats(
-                Course.objects.filter(is_active=True, is_listed=True, kind=Course.Kind.GROUP), self.request.user,
+                selectors.catalog_for(self.request.user, self.request.query_params.get('teacher')), self.request.user,
             ).order_by('title')
         qs = selectors.courses_for(self.request.user)
         if self.action == 'list':
@@ -86,7 +86,8 @@ class CourseViewSet(viewsets.ModelViewSet):
 
     @action(detail=False)
     def catalog(self, request):
-        """Yozilish uchun ochiq kurslar — o'quvchi/ota-ona ko'radi (courses_for faqat yozilganlarni beradi)."""
+        """Yozilish uchun ochiq kurslar. `?teacher=<id yoki username>` — shu o'qituvchiniki. O'quvchiga `teacher` siz ro'yxat
+        bo'sh (2026-12-20): u avval o'qituvchini username orqali topadi, platformadagi hamma guruh unga ko'rsatilmaydi."""
         page = self.paginate_queryset(self.get_queryset())
         return self.get_paginated_response(self.get_serializer(page, many=True).data)
 

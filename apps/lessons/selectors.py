@@ -31,6 +31,24 @@ def courses_for(user: User) -> QuerySet[Course]:
     return Course.objects.all()
 
 
+def catalog_for(user: User, teacher_ref=None) -> QuerySet[Course]:
+    """Yozilish uchun ochiq (yopiq bo'lmagan) guruhlar. `teacher_ref` — o'qituvchi id'si yoki username'i (`@` ixtiyoriy, aniq mos).
+    O'quvchi faqat tanlagan o'qituvchisining guruhlarini ko'radi: `teacher_ref` bo'lmasa — bo'sh."""
+    import uuid
+
+    from apps.core.text import search_term
+
+    qs = Course.objects.filter(is_active=True, is_listed=True, kind=Course.Kind.GROUP)
+    ref = search_term(teacher_ref)
+    if not ref:
+        return qs.none() if user.role == User.Role.STUDENT else qs
+    qs = qs.filter(teacher__is_active=True, teacher__is_approved=True)
+    try:
+        return qs.filter(teacher_id=uuid.UUID(ref))
+    except ValueError:
+        return qs.filter(teacher__username__iexact=ref)
+
+
 def with_course_stats(qs: QuerySet[Course], user: User) -> QuerySet[Course]:
     """Kurslar ro'yxati uchun: o'qituvchi (JOIN), o'quvchilar soni (sub-so'rov) va shu foydalanuvchining yozilish holati
     (bitta prefetch) — serializer har kurs uchun alohida so'rov yubormasligi uchun."""

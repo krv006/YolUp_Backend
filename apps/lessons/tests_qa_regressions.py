@@ -37,9 +37,23 @@ class ClosedGroupTests(APITestCase):
         self.open = Course.objects.create(teacher=self.teacher, title='Ochiq')
         self.closed = Course.objects.create(teacher=self.teacher, title='Yopiq', is_listed=False)
 
+    def catalog(self, user, teacher=None):
+        params = {'teacher': teacher} if teacher else {}
+        return [row['title'] for row in results(api(user).get('/api/v1/courses/catalog/', params))]
+
     def test_catalog_hides_closed_groups(self):
-        titles = [row['title'] for row in results(api(self.student).get('/api/v1/courses/catalog/'))]
-        self.assertEqual(titles, ['Ochiq'])
+        for ref in (str(self.teacher.id), 'cg_t', '@CG_T'):
+            self.assertEqual(self.catalog(self.student, ref), ['Ochiq'], ref)
+
+    def test_student_sees_no_groups_until_a_teacher_is_chosen(self):
+        other = make('cg_t2', User.Role.TEACHER)
+        Course.objects.create(teacher=other, title='Boshqa')
+        self.assertEqual(self.catalog(self.student), [])
+        self.assertEqual(self.catalog(self.student, 'cg_t2'), ['Boshqa'])
+        self.assertEqual(self.catalog(self.student, 'cg_'), [])  # faqat aniq username
+        self.assertEqual(self.catalog(make('cg_p', User.Role.PARENT)), ['Boshqa', 'Ochiq'])  # ota-onada o'zgarmagan
+        User.objects.filter(pk=other.pk).update(is_approved=False)
+        self.assertEqual(self.catalog(self.student, 'cg_t2'), [])
 
     def test_request_to_a_closed_group_is_refused(self):
         r = api(self.student).post(f'/api/v1/courses/{self.closed.id}/enroll/', {}, format='json')
