@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-19 | O'qituvchi qidiruvda chiqqan istalgan o'quvchi, kuzatuvchi va o'qituvchiga yoza oladi (`can_message: write`) | main | [ochish](changelog/2026-12-19-oqituvchi-hammaga-yozadi.md) |
 | 2026-12-19 | Hamma `username` kichik harfda saqlanadi va qaytadi (eskilari ham) | main | [ochish](changelog/2026-12-19-username-kichik-harfda.md) |
 | 2026-12-19 | Guruh sozlamasi "Yuklab olish" (`allow_downloads`): fayl va rasmni qurilmaga saqlash yoki faqat platforma ichida ko'rish | main | [ochish](changelog/2026-12-19-yuklab-olish-ruxsati.md) |
 | 2026-12-19 | Profil rasmi va ismi hamma ekranda real vaqtda almashadi (`user_updated`) | main | [ochish](changelog/2026-12-19-profil-real-vaqtda.md) |
