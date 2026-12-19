@@ -6,6 +6,7 @@ from apps.lessons.models import Course, Enrollment
 from apps.notifications.models import NotificationRecipient
 
 from . import selectors
+from . import services as chat_services
 from .models import ChatRoom
 
 
@@ -74,4 +75,7 @@ class ParentRoomsTests(APITestCase):
         link.save()
         room = ChatRoom.objects.get(pk=room.pk)
         self.assertFalse(selectors.can_write(self.parent, room))
-        self.assertFalse(selectors.can_write(self.teacher, room))
+        self.assertTrue(selectors.can_write(self.teacher, room))  # o'qituvchi istalgan kuzatuvchiga yozadi (2026-12-19)
+        chat_services.send_message(user=self.teacher, room_id=room.id, text='Salom')
+        room.refresh_from_db()
+        self.assertTrue(selectors.can_write(self.parent, room))  # o'qituvchi o'zi yozdi — endi javob bera oladi

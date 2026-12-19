@@ -1,14 +1,15 @@
 """Kim kimga yoza oladi (shaxsiy chat) va "odamlar" qidiruvi — bitta joyda (2026-11-10).
 
 Kelishilgan qoidalar:
-  - O'qituvchi -> O'Z o'quvchisi / o'z o'quvchisining tasdiqlangan ota-onasi: so'rovsiz ("write", chat darhol ACTIVE).
-    "O'z o'quvchisi" — guruhiga qo'shilgan har qanday o'quvchi, tasdiq kutayotgani (link orqali, PENDING) ham (2026-12-05).
+  - O'qituvchi -> ISTALGAN o'quvchi, kuzatuvchi va (tasdiqlangan) o'qituvchi: so'rovsiz ("write", chat darhol ACTIVE) —
+    2026-12-19 gacha faqat o'z o'quvchisi va uning ota-onasiga edi. Boshqa o'qituvchi bloklagan bo'lsa: "none".
   - O'quvchi -> ISTALGAN o'qituvchi: so'rov ("request"), o'qituvchi accept/block qiladi.
-  - Ota-ona -> farzandining o'qituvchilari: so'rov ("request").
+  - Ota-ona -> farzandining o'qituvchilari: so'rov ("request"); unga o'zi yozgan o'qituvchiga javob: "write".
   - Qolgan hamma juftliklar (o'quvchi<->o'quvchi, o'quvchi<->ota-ona, ...): "none".
   - Spam deb belgilangan chat ("spam" holati): har ikki tomon uchun "none" — faqat admin qayta ochadi.
 
 DIRECT xonada `teacher` — o'qituvchi, `student` — O'QITUVCHIDAN BOSHQA ishtirokchi (o'quvchi YOKI ota-ona):
+Ikki o'qituvchi suhbatida `teacher` — chatni ochgani, `student` — ikkinchisi; xona doim `room_between` bilan qidiriladi.
 juftlik unique va mavjud kod (`rooms_for`, `member_ids`, `title_for`) o'zgarishsiz ishlaydi.
 """
 from django.db.models import Q
@@ -28,27 +29,6 @@ def own_student_ids(teacher: User) -> set:
     )
 
 
-def writable_student_ids(teacher: User) -> set:
-    """O'qituvchi so'rovsiz yoza oladigan o'quvchilar: guruhiga qo'shilgan (APPROVED) yoki qo'shilish uchun so'rov
-    yuborgan (PENDING — masalan tasdiq talab qiladigan taklif havolasi orqali). Rad etilgan (DECLINED) kirmaydi."""
-    from django.db.models import Q
-
-    # o'qituvchining o'z TAKLIFI (`invited_by`) kirmaydi: o'quvchi qabul qilguncha unga so'rovsiz yozib bo'lmaydi (2026-12-06 audit)
-    return set(
-        Enrollment.objects.filter(course__teacher=teacher).filter(
-            Q(status=Enrollment.Status.APPROVED) | Q(status=Enrollment.Status.PENDING, invited_by__isnull=True),
-        ).values_list('student_id', flat=True)
-    )
-
-
-def own_parent_ids(teacher: User) -> set:
-    return set(
-        ParentChildLink.objects.filter(
-            status=ParentChildLink.Status.APPROVED, student_id__in=own_student_ids(teacher),
-        ).values_list('parent_id', flat=True)
-    )
-
-
 def children_teacher_ids(parent: User) -> set:
     """Ota-onaning tasdiqlangan farzandlari o'qiydigan guruhlarning o'qituvchilari."""
     children = ParentChildLink.objects.filter(
@@ -60,18 +40,25 @@ def children_teacher_ids(parent: User) -> set:
     )
 
 
-def _room_between(teacher_id, participant_id):
-    return ChatRoom.objects.filter(kind=ChatRoom.Kind.DIRECT, teacher_id=teacher_id, student_id=participant_id).first()
+def room_between(one_id, other_id) -> ChatRoom | None:
+    """Ikki odamning shaxsiy xonasi — kim qaysi tomonda turganidan qat'i nazar."""
+    return ChatRoom.objects.filter(
+        Q(teacher_id=one_id, student_id=other_id) | Q(teacher_id=other_id, student_id=one_id), kind=ChatRoom.Kind.DIRECT,
+    ).order_by('created_at').first()
+
+
+def blocked_by_other(user: User, room: ChatRoom | None) -> bool:
+    """Suhbatdosh o'qituvchi bloklagan — `user` uni o'zi qayta ocha olmaydi."""
+    return (room is not None and room.direct_status == ChatRoom.DirectStatus.BLOCKED
+            and (room.blocked_by_id or room.teacher_id) != user.pk)
 
 
 def can_message(viewer: User, other: User, room: ChatRoom | None = None) -> str:
     """`write` | `request` | `none` — yakka juftlik uchun."""
-    return _policy(viewer, other, room, _context(viewer))
+    return _policy(viewer, other, room or room_between(viewer.pk, other.pk), _context(viewer))
 
 
 def _context(viewer: User) -> dict:
-    if viewer.role == User.Role.TEACHER:
-        return {'students': writable_student_ids(viewer), 'parents': own_parent_ids(viewer)}
     if viewer.role == User.Role.PARENT:
         return {'teachers': children_teacher_ids(viewer)}
     return {}
@@ -83,15 +70,13 @@ def _policy(viewer: User, other: User, room: ChatRoom | None, ctx: dict) -> str:
     if room is not None and room.direct_status == ChatRoom.DirectStatus.SPAM:
         return NONE
     if viewer.role == User.Role.TEACHER:
-        if other.role == User.Role.STUDENT and other.pk in ctx['students']:
-            return WRITE
-        if other.role == User.Role.PARENT and other.pk in ctx['parents']:
-            return WRITE
-        return NONE
+        known = other.role in (User.Role.STUDENT, User.Role.PARENT) or (other.role == User.Role.TEACHER and other.is_approved)
+        return WRITE if known and not blocked_by_other(viewer, room) else NONE
     if other.role != User.Role.TEACHER:
         return NONE
     if viewer.role == User.Role.PARENT and other.pk not in ctx['teachers']:
-        return NONE
+        answering = room is not None and room.teacher_opened and room.direct_status == ChatRoom.DirectStatus.ACTIVE
+        return WRITE if answering else NONE
     if viewer.role not in (User.Role.STUDENT, User.Role.PARENT):
         return NONE
     if room is not None and room.direct_status == ChatRoom.DirectStatus.ACTIVE:

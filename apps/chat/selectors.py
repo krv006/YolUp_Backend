@@ -88,9 +88,11 @@ def can_write(user: User, room: ChatRoom) -> bool:
     if room.kind == ChatRoom.Kind.DIRECT:
         if room.direct_status != ChatRoom.DirectStatus.ACTIVE:
             return False
-        # ota-ona bilan suhbat: bog'lanish bekor qilingan yoki farzand guruhdan chiqqan bo'lsa ikkala tomonda ham yozish yopiladi
-        parent = room.student
-        return parent.role != User.Role.PARENT or room.teacher_id in contacts.children_teacher_ids(parent)
+        if user.id == room.teacher_id or user.role != User.Role.PARENT:
+            return True
+        # Kuzatuvchi: farzandining o'qituvchisiga yoki o'ziga yozgan o'qituvchiga. Bog'lanish bekor qilinsa yoki farzand guruhdan
+        # chiqsa yopiladi — o'qituvchi yana o'zi yozmaguncha.
+        return room.teacher_opened or room.teacher_id in contacts.children_teacher_ids(user)
     if room.kind == ChatRoom.Kind.CHANNEL:
         return room.teacher_id == user.id  # post yozish — faqat egasi; a'zolar izoh yozadi (`can_comment`)
     return True  # kurs guruhi: har bir a'zo yozadi (e'lon rejimi 2026-12-19 da olib tashlangan)

@@ -384,7 +384,7 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['post'], url_path='direct/open')
     def direct_open(self, request):
-        """O'qituvchi -> O'Z o'quvchisi yoki uning ota-onasi: so'rovsiz chat (mavjud xonani qaytaradi yoki ACTIVE yaratadi)."""
+        """O'qituvchi -> istalgan o'quvchi, kuzatuvchi yoki o'qituvchi: so'rovsiz chat (mavjud xonani qaytaradi yoki ACTIVE yaratadi)."""
         room = services.open_direct(teacher=request.user, user_id=request.data.get('user_id'), request=request)
         return Response(ChatRoomSerializer(room, context={'request': request}).data)
 

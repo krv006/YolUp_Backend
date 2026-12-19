@@ -60,13 +60,14 @@ class TeacherWritesToJoinedStudentTests(TestCase):
         self.assertEqual(room.direct_status, ChatRoom.DirectStatus.ACTIVE)
         services.send_message(user=self.student, room_id=room.id, text='Rahmat')  # endi o'quvchi ham yoza oladi
 
-    def test_declined_student_and_spam_chat_stay_closed(self):
+    def test_spam_chat_stays_closed_even_for_the_teacher(self):
         Enrollment.objects.create(course=self.course, student=self.student, status=Enrollment.Status.DECLINED)
-        self.assertEqual(contacts.can_message(self.teacher, self.student), contacts.NONE)
+        self.assertEqual(contacts.can_message(self.teacher, self.student), contacts.WRITE)  # 2026-12-19: istalgan o'quvchiga
         room = ChatRoom.objects.create(kind=ChatRoom.Kind.DIRECT, teacher=self.teacher, student=self.student,
                                        direct_status=ChatRoom.DirectStatus.SPAM)
         with self.assertRaises(PermissionDenied):
             self.write(room.id)
+        self.assertEqual(contacts.can_message(self.teacher, self.student), contacts.NONE)
 
     def test_student_cannot_force_open_a_pending_chat(self):
         with self.captureOnCommitCallbacks(execute=True):

@@ -88,17 +88,30 @@ def _find_reply(room: ChatRoom, reply_to_id):
         raise ValidationError({'reply_to_id': _('Javob beriladigan xabar topilmadi.')}) from None
 
 
+def _activate_direct(room: ChatRoom) -> bool:
+    """O'qituvchi qarori bilan chatni ochadi. Farzandi unda o'qimaydigan kuzatuvchi ham javob yoza oladigan bo'ladi.
+    Qaytaradi: biror narsa o'zgardimi."""
+    changed = room.direct_status != ChatRoom.DirectStatus.ACTIVE
+    room.direct_status, room.blocked_by = ChatRoom.DirectStatus.ACTIVE, None
+    if (not room.teacher_opened and room.student.role == User.Role.PARENT
+            and room.teacher_id not in contacts.children_teacher_ids(room.student)):
+        room.teacher_opened = changed = True
+    if changed:
+        room.save(update_fields=['direct_status', 'blocked_by', 'teacher_opened', 'updated_at'])
+    return changed
+
+
 def _teacher_writes_in_direct(user: User, room: ChatRoom) -> None:
     """O'qituvchi o'z shaxsiy chatiga yozsa, chat ochiladi (2026-12-05): o'quvchining kutayotgan so'rovi qabul qilinadi,
     o'qituvchi o'zi bloklagan chat qayta ochiladi — `open_direct` bilan bir xil qaror (qaror o'qituvchiniki). Avval
     o'quvchi oldin so'rov yuborgan, keyin guruhga qo'shilgan bo'lsa, o'qituvchi "Chat hali ochiq emas" xatosiga tushardi.
     Spam chatni faqat admin ochadi."""
-    if room.kind != ChatRoom.Kind.DIRECT or room.teacher_id != user.id:
+    if room.kind != ChatRoom.Kind.DIRECT or user.role != User.Role.TEACHER or not selectors.can_read(user, room):
         return
-    if room.direct_status not in (ChatRoom.DirectStatus.PENDING, ChatRoom.DirectStatus.BLOCKED):
+    if room.direct_status == ChatRoom.DirectStatus.SPAM or contacts.blocked_by_other(user, room):
         return
-    room.direct_status = ChatRoom.DirectStatus.ACTIVE
-    room.save(update_fields=['direct_status', 'updated_at'])
+    if not _activate_direct(room):
+        return
     audit.record(action='chat.direct_accept', actor=user, target=room, meta={'by': 'message'})
     # holat o'zgarishi ikkala tomon ro'yxatiga real vaqtda; alohida "qabul qilindi" bildirishnomasi yo'q — xabarning o'zi keladi
     transaction.on_commit(lambda: realtime.broadcast_direct_room(room, 'direct_accept', None))
@@ -818,6 +831,8 @@ def _notify_direct(room: ChatRoom, reason: str, actor: User, request=None) -> No
         return
     kind, side, text = notice
     recipient = room.teacher if side == 'teacher' else room.student
+    if recipient is not None and recipient.pk == actor.pk:  # ikki o'qituvchi suhbatida ochgan odam ikkinchi tomonda ham turishi mumkin
+        recipient = room.teacher
     if recipient is None or recipient.pk == actor.pk:
         return
     from apps.notifications.services import send_event
@@ -874,7 +889,7 @@ def request_direct(*, student: User, teacher_ref: str, request=None) -> ChatRoom
 
 @transaction.atomic
 def open_direct(*, teacher: User, user_id, request=None) -> ChatRoom:
-    """O'qituvchi O'Z o'quvchisi yoki uning tasdiqlangan ota-onasi bilan so'rovsiz chat ochadi: mavjud xonani
+    """O'qituvchi istalgan o'quvchi, kuzatuvchi yoki boshqa o'qituvchi bilan so'rovsiz chat ochadi: mavjud xonani
     qaytaradi yoki darhol ACTIVE xona yaratadi (kutayotgan/bloklangan xonani ham ACTIVE qiladi — qaror o'qituvchiniki).
     Spam deb belgilangan chatni faqat admin ochadi."""
     if teacher.role != User.Role.TEACHER:
@@ -882,19 +897,22 @@ def open_direct(*, teacher: User, user_id, request=None) -> ChatRoom:
     other = User.objects.filter(pk=user_id if _is_uuid(user_id) else None, is_active=True).first()
     if other is None:
         raise NotFound(_('Foydalanuvchi topilmadi.'))
-    if contacts.can_message(teacher, other) != contacts.WRITE:
-        raise PermissionDenied(_("Siz faqat o'z o'quvchingiz yoki uning kuzatuvchisi bilan chat ocha olasiz."))
-    room, created = ChatRoom.objects.get_or_create(
-        kind=ChatRoom.Kind.DIRECT, teacher=teacher, student=other,
-        defaults={'direct_status': ChatRoom.DirectStatus.ACTIVE},
-    )
-    if not created and room.direct_status == ChatRoom.DirectStatus.SPAM:
+    if other.role == User.Role.TEACHER:  # ikkalasi bir vaqtda ochsa ham bitta xona bo'lsin (juftlik ikki tartibda yozilishi mumkin)
+        list(User.objects.select_for_update().filter(pk__in=(teacher.pk, other.pk)).order_by('pk').values_list('pk'))
+    room = contacts.room_between(teacher.pk, other.pk)
+    if room is not None and room.direct_status == ChatRoom.DirectStatus.SPAM:
         raise PermissionDenied(_("Bu chat spam sifatida bloklangan. Uni faqat administrator ochishi mumkin."))
-    changed = created
-    if not created and room.direct_status != ChatRoom.DirectStatus.ACTIVE:
-        room.direct_status = ChatRoom.DirectStatus.ACTIVE
-        room.save(update_fields=['direct_status', 'updated_at'])
-        changed = True
+    if contacts.blocked_by_other(teacher, room):
+        raise PermissionDenied(_("Bu o'qituvchi siz bilan chatni bloklagan."))
+    if contacts.can_message(teacher, other, room) != contacts.WRITE:
+        raise PermissionDenied(_("Bu foydalanuvchiga yozib bo'lmaydi."))
+    created = False
+    if room is None:
+        room, created = ChatRoom.objects.get_or_create(
+            kind=ChatRoom.Kind.DIRECT, teacher=teacher, student=other,
+            defaults={'direct_status': ChatRoom.DirectStatus.ACTIVE},
+        )
+    changed = _activate_direct(room) or created
     audit.record(action='chat.direct_open', actor=teacher, target=room, request=request)
     if changed:
         transaction.on_commit(lambda: realtime.broadcast_direct_room(room, 'direct_open', request))
@@ -917,18 +935,22 @@ def respond_direct(*, teacher: User, room_id, action: str, request=None) -> Chat
     Ochiq chatni ham istalgan payt block qila oladi.
     """
     room = _get_room(room_id)
-    if room.kind != ChatRoom.Kind.DIRECT or room.teacher_id != teacher.id:
+    # ikki o'qituvchi suhbatida ikkala tomon ham bloklay oladi
+    mine = room.teacher_id == teacher.id or (room.student_id == teacher.id and teacher.role == User.Role.TEACHER)
+    if room.kind != ChatRoom.Kind.DIRECT or not mine:
         raise PermissionDenied(_("Bu so'rov sizga tegishli emas."))
     if room.direct_status == ChatRoom.DirectStatus.SPAM:
         raise PermissionDenied(_("Bu chat spam sifatida bloklangan. Uni faqat administrator ochishi mumkin."))
+    if contacts.blocked_by_other(teacher, room):
+        raise PermissionDenied(_("Bu o'qituvchi siz bilan chatni bloklagan."))
     was_active = room.direct_status == ChatRoom.DirectStatus.ACTIVE
     if action == 'accept':
-        room.direct_status = ChatRoom.DirectStatus.ACTIVE
+        room.direct_status, room.blocked_by = ChatRoom.DirectStatus.ACTIVE, None
     elif action == 'block':
-        room.direct_status = ChatRoom.DirectStatus.BLOCKED
+        room.direct_status, room.blocked_by = ChatRoom.DirectStatus.BLOCKED, teacher
     else:
         raise ValidationError({'action': _("accept yoki block bo'lishi kerak.")})
-    room.save(update_fields=['direct_status', 'updated_at'])
+    room.save(update_fields=['direct_status', 'blocked_by', 'updated_at'])
     audit.record(action=f'chat.direct_{action}', actor=teacher, target=room, request=request)
     transaction.on_commit(lambda: realtime.broadcast_direct_room(room, f'direct_{action}', request))
     if action == 'accept' and not was_active:

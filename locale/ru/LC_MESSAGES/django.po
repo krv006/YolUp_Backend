@@ -861,3 +861,11 @@ msgstr "В этой группе файлы можно только просма
 #: apps/chat
 msgid "true yoki false bo'lishi kerak."
 msgstr "Должно быть true или false."
+
+#: apps/chat/services.py
+msgid "Bu o'qituvchi siz bilan chatni bloklagan."
+msgstr "Этот учитель заблокировал чат с вами."
+
+#: apps/chat/services.py
+msgid "Bu foydalanuvchiga yozib bo'lmaydi."
+msgstr "Этому пользователю нельзя написать."

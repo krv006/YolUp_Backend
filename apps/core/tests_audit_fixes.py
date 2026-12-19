@@ -115,16 +115,12 @@ class SmallFixesTests(Base):
 
 
 class InvitationTests(Base):  # 2
-    def test_stranger_student_gets_an_invitation_and_no_direct_write(self):
-        from apps.chat import contacts
-
+    def test_stranger_student_gets_an_invitation(self):
         stranger = make('a_stranger')
         resp = client_for(self.teacher).post(f'/api/v1/courses/{self.course.id}/enroll/', {'student_id': str(stranger.id)})
         self.assertEqual((resp.json()['status'], resp.json()['invited']), ('pending', True))
-        self.assertNotEqual(contacts.can_message(self.teacher, stranger), contacts.WRITE)
         resp = client_for(stranger).post('/api/v1/courses/invitations/respond/', {'enrollment_id': resp.json()['id'], 'action': 'accept'})
         self.assertEqual(resp.json()['status'], 'approved')
-        self.assertEqual(contacts.can_message(self.teacher, stranger), contacts.WRITE)
 
     def test_own_student_from_another_group_is_added_directly(self):
         second = Course.objects.create(teacher=self.teacher, title='Geometriya')

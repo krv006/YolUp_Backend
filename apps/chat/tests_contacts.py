@@ -58,14 +58,53 @@ class DirectRulesTests(BaseChatRules):
         sent = self.api(self.parent).post(f'/api/v1/chat/rooms/{r.data["id"]}/messages/', {'text': 'Salom'}, format='json')
         self.assertEqual(sent.status_code, 201, sent.content)
 
-    def test_teacher_cannot_open_chat_with_strangers(self):
-        for other in (self.stranger_parent, self.other_teacher, self.admin):
-            r = self.api(self.teacher).post('/api/v1/chat/rooms/direct/open/', {'user_id': str(other.id)}, format='json')
-            self.assertEqual(r.status_code, 403, other.username)
+    def open(self, teacher, other):
+        return self.api(teacher).post('/api/v1/chat/rooms/direct/open/', {'user_id': str(other.id)}, format='json')
+
+    def send(self, user, room_id, text='Salom'):
+        return self.api(user).post(f'/api/v1/chat/rooms/{room_id}/messages/', {'text': text}, format='json').status_code
+
+    def test_teacher_writes_to_any_student_parent_and_teacher_and_they_answer(self):
         outsider = make('c_out', User.Role.STUDENT)  # guruhda emas
-        self.assertEqual(
-            self.api(self.teacher).post('/api/v1/chat/rooms/direct/open/', {'user_id': str(outsider.id)}, format='json').status_code, 403,
-        )
+        for other in (outsider, self.stranger_parent, self.other_teacher):
+            r = self.open(self.teacher, other)
+            self.assertEqual((r.status_code, r.data['direct_status'], r.data['can_write']), (200, 'active', True), other.username)
+            self.assertEqual((self.send(self.teacher, r.data['id']), self.send(other, r.data['id'])), (201, 201), other.username)
+            row = self.api(other).get('/api/v1/auth/users/search/', {'q': 'c_t'}).json()[0]
+            self.assertEqual((row['username'], row['can_message'], row['room_id']), ('c_t', 'write', r.data['id']))
+
+    def test_admin_unapproved_teacher_and_self_are_refused(self):
+        waiting = make('c_wait', User.Role.TEACHER)
+        User.objects.filter(pk=waiting.pk).update(is_approved=False)
+        for other in (self.admin, waiting, self.teacher):
+            self.assertEqual(self.open(self.teacher, other).status_code, 403, other.username)
+
+    def test_two_teachers_share_one_room_and_only_the_blocker_reopens_it(self):
+        room_id = self.open(self.teacher, self.other_teacher).data['id']
+        self.assertEqual(self.open(self.other_teacher, self.teacher).data['id'], room_id)
+        self.assertEqual(ChatRoom.objects.filter(kind='direct', student__role='teacher').count(), 1)
+        respond = '/api/v1/chat/rooms/direct/respond/'
+        for blocker, other in ((self.other_teacher, self.teacher), (self.teacher, self.other_teacher)):
+            self.assertEqual(self.api(blocker).post(respond, {'room_id': room_id, 'action': 'block'}, format='json').status_code, 200)
+            self.assertEqual(self.open(other, blocker).status_code, 403)
+            self.assertEqual(self.api(other).post(respond, {'room_id': room_id, 'action': 'accept'}, format='json').status_code, 403)
+            self.assertEqual(self.send(other, room_id), 403)
+            row = next(x for x in self.api(other).get('/api/v1/auth/users/search/', {'q': blocker.username}).json() if x['id'] == str(blocker.id))
+            self.assertEqual(row['can_message'], 'none')
+            self.assertEqual(self.send(blocker, room_id), 201)  # o'zi yozsa qayta ochiladi
+            self.assertEqual(self.send(other, room_id), 201)
+
+    def test_opening_notifies_the_other_side(self):
+        for other in (self.other_teacher, self.stranger_parent):
+            with self.captureOnCommitCallbacks(execute=True):
+                self.open(self.teacher, other)
+            self.assertEqual(NotificationRecipient.objects.filter(user=other, notification__kind='chat.direct_open').count(), 1)
+
+    def test_stranger_can_report_the_teacher_as_spam(self):
+        room_id = self.open(self.teacher, self.stranger_parent).data['id']
+        r = self.api(self.stranger_parent).post(f'/api/v1/chat/rooms/{room_id}/report/', {'reason': 'advertising'}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual((self.send(self.teacher, room_id), self.open(self.teacher, self.stranger_parent).status_code), (403, 403))
 
     def test_student_request_goes_pending_and_teacher_accepts(self):
         r = self.api(self.student).post('/api/v1/chat/rooms/direct/request/', {'teacher': str(self.other_teacher.id)}, format='json')
@@ -115,10 +154,10 @@ class PeopleSearchRulesTests(BaseChatRules):
         self.assertEqual(by_name['c_t2']['can_message'], 'request')
         self.assertEqual(by_name['c_s2']['can_message'], 'none')
         self.assertEqual(by_name['c_p']['can_message'], 'none')
-        # o'qituvchi ham begona ota-onani `@` bilan topadi (yoza olmaydi)
+        # o'qituvchi begona ota-onani ham `@` bilan topadi va yoza oladi (2026-12-19)
         rows = {r['username']: r for r in self.search(self.teacher, '@c_p')}
         self.assertEqual(set(rows), {'c_p', 'c_p2'})
-        self.assertEqual(rows['c_p2']['can_message'], 'none')
+        self.assertEqual(rows['c_p2']['can_message'], 'write')
 
     def test_at_search_order_exact_then_prefix_then_contains(self):
         make('xc_t', User.Role.STUDENT)

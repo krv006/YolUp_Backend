@@ -861,3 +861,11 @@ msgstr "Files in this group can only be viewed inside the platform."
 #: apps/chat
 msgid "true yoki false bo'lishi kerak."
 msgstr "Must be true or false."
+
+#: apps/chat/services.py
+msgid "Bu o'qituvchi siz bilan chatni bloklagan."
+msgstr "This teacher has blocked the chat with you."
+
+#: apps/chat/services.py
+msgid "Bu foydalanuvchiga yozib bo'lmaydi."
+msgstr "You can't message this user."

@@ -63,6 +63,10 @@ class ChatRoom(TimeStampedUUIDModel):
     direct_status = CharField(
         max_length=8, choices=DirectStatus.choices, default=DirectStatus.ACTIVE, db_index=True,
     )
+    # Kim bloklagan: faqat o'sha o'qituvchi qayta ocha oladi (ikki o'qituvchi suhbatida muhim). Bo'sh (eski yozuv) — `teacher`
+    blocked_by = ForeignKey('accounts.User', SET_NULL, null=True, blank=True, related_name='+')
+    # O'qituvchi farzandi o'zida o'qimaydigan kuzatuvchiga o'zi yozgan (2026-12-19): kuzatuvchi ham javob yoza oladi
+    teacher_opened = BooleanField(default=False)
     # kind=COURSE guruh rasmi — faqat o'qituvchi o'zgartira oladi
     image = ImageField(upload_to='group_images/', null=True, blank=True)
     # ESKIRGAN: e'lon rejimi 2026-12-19 da olib tashlandi, doim False (javobdagi maydon eski mijozlar uchun qoldi)
