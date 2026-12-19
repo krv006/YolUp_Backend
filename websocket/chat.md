@@ -33,7 +33,7 @@ Manzil: `wss://<API_DOMENI>/ws/chat/<room_id>/?token=<access>`. Yo'nalish: ikki 
 | `room_pinned_changed` | `payload {room_id, pinned_messages}` | Qadalganlar ro'yxati |
 | `reaction` | `room, message_id, emoji, user_id, added, count` | Reaksiya qo'shildi yoki olindi |
 | `message_reaction` | `payload {room_id, message_id, reactions}` | Xabarning to'liq reaksiyalari |
-| `room_updated` | `room, announcement_only, announcement_mode` | Xona sozlamasi o'zgardi |
+| `room_updated` | `room, announcement_only, announcement_mode, kind?, course_id?, title?, description?, image?` | Xona sozlamasi o'zgardi. Rasm, nom yoki tavsif o'zgarganda `?` li maydonlar ham keladi; e'lon rejimi o'zgarganda ular bo'lmaydi, shuning uchun faqat kelgan maydonlarni almashtiring |
 | `channel_comment` | `post_id, comment_count, message` | Kanal postiga izoh |
 | `removed` | `reason?, room?` | Xonadan chiqarildingiz; `reason: "room_deleted"` bo'lsa xonaning o'zi o'chirildi. Keyin `4403` bilan yopiladi, qayta ulanmang |
 | `error` | `detail` | Yuborgan xabaringiz qabul qilinmadi |

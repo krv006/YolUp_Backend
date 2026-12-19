@@ -7,7 +7,7 @@ E'lon rejimi, xona rasmi, ovozsiz qilish va ro'yxatda qadash.
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | PATCH | `/api/v1/chat/rooms/<id>/` | guruh o'qituvchisi | `{announcement_mode \| announcement_only}` |
-| POST, DELETE | `/api/v1/chat/rooms/<id>/image/` | guruh o'qituvchisi yoki kanal egasi | multipart `image` |
+| POST, DELETE | `/api/v1/chat/rooms/<id>/image/` | guruh o'qituvchisi yoki kanal egasi | multipart `image`. O'zgarsa a'zolarga [`chat_room_updated`](../../websocket/bildirishnomalar.md) keladi |
 | POST, DELETE | `/api/v1/chat/rooms/<id>/mute/` | `chat.use`, xona a'zosi | POST `{until}` |
 | POST, DELETE | `/api/v1/chat/rooms/<id>/pin-room/` | `chat.use`, xona a'zosi | Xonani ro'yxat tepasiga qadash |
 

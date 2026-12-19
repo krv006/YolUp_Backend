@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-19 | Guruh yoki kanal rasmi va nomi real vaqtda yangilanadi (`chat_room_updated`, `room_updated`) | main | [ochish](changelog/2026-12-19-guruh-rasmi-real-vaqtda.md) |
 | 2026-12-19 | Kanal guruh yoki o'quvchi tanlanmasdan ham ochiladi (formadagi majburiy tanlovni olib tashlang) | main | [ochish](changelog/2026-12-19-azosiz-kanal.md) |
 | 2026-12-19 | Darsni o'tgan vaqtga ko'chirib bo'lmaydi (`PATCH /lessons/<id>/` endi `400`) | main | [ochish](changelog/2026-12-19-otgan-vaqtga-dars.md) |
 | 2026-12-19 | Kurs, klub yoki kanal o'chirilganda chat real vaqtda yo'qoladi (`chat_room_deleted`, `removed`) | main | [ochish](changelog/2026-12-19-chat-ochirilganda-real-vaqtda.md) |

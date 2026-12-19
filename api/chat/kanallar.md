@@ -8,7 +8,7 @@ O'qituvchi kanal ochadi, a'zo va guruhlarni boshqaradi.
 |---|---|---|---|
 | POST | `/api/v1/chat/channels/` | o'qituvchi | `{title, description?, course_ids?, student_ids?}` |
 | PATCH, DELETE | `/api/v1/chat/channels/<id>/` | kanal egasi | PATCH `{title?, description?}`; DELETE kanalni o'chiradi |
-| POST, DELETE | `/api/v1/chat/channels/<id>/image/` | kanal egasi | POST multipart `image`; DELETE rasmni olib tashlaydi |
+| POST, DELETE | `/api/v1/chat/channels/<id>/image/` | kanal egasi | POST multipart `image`; DELETE rasmni olib tashlaydi. O'zgarsa a'zolarga [`chat_room_updated`](../../websocket/bildirishnomalar.md) keladi |
 | GET, POST | `/api/v1/chat/channels/<id>/members/` | GET: kanal a'zosi; POST: kanal egasi | GET: a'zolar (`?query=`). POST `{course_ids?, student_ids?}` -> `{added}` |
 | DELETE | `/api/v1/chat/channels/<id>/members/<user_id>/` | kanal egasi | |
 | DELETE | `/api/v1/chat/channels/<id>/courses/<course_id>/` | kanal egasi | Guruhni uzish -> `{removed}` |

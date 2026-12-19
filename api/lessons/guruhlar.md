@@ -9,7 +9,7 @@ Guruh ro'yxati, yaratish, tahrirlash, o'chirish va fanlar.
 | GET | `/api/v1/courses/` | kirgan | Sahifalangan. `?kind=` standart `group`; `club` yoki `all` |
 | POST | `/api/v1/courses/` | `course.create` | Guruh yaratish |
 | GET | `/api/v1/courses/<id>/` | kirgan | |
-| PUT, PATCH | `/api/v1/courses/<id>/` | `course.edit` | |
+| PUT, PATCH | `/api/v1/courses/<id>/` | `course.edit` | Nom, tavsif yoki `avatar`. O'zgarsa a'zolarga [`chat_room_updated`](../../websocket/bildirishnomalar.md) keladi |
 | DELETE | `/api/v1/courses/<id>/` | `course.edit` | `204`. Guruh chati ham o'chadi, a'zolarga [`chat_room_deleted`](../../websocket/bildirishnomalar.md) keladi |
 | GET | `/api/v1/courses/subjects/` | kirgan | Fanlar ro'yxati |
 
