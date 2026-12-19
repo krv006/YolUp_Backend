@@ -840,3 +840,16 @@ msgstr "Only the course teacher can change group settings."
 #: apps/chat/services.py
 msgid "E'lon rejimi olib tashlangan: guruhda hamma yozishi mumkin."
 msgstr "Announcement mode has been removed: everyone can write in the group."
+
+#: apps/core/uploads.py
+#, python-format
+msgid "Rasm %(mb)s MB dan katta."
+msgstr "The image is larger than %(mb)s MB."
+
+#: apps/core/uploads.py
+msgid "Rasm fayli buzilgan."
+msgstr "The image file is damaged."
+
+#: apps/core/uploads.py
+msgid "Faqat JPEG, PNG yoki WebP rasm."
+msgstr "Only JPEG, PNG or WebP images."

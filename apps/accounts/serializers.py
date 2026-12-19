@@ -8,6 +8,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
+from apps.core.uploads import check_picture
 from . import selectors
 from .models import Consent, ParentChildLink, TeacherCertificate, User
 
@@ -220,6 +221,10 @@ class MeSerializer(UserSerializer):
         if value is not None and not 0 <= value <= 1600:
             raise serializers.ValidationError(_("Maqsad ball 0 dan 1600 gacha bo'lishi kerak."))
         return value
+
+    def validate_avatar(self, value):
+        """Rasm: JPEG/PNG/WebP, ko'pi bilan 10 MB (bo'sh qiymat — rasmni o'chiradi)."""
+        return check_picture(value, max_mb=10)
 
     def validate_theme(self, value):
         if value not in ('light', 'dark', 'system'):

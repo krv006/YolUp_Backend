@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import APIException, NotFound, ValidationError
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle, ScopedRateThrottle
@@ -219,9 +220,22 @@ class MePhoneConfirmView(APIView):
 
 
 class MeAvatarView(APIView):
-    """`DELETE /auth/me/avatar/` — profil rasmini o'chiradi (fayl ham)."""
+    """Profil rasmi, hamma rol uchun: `POST`/`PUT` multipart `avatar` (yoki `image`) — yuklash, javob `auth/me/` bilan bir xil;
+    `DELETE` — o'chirish (fayl ham)."""
 
     permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        picture = request.FILES.get('avatar') or request.FILES.get('image')
+        if picture is None:
+            raise ValidationError({'avatar': _('Rasm fayli kerak.')})
+        serializer = MeSerializer(request.user, data={'avatar': picture}, partial=True, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    put = post
 
     def delete(self, request):
         user = request.user

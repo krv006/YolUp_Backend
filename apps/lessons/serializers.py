@@ -5,6 +5,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
+from apps.core.uploads import check_picture
 from apps.accounts.models import User
 from apps.accounts.serializers import UserSerializer
 from apps.quizzes.models import Quiz
@@ -84,22 +85,7 @@ class CourseSerializer(serializers.ModelSerializer):
 
     def validate_avatar(self, value):
         """Rasm: JPEG/PNG/WebP, ko'pi bilan 5 MB (bo'sh qiymat — rasmni o'chiradi)."""
-        if not value:
-            return value
-        from PIL import Image
-
-        if value.size > 5 * 1024 * 1024:
-            raise serializers.ValidationError(_('Rasm 5 MB dan katta.'))
-        try:
-            value.seek(0)
-            fmt = Image.open(value).format
-        except Exception:  # noqa: BLE001
-            raise serializers.ValidationError(_('Rasm fayli buzilgan.')) from None
-        finally:
-            value.seek(0)
-        if fmt not in ('JPEG', 'PNG', 'WEBP'):
-            raise serializers.ValidationError(_('Faqat JPEG, PNG yoki WebP rasm.'))
-        return value
+        return check_picture(value, max_mb=5)
 
     def get_student_count(self, obj) -> int:
         if hasattr(obj, 'list_student_count'):

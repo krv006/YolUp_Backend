@@ -43,3 +43,28 @@ def material_path(instance, filename: str) -> str:
 def chat_file_path(instance, filename: str) -> str:
     # Asl nom `Message.file_name` / `MessageAttachment.name` da saqlanadi; diskdagi nom taxmin qilinmasin
     return _dated('chat_files', filename)
+
+
+PICTURE_FORMATS = ('JPEG', 'MPO', 'PNG', 'WEBP')  # MPO — ba'zi telefon kameralari (Samsung, iPhone) beradigan .jpg
+
+
+def check_picture(value, max_mb: int):
+    """Avatar/guruh rasmi: JPEG, PNG yoki WebP, ko'pi bilan `max_mb` MB. Bo'sh qiymat — rasmni o'chirish, o'zgarishsiz qaytadi."""
+    from django.utils.translation import gettext as _
+    from PIL import Image
+    from rest_framework.serializers import ValidationError
+
+    if not value:
+        return value
+    if value.size > max_mb * 1024 * 1024:
+        raise ValidationError(_('Rasm %(mb)s MB dan katta.') % {'mb': max_mb})
+    try:
+        value.seek(0)
+        fmt = Image.open(value).format
+    except Exception:  # noqa: BLE001
+        raise ValidationError(_('Rasm fayli buzilgan.')) from None
+    finally:
+        value.seek(0)
+    if fmt not in PICTURE_FORMATS:
+        raise ValidationError(_('Faqat JPEG, PNG yoki WebP rasm.'))
+    return value

@@ -448,7 +448,9 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-MEDIA_URL = 'media/'
+# Domen ma'lum bo'lsa rasm manzillari HAMMA javobda to'liq (`https://<domen>/media/...`): WebSocket va ichma-ich obyektlarda
+# so'rov konteksti yo'q, u yerda `/media/...` qaytib, mobil ilovada avatar ko'rinmasdi (2026-12-19)
+MEDIA_URL = f'{PUBLIC_BASE_URL}/media/' if PUBLIC_BASE_URL else 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

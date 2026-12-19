@@ -840,3 +840,16 @@ msgstr "Менять настройки группы может только п�
 #: apps/chat/services.py
 msgid "E'lon rejimi olib tashlangan: guruhda hamma yozishi mumkin."
 msgstr "Режим объявлений удалён: в группе могут писать все."
+
+#: apps/core/uploads.py
+#, python-format
+msgid "Rasm %(mb)s MB dan katta."
+msgstr "Изображение больше %(mb)s МБ."
+
+#: apps/core/uploads.py
+msgid "Rasm fayli buzilgan."
+msgstr "Файл изображения повреждён."
+
+#: apps/core/uploads.py
+msgid "Faqat JPEG, PNG yoki WebP rasm."
+msgstr "Только изображение JPEG, PNG или WebP."
