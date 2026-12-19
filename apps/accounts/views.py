@@ -26,6 +26,7 @@ from apps.core.permissions import RequirePerm
 
 from . import selectors, services, sessions
 from .models import User, UserSession
+from .realtime import SHOWN_FIELDS, announce_user_updated
 from .serializers import (
     AdminCertificateSerializer,
     CertificateSerializer,
@@ -232,7 +233,7 @@ class MeAvatarView(APIView):
             raise ValidationError({'avatar': _('Rasm fayli kerak.')})
         serializer = MeSerializer(request.user, data={'avatar': picture}, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        announce_user_updated(serializer.save(), request)
         return Response(serializer.data)
 
     put = post
@@ -243,6 +244,7 @@ class MeAvatarView(APIView):
             user.avatar.delete(save=False)
             user.avatar = None
             user.save(update_fields=['avatar'])
+            announce_user_updated(user, request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -419,6 +421,12 @@ class MeView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+    def perform_update(self, serializer):
+        shown = SHOWN_FIELDS & set(serializer.validated_data)  # boshqalarning ekranida ko'rinadigan maydonlar
+        user = serializer.save()
+        if shown:
+            announce_user_updated(user, self.request)
 
     def delete(self, request, *args, **kwargs):
         """Akkauntni o'chirish = faolsizlantirish (ma'lumot saqlanadi, kirib bo'lmaydi). Ixtiyoriy `{"password": "..."}`
