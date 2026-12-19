@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, Throttled, ValidationError
 
-from apps.core import audit
+from apps.core import audit, email_check
 
 from .models import Consent, ParentChildLink, SocialIdentity, TeacherCertificate, User
 
@@ -72,6 +72,8 @@ def register_user(
         extra['email'] = _clean_email_input(extra.get('email'))
     email = (extra.get('email') or '').strip()
     proven = bool(email_token) or bool(extra.get('email_verified'))  # kod yoki Google/Apple tasdiqlagan
+    if email and not proven:
+        email_check.check(email)
     if email and email_taken(email, verified_only=proven):
         raise ValidationError({'email': EMAIL_TAKEN_MESSAGE})
     user = User(username=username, role=role, **extra)
@@ -328,7 +330,7 @@ def password_reset_request(*, phone: str = '', email: str = '', request=None) ->
     from . import otp
 
     if email:
-        email = _clean_email_input(email)
+        email = email_check.check(email)  # bazada bor-yo'qligiga bog'liq emas, hammaga bir xil javob
         if not mailer.configured():
             raise mailer.EmailNotConfigured()  # akkaunt bor-yo'qligidan qat'i nazar bir xil javob
         known = bool(_accounts_by_email(email))
@@ -488,6 +490,7 @@ def send_email_code(*, user: User) -> dict:
         raise ValidationError({'detail': _("Avval profilda email manzilingizni kiriting.")})
     if user.email_verified:
         raise ValidationError({'detail': _('Email allaqachon tasdiqlangan.')})
+    email_check.check(user.email)
     return otp.issue_email(scope='email-verify', email=user.email, payload={'user': str(user.id), 'email': user.email})
 
 
@@ -626,7 +629,7 @@ def register_email_request(*, email: str) -> dict:
     """Ro'yxatdan o'tishdan OLDIN emailga kod yuboradi (5 xonali, 120 s; qayta yuborish — `retry_after`)."""
     from . import otp
 
-    email = _clean_email_input(email)
+    email = email_check.check(email)  # xato yozilgan manzilga kod yubormaymiz — odam uni behuda kutadi
     if email_taken(email, verified_only=True):
         raise ValidationError({'email': EMAIL_TAKEN_MESSAGE})
     return otp.issue_email(scope='register-email', email=email, payload={'email': email})
@@ -670,7 +673,7 @@ def email_change_request(*, user: User, email: str, password: str | None = None)
 
     if user.email_ever_verified:
         _require_current_password(user, password)
-    email = _clean_email_input(email)
+    email = email_check.check(email)
     if email_taken(email, exclude=user, verified_only=True):
         raise ValidationError({'email': EMAIL_TAKEN_MESSAGE})
     return otp.issue_email(scope='email-change', email=email, payload={'user': str(user.id), 'email': email})

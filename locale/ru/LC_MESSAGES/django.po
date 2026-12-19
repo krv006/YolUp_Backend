@@ -869,3 +869,21 @@ msgstr "Этот учитель заблокировал чат с вами."
 #: apps/chat/services.py
 msgid "Bu foydalanuvchiga yozib bo'lmaydi."
 msgstr "Этому пользователю нельзя написать."
+
+#: apps/core/email_check.py
+#, python-format
+msgid "Email xato yozilgan. Ehtimol, %(email)s demoqchisiz?"
+msgstr "Email написан с ошибкой. Возможно, вы имели в виду %(email)s?"
+
+#: apps/core/email_check.py
+msgid "Bunday Gmail manzil bo'lmaydi: nomi kamida 6 ta harf yoki raqamdan iborat, boshqa belgilardan faqat nuqta mumkin."
+msgstr "Такого адреса Gmail не бывает: имя содержит не менее 6 букв или цифр, из других символов допустима только точка."
+
+#: apps/core/email_check.py
+#, python-format
+msgid "Xato email: %(domain)s degan pochta mavjud emas."
+msgstr "Неверный email: почты %(domain)s не существует."
+
+#: apps/core/email_check.py
+msgid "Xato email: bunday pochta manzili mavjud emas."
+msgstr "Неверный email: такого почтового адреса не существует."

@@ -4,6 +4,8 @@
 aytilmaydi. Testlarda Django o'zining xotira backend'idan foydalanadi (`django.core.mail.outbox`).
 """
 import logging
+import re
+import smtplib
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -25,6 +27,27 @@ class EmailFailed(APIException):
     default_detail = _("Xat yuborib bo'lmadi. Birozdan keyin qayta urinib ko'ring.")
 
 
+class EmailRejected(APIException):
+    """Pochta serveri aynan shu manzilni rad etdi (bunday quti yo'q) — foydalanuvchi emailni tuzatishi kerak."""
+
+    status_code = 400
+    default_code = 'email_invalid'
+
+    def __init__(self):
+        super().__init__({'email': [_("Xato email: bunday pochta manzili mavjud emas.")]})
+
+
+# Faqat "manzil yo'q" kodlari: 550 ning o'zi yetarli emas (kunlik limit, spam, ruxsat ham 550 bilan keladi)
+_NO_MAILBOX = re.compile(r'\b5\.1\.(?:1|2|3|10)\b')
+
+
+def _no_mailbox(exc: smtplib.SMTPRecipientsRefused) -> bool:
+    def text(reply):
+        return reply.decode('utf-8', 'replace') if isinstance(reply, bytes) else str(reply)
+
+    return any(_NO_MAILBOX.search(text(reply)) for _code, reply in exc.recipients.values())
+
+
 def configured() -> bool:
     return bool(getattr(settings, 'EMAIL_HOST', '')) or 'locmem' in getattr(settings, 'EMAIL_BACKEND', '')
 
@@ -39,6 +62,9 @@ def send_email(to: str, subject: str, body: str, html: str | None = None) -> Non
         if html:
             message.attach_alternative(html, 'text/html')
         message.send(fail_silently=False)
+    except smtplib.SMTPRecipientsRefused as exc:
+        logger.warning('Xat manzili rad etildi (%s)', exc.recipients)
+        raise (EmailRejected() if _no_mailbox(exc) else EmailFailed()) from None
     except Exception:  # noqa: BLE001 — tarmoq/SMTP xatosi mijozga ichki tafsilotsiz
         logger.exception('Xat yuborilmadi (%s)', to)
         raise EmailFailed() from None

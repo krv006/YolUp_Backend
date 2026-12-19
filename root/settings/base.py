@@ -358,6 +358,8 @@ if EMAIL_HOST:
 import sys as _sys  # noqa: E402
 
 BACKGROUND_ASYNC = os.getenv('BACKGROUND_ASYNC', '1') == '1' and 'test' not in _sys.argv
+# Kod yuborishdan oldin email domeni DNS orqali tekshiriladi (apps/core/email_check.py); testlar tarmoqqa chiqmaydi
+EMAIL_DNS_CHECK = os.getenv('EMAIL_DNS_CHECK', '1') == '1' and 'test' not in _sys.argv
 
 # Seanslarda shahar: MaxMind GeoLite2-City (.mmdb) fayli yo'li. Bo'sh = shahar aniqlanmaydi (`null`).
 GEOIP_CITY_DB = os.getenv('GEOIP_CITY_DB', '')
