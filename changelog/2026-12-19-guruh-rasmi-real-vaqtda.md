@@ -19,7 +19,7 @@ klubni tahrirlash yuboradi.
   "title": "B1", "description": "", "image": "https://<API_DOMENI>/media/..." }
 ```
 
-Shu xona ochiq bo'lsa `ws/chat/<room_id>/` da `room_updated` keladi: yuqoridagi maydonlar va `announcement_only`, `announcement_mode`.
+Shu xona ochiq bo'lsa `ws/chat/<room_id>/` da `room_updated` keladi: yuqoridagi maydonlar va `announcement_only`, `announcement_mode` (eskirgan, doim `false`).
 
 **Frontend nima qiladi:**
 

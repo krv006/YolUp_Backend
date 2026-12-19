@@ -1,12 +1,12 @@
 # Xona sozlamalari
 
-E'lon rejimi, xona rasmi, ovozsiz qilish va ro'yxatda qadash.
+Xona rasmi, ovozsiz qilish va ro'yxatda qadash.
 
 ## Endpointlar
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| PATCH | `/api/v1/chat/rooms/<id>/` | guruh o'qituvchisi | `{announcement_mode \| announcement_only}` |
+| PATCH | `/api/v1/chat/rooms/<id>/` | guruh o'qituvchisi | **Eskirgan, ishlatmang.** E'lon rejimi olib tashlangan: `{announcement_mode: true}` -> `400`, `false` -> o'zgarishsiz xona |
 | POST, DELETE | `/api/v1/chat/rooms/<id>/image/` | guruh o'qituvchisi yoki kanal egasi | multipart `image`. O'zgarsa a'zolarga [`chat_room_updated`](../../websocket/bildirishnomalar.md) keladi |
 | POST, DELETE | `/api/v1/chat/rooms/<id>/mute/` | `chat.use`, xona a'zosi | POST `{until}` |
 | POST, DELETE | `/api/v1/chat/rooms/<id>/pin-room/` | `chat.use`, xona a'zosi | Xonani ro'yxat tepasiga qadash |
@@ -19,9 +19,9 @@ Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik 
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Rasm fayli yo'q; `until` noto'g'ri yoki o'tgan vaqt |
+| 400 | E'lon rejimini yoqishga urinish; rasm fayli yo'q; `until` noto'g'ri yoki o'tgan vaqt |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
-| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); E'lon rejimi va rasmni faqat guruh o'qituvchisi yoki kanal egasi o'zgartiradi |
+| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Rasmni faqat guruh o'qituvchisi yoki kanal egasi o'zgartiradi |
 | 404 | Chat topilmadi |
 
 ## Bog'liq hujjatlar

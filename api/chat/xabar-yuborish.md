@@ -58,7 +58,7 @@ Xabar maydonlari: `id, room, sender, text, file_url, created_at, kind, system_ke
 |---|---|
 | 400 | Xabar bo'sh yoki juda uzun; fayllar soni, ovoz fayli yoki davomiyligi mos emas; `client_message_id` 64 belgidan uzun; javob xabari topilmadi; mention 20 tadan ko'p; vazifa bu guruhga tegishli emas |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
-| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Yozish huquqi yo'q; e'lon rejimi; kanalga post faqat o'qituvchidan; shaxsiy chat hali ochiq emas; vazifa kartasini faqat guruh o'qituvchisi yuboradi |
+| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Yozish huquqi yo'q; kanalga post faqat o'qituvchidan; shaxsiy chat hali ochiq emas; vazifa kartasini faqat guruh o'qituvchisi yuboradi |
 | 404 | Chat yoki post topilmadi |
 
 ## Bog'liq hujjatlar
