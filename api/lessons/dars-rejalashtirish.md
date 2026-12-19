@@ -10,6 +10,11 @@ Takroriy jadval, bir nechta darsni birdan qo'shish va vaqt to'qnashuvini tekshir
 | POST | `/api/v1/lessons/bulk/` | `lesson.schedule` | `{course, lessons: [...]}` (ko'pi bilan 50) |
 | GET | `/api/v1/lessons/conflicts/?start=&duration=&exclude=` | o'qituvchi | `{has_conflict, lessons}` |
 
+## O'tgan vaqt
+
+O'tgan vaqtga dars yaratilmaydi: `start_date` bugundan oldin bo'lsa `400`; bugungi kunning soati o'tib ketgan bo'lsa, shu kun
+o'tkazib yuboriladi. `lessons/bulk/` da bitta dars o'tgan vaqtda bo'lsa ham hech biri yaratilmaydi.
+
 ## Dars maydonlari
 
 Dars maydonlari: `id, course, course_title, title, note, starts_at, duration_min, status, room_name, created_at, avg_rating, rating_count, quiz (faqat yozishda), quiz_id, recurrence, recurrence_id, students_count, participants_count, attendance_rate, joined_count, focus_exits, assignment, my_rating, attended, recording_active, recording_started_at, post_recording, attendance_opens_at, has_reminder, reminder_minutes`.

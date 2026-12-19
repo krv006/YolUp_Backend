@@ -12,6 +12,13 @@ Dars ro'yxati, yaratish, ko'rish, tahrirlash va o'chirish.
 | PUT, PATCH | `/api/v1/lessons/<id>/?scope=one\|series` | `lesson.edit` | |
 | DELETE | `/api/v1/lessons/<id>/?scope=one\|series` | `lesson.edit` | |
 
+## Dars vaqti o'tgan bo'lmaydi
+
+`starts_at` hozirgi vaqtdan oldin bo'lsa `400` (`details.starts_at`). Qoida yangi darsga ham, mavjud darsni ko'chirishga ham tegishli.
+
+- O'tgan darsning nomi yoki izohini tahrirlashda eski `starts_at` ni o'zgartirmay yuborish mumkin.
+- `scope=series` bilan surganda seriyaning birorta kelgusi darsi o'tgan vaqtga tushsa, hech qaysi dars o'zgarmaydi (`400`).
+
 ## `ordering=relevance`
 
 Guruh chatidagi "Darslar" kabi ro'yxatlar uchun: hozirgi dars eng tepada turadi.
@@ -30,7 +37,7 @@ Dars maydonlari: `id, course, course_title, title, note, starts_at, duration_min
 
 | HTTP | Qachon |
 |---|---|
-| 400 | `scope` `one` yoki `series` emas; maydon xatosi |
+| 400 | `scope` `one` yoki `series` emas; `starts_at` o'tgan vaqt; maydon xatosi |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Faqat guruh egasi dars qo'sha yoki tahrirlay oladi |
 | 404 | Dars topilmadi |
