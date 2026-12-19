@@ -793,20 +793,25 @@ def deactivate_account(*, user: User, password: str | None = None, request=None)
         audit.record(action='account.deactivate', actor=user, target=user, request=request)
 
 
+def find_by_username(users, username) -> User | None:
+    """`users` ichidan login bo'yicha: aniq yozilgani birinchi, bo'lmasa harf kattaligidan qat'i nazar aynan bitta mos kelgani."""
+    username = str(username or '').strip()
+    exact = users.filter(username=username).first()
+    if exact is not None:
+        return exact
+    loose = list(users.filter(username__iexact=username)[:2])
+    return loose[0] if len(loose) == 1 else None
+
+
 def _student_by_username(username: str) -> User:
     """Aniq moslik birinchi; topilmasa — katta/kichik harfdan qat'i nazar,
     FAQAT bitta o'quvchi mos kelsagina (mobil klaviatura birinchi harfni
     katta qilib yuborishi mumkin). `krv006` va `KRV006` ikkalasi ham mavjud
     bo'lsa va aniq mos kelmasa — qaysi bolaga ulanayotgani noaniq, rad etiladi."""
-    username = username.strip()
-    students = User.objects.filter(role=User.Role.STUDENT)
-    exact = students.filter(username=username).first()
-    if exact is not None:
-        return exact
-    loose = list(students.filter(username__iexact=username)[:2])
-    if len(loose) == 1:
-        return loose[0]
-    raise NotFound(_("Bunday o'quvchi topilmadi."))
+    student = find_by_username(User.objects.filter(role=User.Role.STUDENT), username)
+    if student is None:
+        raise NotFound(_("Bunday o'quvchi topilmadi."))
+    return student
 
 
 LINK_RETRY_AFTER = 24 * 3600  # rad etilgan so'rovni qayta yuborishgacha (soniya)
@@ -1018,7 +1023,7 @@ def username_availability(username: str) -> dict:
 
     from django.contrib.auth.validators import UnicodeUsernameValidator
 
-    username = (username or '').strip()
+    username = (username or '').strip().lower()  # saqlanadigan ko'rinishi
     if not username:
         raise ValidationError({'username': _('Login kiriting.')})
     valid = len(username) <= 150
@@ -1533,7 +1538,7 @@ class TwoFactorLinkBlocked(APIException):
 
 
 def _generate_unique_username(base: str) -> str:
-    base = (base or 'user')[:140]
+    base = (base or 'user')[:140].lower()
     candidate = base
     suffix = 1
     while User.objects.filter(username__iexact=candidate).exists():

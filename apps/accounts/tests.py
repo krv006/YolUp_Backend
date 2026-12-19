@@ -365,7 +365,8 @@ class LinkFlowTests(APITestCase):
 
     def test_ambiguous_case_variants_are_rejected_unless_exact(self):
         """`child1` bilan birga `CHILD1` ham bo'lsa, `Child1` qaysi biriga tegishli — noaniq."""
-        User.objects.create_user(username='CHILD1', password=PASSWORD, role=User.Role.STUDENT)
+        old = User.objects.create_user(username='tmp', password=PASSWORD, role=User.Role.STUDENT)
+        User.objects.filter(pk=old.pk).update(username='CHILD1')  # login kichik harfga o'tishidan oldingi hisob
         self._second_parent()
         self.assertEqual(
             self.client.post('/api/v1/auth/links/request/', {'username': 'Child1'}).status_code, 404,

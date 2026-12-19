@@ -841,12 +841,14 @@ def request_direct(*, student: User, teacher_ref: str, request=None) -> ChatRoom
     ota-ona — faqat farzandining o'qituvchilariga. Blocklangan bo'lsa qayta so'rov yuborsa yana PENDING bo'ladi.
     Spam deb belgilangan chatga qayta so'rov yuborib bo'lmaydi (faqat admin ochadi).
     """
+    from apps.accounts.services import find_by_username
+
     requester = student
     if requester.role not in (User.Role.STUDENT, User.Role.PARENT):
         raise PermissionDenied(_("Faqat o'quvchi yoki kuzatuvchi so'rov yuboradi."))
     teacher = User.objects.filter(role=User.Role.TEACHER, is_active=True)\
         .filter(pk=teacher_ref if _is_uuid(teacher_ref) else None).first() \
-        or User.objects.filter(role=User.Role.TEACHER, is_active=True, username=teacher_ref).first()
+        or find_by_username(User.objects.filter(role=User.Role.TEACHER, is_active=True), teacher_ref)
     if teacher is None:
         raise NotFound(_("O'qituvchi topilmadi."))
     if requester.role == User.Role.PARENT and teacher.pk not in contacts.children_teacher_ids(requester):

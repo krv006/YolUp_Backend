@@ -68,7 +68,7 @@ class SeedFakeTests(TestCase):
         before = self.snapshot()
 
         output = seed('--teacher', 'kamron', '--student', 'ali', '--parent', 'vali')
-        self.assertIn('Kamron', output)
+        self.assertIn('kamron', output)
         self.assertEqual(Course.objects.filter(teacher=teacher).count(), 4)
         seed('--clear', '--teacher', 'Kamron')
 

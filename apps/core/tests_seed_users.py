@@ -18,7 +18,7 @@ class SeedUsersTests(TestCase):
                     **{f'student{i}': User.Role.STUDENT for i in (1, 2, 3)},
                     **{f'parent{i}': User.Role.PARENT for i in (1, 2, 3)}}
         for username, role in expected.items():
-            user = User.objects.get(username=username)
+            user = User.objects.get(username=username.lower())
             self.assertEqual(user.role, role, username)
             self.assertTrue(user.check_password('1'), username)
             self.assertTrue(user.is_active and user.is_approved, username)

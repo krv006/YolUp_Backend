@@ -453,7 +453,9 @@ def _get_course(course_id) -> Course:
 
 def _resolve_student_ref(student_ref: str) -> User:
     """O'quvchini login yoki taklif kodi bo'yicha topadi (o'qituvchi biriktirishi uchun)."""
-    student = User.objects.filter(role=User.Role.STUDENT, username=student_ref).first()
+    from apps.accounts.services import find_by_username
+
+    student = find_by_username(User.objects.filter(role=User.Role.STUDENT), student_ref)
     if student is None:
         student = User.objects.filter(role=User.Role.STUDENT, invite_code=student_ref.upper()).first()
     if student is None:

@@ -3,7 +3,7 @@ import string
 import uuid
 
 from django.conf import settings
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
 from django.db.models import (
     CASCADE,
     BooleanField,
@@ -37,7 +37,24 @@ def generate_invite_code() -> str:
     return 'FK-' + ''.join(secrets.choice(alphabet) for _ in range(4))
 
 
+class UserManager(DjangoUserManager):
+    use_in_migrations = False
+
+    def get_by_natural_key(self, username):
+        """Loginlar kichik harfda saqlanadi: `/admin/` ga `Kamron` deb yozilsa ham `kamron` topiladi. Harfi bilan farq qiladigan
+        bir nechta eski login bo'lsa taxmin qilinmaydi — faqat aniq yozilgani."""
+        try:
+            return super().get_by_natural_key(username)
+        except self.model.DoesNotExist:
+            matches = list(self.filter(username__iexact=username)[:2])
+            if len(matches) != 1:
+                raise
+            return matches[0]
+
+
 class User(AbstractUser):
+    objects = UserManager()
+
     class Role(TextChoices):
         SUPER_ADMIN = 'super_admin', 'Super Admin'
         ADMIN = 'admin', 'Admin'
@@ -124,7 +141,23 @@ class User(AbstractUser):
     created_at = DateTimeField(auto_now_add=True)
     updated_at = DateTimeField(auto_now=True)
 
+    @classmethod
+    def normalize_username(cls, username):
+        username = super().normalize_username(username)
+        return username.lower() if isinstance(username, str) else username
+
+    def _lowercase_username(self) -> None:
+        """Login HAR DOIM kichik harfda (2026-12-19). Faqat harfi bilan farq qiladigan eski juftlikda (`Kamron` va `kamron` — ikki xil
+        odam) kattasi o'z holicha qoladi: aks holda uning profili umuman saqlanmasdi."""
+        lowered = self.normalize_username(self.username)
+        if lowered == self.username:
+            return
+        if self._state.adding or not User.objects.filter(username=lowered).exclude(pk=self.pk).exists():
+            self.username = lowered
+
     def save(self, *args, **kwargs):
+        if kwargs.get('update_fields') is None or 'username' in kwargs['update_fields']:
+            self._lowercase_username()
         # 2026-11-10: telefon HAR DOIM `+998XXXXXXXXX` ko'rinishida saqlanadi (frontend "901234567",
         # "+998 90 123 45 67" kabi turlicha yuborgan, shuning uchun bitta odamning rol-akkauntlari
         # bir-biriga bog'lanmay, akkaunt almashtirish ishlamay qolgan edi). Noto'g'ri raqam o'zgarishsiz qoladi.
