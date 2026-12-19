@@ -27,6 +27,8 @@ Server -> client:
     {"type": "reaction", "room": "...", "message_id": "...", "emoji": "...", "user_id": "...",
         "added": true, "count": 2} — reaksiya qo'shildi/olindi (`reacted`ni o'z user_id'ingiz bo'yicha yangilang)
     {"type": "room_updated", "room": "...", "announcement_only": true}
+    {"type": "removed"} — xonadan chiqarildingiz; {"type": "removed", "reason": "room_deleted", "room": "..."} — xona
+        o'chirildi. Ikkalasidan keyin ulanish 4403 bilan yopiladi
 """
 import logging
 
@@ -180,6 +182,11 @@ class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJs
         if event['user_id'] != str(self.scope['user'].id):
             return
         await self.send_json({'type': 'removed'})
+        await self.close(code=4403)
+
+    async def chat_room_deleted(self, event):
+        """Xona butunlay o'chirildi (kurs, klub yoki kanal) — hamma ulanish yopiladi."""
+        await self.send_json({'type': 'removed', 'reason': 'room_deleted', 'room': event['room']})
         await self.close(code=4403)
 
     # ── sync DB yordamchilari ──

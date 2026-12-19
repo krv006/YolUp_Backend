@@ -108,7 +108,13 @@ def update_club(*, teacher: User, club_id, title=None, description=None, request
 def delete_club(*, teacher: User, club_id, request=None) -> None:
     club = _own_club(teacher, club_id)
     audit.record(action='club.delete', actor=teacher, target=club, request=request)
-    club.delete()  # SoftDeleteModel
+    from apps.chat.models import ChatRoom
+    from apps.chat.realtime import announce_room_deleted
+
+    room = ChatRoom.objects.filter(kind=ChatRoom.Kind.COURSE, course=club).first()
+    if room is not None:
+        announce_room_deleted(room)
+    club.delete()  # SoftDeleteModel: xabarlar saqlanadi, lekin chat hech kimga ko'rinmaydi (chat/selectors.py)
 
 
 @transaction.atomic

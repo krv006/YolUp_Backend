@@ -806,6 +806,8 @@ def delete_course(*, teacher: User, course: Course, request=None) -> None:
     from apps.chat.models import ChatRoom
     room = ChatRoom.objects.filter(kind=ChatRoom.Kind.COURSE, course=course).first()
     if room is not None:
+        from apps.chat import realtime as chat_realtime
+        chat_realtime.announce_room_deleted(room)  # a'zolik o'chirilishidan oldin
         for msg in room.messages.exclude(file=''):
             msg.file.delete(save=False)
         room.delete()

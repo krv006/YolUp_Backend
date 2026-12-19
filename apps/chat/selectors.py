@@ -49,7 +49,7 @@ def rooms_for(user: User):
     return (
         ChatRoom.objects
         .filter(
-            Q(kind=ChatRoom.Kind.COURSE)
+            Q(kind=ChatRoom.Kind.COURSE, course__is_deleted=False)
             & (Q(course__teacher=user) | Q(course_id__in=approved_courses))
             | Q(kind=ChatRoom.Kind.DIRECT) & (Q(teacher=user) | Q(student=user))
             | Q(kind=ChatRoom.Kind.CHANNEL) & (Q(teacher=user) | Q(members__user=user))
@@ -69,6 +69,8 @@ def can_read(user: User, room: ChatRoom) -> bool:
         if user.id not in memo:
             memo[user.id] = RoomMember.objects.filter(room=room, user=user).exists()
         return memo[user.id]
+    if room.course.is_deleted:
+        return False  # o'chirilgan klub: xona bazada qoladi, lekin hech kimga ochilmaydi
     if room.course.teacher_id == user.id:
         return True
     # Ro'yxatda bitta xona uchun can_write/capabilities/can_pin shuni qayta-qayta so'raydi — natijani xona ob'ektida eslab qolamiz

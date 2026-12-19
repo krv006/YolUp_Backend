@@ -127,6 +127,36 @@ def broadcast_direct_room(room, reason: str, request=None) -> None:
             logger.exception('chat_room broadcast failed (%s)', reason)
 
 
+def announce_room_deleted(room) -> None:
+    """Xona (kurs/klub guruhi yoki kanal) o'chirilyapti: tranzaksiya yakunlangach hamma a'zoga xabar beriladi, chat sahifani
+    yangilamasdan yo'qoladi. A'zolar o'chirilgach aniqlab bo'lmaydi, shuning uchun O'CHIRISHDAN OLDIN chaqiriladi.
+
+    - `ws/notifications/`: `{type:"chat_room_deleted", room, kind, course_id}` — chat (va guruhlar) ro'yxatidan olib tashlash uchun;
+    - ochiq `ws/chat/<id>/`: `{type:"removed", reason:"room_deleted", room}`, keyin `4403` bilan yopiladi."""
+    from django.db import transaction
+
+    from . import selectors
+
+    room_id, kind = str(room.id), room.kind
+    course_id = str(room.course_id) if room.course_id else None
+    user_ids = {str(i) for i in selectors.member_ids(room)}
+    transaction.on_commit(lambda: _broadcast_room_deleted(room_id, kind, course_id, user_ids))
+
+
+def _broadcast_room_deleted(room_id: str, kind: str, course_id, user_ids: set) -> None:
+    from channels.layers import get_channel_layer
+
+    from .consumers import group_name
+
+    layer = get_channel_layer()
+    if layer is None:
+        return
+    event = {'type': 'chat_room_deleted', 'room': room_id, 'kind': kind, 'course_id': course_id}
+    for user_id in user_ids:
+        _group_send(layer, notice_group(user_id), {'type': 'chat.signal', 'event': event})
+    _group_send(layer, group_name(room_id), {'type': 'chat.room_deleted', 'room': room_id})
+
+
 def broadcast_events(room_id, *events: dict) -> None:
     """Bir o'zgarish uchun bir nechta hodisa (eski nom + yangi `{type, payload}` shakli)."""
     for event in events:

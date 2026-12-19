@@ -13,7 +13,7 @@ from apps.accounts.models import ParentChildLink, User
 from apps.core import audit
 from apps.lessons.models import Course, Enrollment
 
-from . import contacts, services
+from . import contacts, realtime, services
 from .models import ChannelCourse, ChatRoom, RoomMember
 
 MAX_TITLE = 200
@@ -169,6 +169,7 @@ def update_channel(*, teacher: User, room_id, title=None, description=None, requ
 def delete_channel(*, teacher: User, room_id, request=None) -> None:
     room = _own_channel(teacher, room_id)
     audit.record(action='chat.channel_delete', actor=teacher, target=room, request=request)
+    realtime.announce_room_deleted(room)
     room.delete()
 
 
