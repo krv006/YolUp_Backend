@@ -22,6 +22,19 @@ def clean_phone(value: str) -> str:
     return value
 
 
+class UsernameFreeValidator(UniqueValidator):
+    """`Kamron` bor bo'lsa `kamron` ham band: kirishda harf kattaligi farq qilmaydi. Profilni o'z loginini o'zgartirmay saqlash
+    esa doim o'tadi (faqat harfi bilan farq qiladigan eski loginlar bo'lishi mumkin)."""
+
+    def __init__(self):
+        super().__init__(queryset=User.objects.all(), message=_('Bu login band.'), lookup='iexact')
+
+    def __call__(self, value, serializer_field):
+        instance = getattr(serializer_field.parent, 'instance', None)
+        if getattr(instance, 'username', None) != value:
+            super().__call__(value, serializer_field)
+
+
 def username_validators():
     """Band login uchun aniq, `username` kaliti ostidagi xabar (mobil ilova
     maydon xatosini shu kalit bo'yicha ko'rsatadi). Model maydonining
@@ -30,7 +43,7 @@ def username_validators():
         UnicodeUsernameValidator(),
         # Login email bilan adashmasligi uchun (kirishda `@` li yozuv email deb qaraladi). Eski loginlar o'zgarmaydi.
         RegexValidator(r'^[^@]*$', message=_("Loginda '@' belgisi bo'lmasin (email alohida maydonda yoziladi).")),
-        UniqueValidator(queryset=User.objects.all(), message=_('Bu login band.')),
+        UsernameFreeValidator(),
     ]
 
 

@@ -407,7 +407,7 @@ def _username_for(name: str) -> str:
     base = re.sub(r'[^a-z0-9]', '', name.lower().replace("'", '').replace('‘', '').replace('ʻ', ''))[:12] or 'teacher'
     for _try in range(30):
         candidate = f'{base}{secrets.randbelow(900) + 100}'
-        if not User.objects.filter(username=candidate).exists():
+        if not User.objects.filter(username__iexact=candidate).exists():
             return candidate
     return f'{base}{secrets.token_hex(3)}'
 

@@ -704,15 +704,35 @@ def canonical_login(identifier) -> str:
     return identifier.lower()
 
 
+def account_by_username(username, password) -> User | None:
+    """Login bo'yicha akkaunt, katta-kichik harfdan qat'i nazar (`Kamron` = `kamron`). Aniq yozilgani birinchi. Faqat harf kattaligi
+    bilan farq qiladigan bir nechta eski login bo'lsa — paroli mos kelgani (aynan bitta bo'lsa), aks holda `None`."""
+    username = (username or '').strip()
+    if not username:
+        return None
+    matches = list(User.objects.filter(username__iexact=username))
+    exact = next((u for u in matches if u.username == username), None)
+    if exact is not None or len(matches) < 2:
+        return exact or (matches[0] if matches else None)
+    matches = [u for u in matches if u.check_password(password or '')]
+    return matches[0] if len(matches) == 1 else None
+
+
 def resolve_login(identifier, password) -> str:
     """Kirishda `username` maydoniga login YOKI tasdiqlangan email yozish mumkin. Avval login bo'yicha qidiriladi (ichida `@` bor
     loginlar bor). Email bo'yicha: parol aynan bitta akkauntga mos kelsa — o'sha login; hech biriga mos kelmasa — o'zgarishsiz
     (odatiy "login yoki parol noto'g'ri"); bir nechtasiga mos kelsa (bitta odamning rol-akkauntlari) — login so'raladi."""
     identifier = (identifier or '').strip()
-    if '@' not in identifier or User.objects.filter(username=identifier).exists():
+    if '@' not in identifier:
+        account = account_by_username(identifier, password)
+        return account.username if account is not None else identifier
+    if User.objects.filter(username=identifier).exists():
         return identifier
     candidates = _accounts_by_email(identifier)
     if not candidates:
+        account = account_by_username(identifier, password)  # ichida `@` bor eski login, harfi boshqacha yozilgan
+        if account is not None:
+            return account.username
         User().set_password(password or '')  # noma'lum email ham xuddi shuncha vaqt ketsin (bor-yo'qligi javob vaqtidan bilinmasin)
     matches = [u for u in candidates if u.check_password(password or '')]
     if len(matches) == 1:
@@ -1516,7 +1536,7 @@ def _generate_unique_username(base: str) -> str:
     base = (base or 'user')[:140]
     candidate = base
     suffix = 1
-    while User.objects.filter(username=candidate).exists():
+    while User.objects.filter(username__iexact=candidate).exists():
         suffix += 1
         candidate = f'{base}{suffix}'
     return candidate
@@ -1687,7 +1707,7 @@ def link_account_with_password(*, current_user: User, username: str, password: s
         raise Throttled(wait=LINK_FAIL_WINDOW)
 
     username = (username or '').strip()
-    target = User.objects.filter(username=username).first() if username else None
+    target = account_by_username(username, password)
     if target is None or not target.is_active or not target.check_password(password or ''):
         cache.add(fail_key, 0, LINK_FAIL_WINDOW)
         try:
