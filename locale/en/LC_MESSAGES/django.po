@@ -919,3 +919,7 @@ msgstr "Only the sender of the file can change the download permission."
 #: apps/chat/services.py
 msgid "Bu xabarda fayl yo'q."
 msgstr "This message has no file."
+
+#: apps/accounts/services.py
+msgid "1 dan 20 gacha butun son kerak."
+msgstr "Enter a whole number from 1 to 20."

@@ -130,6 +130,15 @@ def direct_partner_ids(user_id) -> list:
     return list({str(other) for _room, *pair in rows for other in pair if other and str(other) != str(user_id)})
 
 
+def _observer_ids(user_id) -> set:
+    """Shu o'quvchini kuzatayotgan (tasdiqlangan) kuzatuvchilar."""
+    from apps.accounts.models import ParentChildLink
+
+    return {str(i) for i in ParentChildLink.objects.filter(
+        student_id=user_id, status=ParentChildLink.Status.APPROVED,
+    ).values_list('parent_id', flat=True)}
+
+
 def broadcast_presence(user_id, online: bool, last_seen_at=None) -> None:
     """1:1 suhbatdoshlarga `{"type": "presence", ...}` — sarlavhadagi "onlayn" / "oxirgi faollik" darhol yangilanadi.
     Ikki yo'l bilan: suhbatdoshning `ws/notifications/` ulanishiga va o'sha 1:1 xonaning `ws/chat/<room_id>/` ulanishiga
@@ -144,10 +153,11 @@ def broadcast_presence(user_id, online: bool, last_seen_at=None) -> None:
         from .consumers import group_name as room_group_name
 
         layer = get_channel_layer()
-        rooms = _direct_rooms(user_id) if layer is not None else []
-        if not rooms:
+        if layer is None:
             return
+        rooms = _direct_rooms(user_id)
         partners = {str(other) for _room, *pair in rooms for other in pair if other and str(other) != str(user_id)}
+        partners |= _observer_ids(user_id)  # kuzatuvchi farzandi bilan chati bo'lmasa ham uning holatini ko'rib turadi
         event = {
             'type': 'presence', 'user_id': str(user_id), 'is_online': online,
             'last_seen_at': DateTimeField().to_representation(last_seen_at) if last_seen_at else None,
@@ -178,16 +188,34 @@ def online_ids(user_ids) -> set:
 SEEN_THROTTLE = 120  # soniya: oxirgi faollik bazaga ko'pi bilan 2 daqiqada bir yoziladi
 
 
-def touch_last_seen(user_id, force: bool = False) -> None:
-    """`User.last_seen_at` ni yangilaydi (har so'rovda emas — cache bilan cheklangan). `force` — chat ulanishi yopilganda."""
+def touch_last_seen(user_id, force: bool = False) -> bool:
+    """`User.last_seen_at` ni yangilaydi (har so'rovda emas — cache bilan cheklangan). `force` — chat ulanishi yopilganda.
+    Qaytaradi: bazaga yozildimi."""
     from apps.accounts.models import User
 
     try:
         fresh = cache.add(f'chat:seen:{user_id}', 1, SEEN_THROTTLE)
     except Exception:  # noqa: BLE001 — cache ishlamasa so'rov to'xtamasin
+        return False
+    if not (fresh or force):
+        return False
+    User.objects.filter(pk=user_id).update(last_seen_at=timezone.now())
+    return True
+
+
+def touch_from_request(user_id) -> None:
+    """HTTP so'rovdagi faollik (2026-12-20). WebSocket'i ochiq bo'lmagan foydalanuvchining (masalan kuzatuvchi ilovasi) vaqti bazada
+    yangilanar, lekin suhbatdoshining ochiq sarlavhasida eski vaqt qolardi. Endi yangi vaqt unga ham yuboriladi. Ulanishi ochiq
+    bo'lsa shart emas: u baribir onlayn ko'rinadi."""
+    if not touch_last_seen(user_id):
         return
-    if fresh or force:
-        User.objects.filter(pk=user_id).update(last_seen_at=timezone.now())
+    from apps.core import background
+
+    try:
+        if not online_ids([user_id]):
+            background.run(broadcast_presence, user_id, False, timezone.now())
+    except Exception:  # noqa: BLE001 — onlayn belgisi so'rovni buzmasin
+        logging.getLogger('apps').warning('presence xabari yuborilmadi (user %s)', user_id, exc_info=True)
 
 
 PRESENCE_STATES = ('active', 'away')

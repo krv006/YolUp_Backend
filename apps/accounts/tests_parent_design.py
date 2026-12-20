@@ -48,6 +48,10 @@ class LinkListExtrasTests(APITestCase):
         return (response.json().get('results') or response.json())[0]
 
     def test_parent_sees_grade_course_count_and_online_state(self):
+        from apps.chat import presence
+
+        presence.mark_online(self.student.pk, 'a')  # onlayn — ochiq ulanish bor (chat bilan bir xil qoida, 2026-12-20)
+        self.addCleanup(presence.mark_offline, self.student.pk, 'a')
         User.objects.filter(pk=self.student.pk).update(last_seen_at=timezone.now())
         row = self.row(self.parent)
         self.assertEqual(row['grade'], '7-sinf')

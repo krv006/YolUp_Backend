@@ -787,6 +787,16 @@ class LinkUnlinkView(APIView):
     delete = post
 
 
+class LinkDetailView(LinkUnlinkView):
+    """`PATCH /auth/links/<id>/ {focus_alert_after}` — farzand darsdan necha marta chiqqanda xabar kelsin (1-20, standart 3).
+    `DELETE` — bog'lanishni uzish (yuqoridagi bilan bir xil)."""
+
+    def patch(self, request, pk):
+        link = services.set_focus_alert_after(
+            parent=request.user, link_id=pk, value=request.data.get('focus_alert_after'), request=request)
+        return Response(LinkSerializer(link, context={'request': request}).data)
+
+
 class UsernameAvailableView(APIView):
     """GET /auth/username-available/?username=... -> `{available, valid, suggestions: [...]}` (takliflar serverda bo'shligi
     tekshirilgan). Bola hisobini yaratishda yozish paytida tekshiruv uchun; faqat tizimga kirganlarga."""

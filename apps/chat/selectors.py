@@ -88,6 +88,8 @@ def can_write(user: User, room: ChatRoom) -> bool:
     if room.kind == ChatRoom.Kind.DIRECT:
         if room.direct_status != ChatRoom.DirectStatus.ACTIVE:
             return False
+        if contacts.is_family(room):  # ota-ona va farzand: faqat bog'lanish tasdiqlangan paytda
+            return (room.student_id if user.id == room.teacher_id else room.teacher_id) in contacts.family_ids(user)
         if user.id == room.teacher_id or user.role != User.Role.PARENT:
             return True
         # Kuzatuvchi: farzandining o'qituvchisiga yoki o'ziga yozgan o'qituvchiga. Bog'lanish bekor qilinsa yoki farzand guruhdan

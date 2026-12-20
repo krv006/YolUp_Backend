@@ -200,6 +200,8 @@ class ParentChildLink(TimeStampedUUIDModel):
     responded_at = DateTimeField(null=True, blank=True)
     # Ota-ona o'quvchiga oxirgi marta eslatma yuborgan payt (sutkasiga 1 marta: services.remind_link)
     reminded_at = DateTimeField(null=True, blank=True)
+    # Farzandi bitta darsdan necha marta chiqqanda kuzatuvchiga xabar borsin (2026-12-20) — kuzatuvchi o'zi tanlaydi
+    focus_alert_after = PositiveSmallIntegerField(default=3, db_default=3)
 
     class Meta:
         ordering = ['-created_at']

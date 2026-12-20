@@ -153,7 +153,8 @@ class PeopleSearchRulesTests(BaseChatRules):
         self.assertEqual(by_name['c_t']['can_message'], 'request')
         self.assertEqual(by_name['c_t2']['can_message'], 'request')
         self.assertEqual(by_name['c_s2']['can_message'], 'none')
-        self.assertEqual(by_name['c_p']['can_message'], 'none')
+        self.assertEqual(by_name['c_p']['can_message'], 'write')  # o'z kuzatuvchisi (2026-12-20)
+        self.assertEqual(by_name['c_p2']['can_message'], 'none')
         # o'qituvchi begona ota-onani ham `@` bilan topadi va yoza oladi (2026-12-19)
         rows = {r['username']: r for r in self.search(self.teacher, '@c_p')}
         self.assertEqual(set(rows), {'c_p', 'c_p2'})

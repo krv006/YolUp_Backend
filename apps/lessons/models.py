@@ -292,14 +292,15 @@ class FocusEvent(TimeStampedUUIDModel):
 
 
 class FocusAlert(TimeStampedUUIDModel):
-    """O'quvchi darsdan FOCUS_PARENT_ALERT_THRESHOLD martadan ko'p chiqqanda bir
-    marta yaratiladi — ota-ona paneliga ko'rinadigan signal (EPAM imtihon uslubi:
+    """O'quvchi darsdan belgilangan martadan ko'p chiqqanda (kuzatuvchi tanlagan `ParentChildLink.focus_alert_after`,
+    kuzatuvchi bo'lmasa FOCUS_PARENT_ALERT_THRESHOLD) bir marta yaratiladi — ota-ona paneliga ko'rinadigan signal (EPAM imtihon uslubi:
     1-2 marta ogohlantirish, uchinchisida ota-onaga xabar boradi).
     """
 
     lesson = ForeignKey('lessons.Lesson', CASCADE, related_name='focus_alerts')
     student = ForeignKey(settings.AUTH_USER_MODEL, CASCADE, related_name='focus_alerts')
     exit_count = PositiveIntegerField()
+    notified_parents = JSONField(default=list, blank=True)  # shu dars bo'yicha xabar olgan kuzatuvchilar (har biriga bir marta)
 
     class Meta:
         ordering = ['-created_at']

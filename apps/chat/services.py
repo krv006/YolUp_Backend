@@ -914,9 +914,11 @@ def request_direct(*, student: User, teacher_ref: str, request=None) -> ChatRoom
 def open_direct(*, teacher: User, user_id, request=None) -> ChatRoom:
     """O'qituvchi istalgan o'quvchi, kuzatuvchi yoki boshqa o'qituvchi bilan so'rovsiz chat ochadi: mavjud xonani
     qaytaradi yoki darhol ACTIVE xona yaratadi (kutayotgan/bloklangan xonani ham ACTIVE qiladi — qaror o'qituvchiniki).
-    Spam deb belgilangan chatni faqat admin ochadi."""
-    if teacher.role != User.Role.TEACHER:
-        raise PermissionDenied(_("Faqat o'qituvchi shu amalni bajara oladi."))
+    Spam deb belgilangan chatni faqat admin ochadi.
+
+    Ota-ona farzandi va farzandining o'qituvchisi bilan, o'quvchi esa o'z kuzatuvchisi bilan ham ochadi (2026-12-20)"""
+    if teacher.role not in (User.Role.TEACHER, User.Role.PARENT, User.Role.STUDENT):
+        raise PermissionDenied(_("Bu foydalanuvchiga yozib bo'lmaydi."))
     other = User.objects.filter(pk=user_id if _is_uuid(user_id) else None, is_active=True).first()
     if other is None:
         raise NotFound(_('Foydalanuvchi topilmadi.'))
@@ -931,11 +933,16 @@ def open_direct(*, teacher: User, user_id, request=None) -> ChatRoom:
         raise PermissionDenied(_("Bu foydalanuvchiga yozib bo'lmaydi."))
     created = False
     if room is None:
+        # xonaning `teacher` tomoni: o'qituvchi, oila suhbatida — ota-ona
+        owner, member = teacher, other
+        if teacher.role != User.Role.TEACHER and (other.role == User.Role.TEACHER or teacher.role == User.Role.STUDENT):
+            owner, member = other, teacher
         room, created = ChatRoom.objects.get_or_create(
-            kind=ChatRoom.Kind.DIRECT, teacher=teacher, student=other,
+            kind=ChatRoom.Kind.DIRECT, teacher=owner, student=member,
             defaults={'direct_status': ChatRoom.DirectStatus.ACTIVE},
         )
-    changed = _activate_direct(room) or created
+    # yopiq chatni qayta ochish — faqat o'qituvchining qarori
+    changed = (teacher.role == User.Role.TEACHER and _activate_direct(room)) or created
     audit.record(action='chat.direct_open', actor=teacher, target=room, request=request)
     if changed:
         transaction.on_commit(lambda: realtime.broadcast_direct_room(room, 'direct_open', request))
@@ -959,7 +966,7 @@ def respond_direct(*, teacher: User, room_id, action: str, request=None) -> Chat
     """
     room = _get_room(room_id)
     # ikki o'qituvchi suhbatida ikkala tomon ham bloklay oladi
-    mine = room.teacher_id == teacher.id or (room.student_id == teacher.id and teacher.role == User.Role.TEACHER)
+    mine = (room.teacher_id == teacher.id and not contacts.is_family(room)) or (room.student_id == teacher.id and teacher.role == User.Role.TEACHER)
     if room.kind != ChatRoom.Kind.DIRECT or not mine:
         raise PermissionDenied(_("Bu so'rov sizga tegishli emas."))
     if room.direct_status == ChatRoom.DirectStatus.SPAM:

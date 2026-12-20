@@ -357,9 +357,6 @@ class PasswordChangeSerializer(serializers.Serializer):
     new_password = serializers.CharField(write_only=True)
 
 
-ONLINE_WINDOW_SECONDS = 300
-
-
 class LinkSerializer(serializers.ModelSerializer):
     """Bog'lanish + farzand haqida qisqa ma'lumot. `last_seen_at` / `is_online` faqat TASDIQLANGAN bog'lanishda (so'rov
     kutilayotganda ota-ona o'quvchining onlayn holatini ko'rmaydi); `expires_at` — faqat PENDING so'rovda."""
@@ -372,12 +369,13 @@ class LinkSerializer(serializers.ModelSerializer):
     is_online = serializers.SerializerMethodField()
     expires_at = serializers.DateTimeField(read_only=True)
     reminded_at = serializers.DateTimeField(read_only=True)
+    focus_alert_after = serializers.SerializerMethodField()
 
     class Meta:
         model = ParentChildLink
         fields = [
             'id', 'parent', 'student', 'status', 'created_at', 'responded_at', 'grade', 'courses_count',
-            'last_seen_at', 'is_online', 'expires_at', 'reminded_at',
+            'last_seen_at', 'is_online', 'expires_at', 'reminded_at', 'focus_alert_after',
         ]
 
     def get_grade(self, obj) -> str:
@@ -393,6 +391,11 @@ class LinkSerializer(serializers.ModelSerializer):
 
         return Enrollment.objects.filter(student_id=obj.student_id, status=Enrollment.Status.APPROVED).count()
 
+    def get_focus_alert_after(self, obj) -> int | None:
+        """Necha marta darsdan chiqqanda xabar kelishi — kuzatuvchining o'z sozlamasi, boshqalarga `null`."""
+        request = self.context.get('request')
+        return obj.focus_alert_after if request is not None and request.user.pk == obj.parent_id else None
+
     def get_last_seen_at(self, obj):
         if obj.status != ParentChildLink.Status.APPROVED or self.context.get('request') is None:
             return None
@@ -404,12 +407,9 @@ class LinkSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         if obj.status != ParentChildLink.Status.APPROVED or request is None or request.user.pk != obj.parent_id:
             return None  # faqat tasdiqlangan bog'lanishdagi ota-onaga ko'rinadi
-        seen = obj.student.last_seen_at
-        if seen is None:
-            return False
-        from django.utils import timezone
+        from apps.chat import presence
 
-        return (timezone.now() - seen).total_seconds() <= ONLINE_WINDOW_SECONDS
+        return bool(presence.online_ids([obj.student_id]))  # chat sarlavhasi va `presence` hodisasi bilan bir xil qoida
 
 
 class LinkRequestSerializer(serializers.Serializer):

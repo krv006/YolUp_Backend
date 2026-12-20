@@ -16,5 +16,5 @@ class SessionJWTAuthentication(JWTAuthentication):
             raise InvalidToken('Seans yopilgan.')
         from apps.chat import presence
 
-        presence.touch_last_seen(user.id)  # chat a'zolari ro'yxatidagi "oxirgi faollik"
+        presence.touch_from_request(user.id)  # chat a'zolari ro'yxatidagi "oxirgi faollik"
         return result

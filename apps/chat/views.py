@@ -385,7 +385,8 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['post'], url_path='direct/open')
     def direct_open(self, request):
-        """O'qituvchi -> istalgan o'quvchi, kuzatuvchi yoki o'qituvchi: so'rovsiz chat (mavjud xonani qaytaradi yoki ACTIVE yaratadi)."""
+        """So'rovsiz chat (mavjud xonani qaytaradi yoki ACTIVE yaratadi): o'qituvchi -> istalgan o'quvchi, kuzatuvchi yoki o'qituvchi;
+        kuzatuvchi -> farzandi va uning o'qituvchilari; o'quvchi -> o'z kuzatuvchisi."""
         room = services.open_direct(teacher=request.user, user_id=request.data.get('user_id'), request=request)
         return Response(ChatRoomSerializer(room, context={'request': request}).data)
 
@@ -423,13 +424,17 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False)
     def teachers(self, request):
-        """O'quvchining o'qituvchilari (ota-onaning — farzandlarining o'qituvchilari) — yangi direct so'rov yuborish ro'yxati uchun."""
+        """O'quvchining o'qituvchilari (ota-onaning — farzandlarining o'qituvchilari) — yangi direct so'rov yuborish ro'yxati uchun.
+        Ota-ona `?child=<id>` bilan bitta farzandining o'qituvchilarini oladi."""
         from apps.accounts.models import User
         from apps.accounts.serializers import UserSerializer
         from apps.lessons.models import Enrollment
 
         if request.user.role == User.Role.PARENT:
-            teacher_ids = contacts.children_teacher_ids(request.user)
+            child = request.query_params.get('child') or None
+            if child is not None and not services._is_uuid(child):
+                raise ValidationError({'child': _("O'quvchi ID noto'g'ri.")})
+            teacher_ids = contacts.children_teacher_ids(request.user, child)
         else:
             teacher_ids = Enrollment.objects.filter(
                 student=request.user, status=Enrollment.Status.APPROVED,

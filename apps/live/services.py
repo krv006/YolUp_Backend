@@ -10,6 +10,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -17,7 +18,7 @@ from livekit.api import AccessToken, LiveKitAPI, ServerError, ServerErrorCode, U
 from livekit.protocol.models import ParticipantPermission, TrackSource
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
-from apps.accounts.models import User
+from apps.accounts.models import ParentChildLink, User
 from apps.core import audit
 from apps.lessons import services as lesson_services
 from apps.lessons.models import AttentionCheck, Enrollment, FocusAlert, FocusEvent, Lesson, LessonBan
@@ -426,6 +427,34 @@ def answer_attention(*, user: User, check_id) -> AttentionCheck:
 
 # ── Anti-cheat: fokus jurnali ──────────────────────────────────────────────
 
+def _notify_focus_parents(lesson: Lesson, student: User, parents: list, exit_count: int) -> None:
+    """Chegarasi to'lgan kuzatuvchilarga `focus.alert` bildirishnomasi — har biriga bitta dars uchun bir marta. `analytics` roziligi
+    o'chiq bo'lsa yuborilmaydi (davomat xabarlari bilan bir xil qoida). Xato o'quvchining so'rovini to'xtatmaydi."""
+    from apps.accounts import consent
+    from apps.accounts.services import _display_name
+    from apps.notifications.services import send_event
+
+    try:
+        if not parents or consent.is_denied(student, 'analytics'):
+            return
+        with transaction.atomic():
+            alert = FocusAlert.objects.select_for_update().get(lesson=lesson, student=student)
+            due = [p for p in parents if str(p.pk) not in alert.notified_parents]
+            if not due:
+                return
+            alert.notified_parents = [*alert.notified_parents, *(str(p.pk) for p in due)]
+            alert.save(update_fields=['notified_parents', 'updated_at'])
+            name = _display_name(student)
+            send_event(
+                sender=student, recipients=due, kind='focus.alert', link_type='lesson', link_id=str(lesson.pk),
+                description=f'{name} darsdan {exit_count} marta chiqib ketdi · {lesson.course.title}',
+                data={'student_id': str(student.pk), 'lesson_id': str(lesson.pk), 'course_id': str(lesson.course_id),
+                      'course_title': lesson.course.title, 'name': name, 'exit_count': exit_count},
+            )
+    except Exception:  # noqa: BLE001
+        logging.getLogger('apps').exception('focus.alert bildirishnomasi yuborilmadi')
+
+
 def record_focus(*, user: User, lesson_id, kind: str) -> dict:
     """Chiqib-kirishni yozadi. 'exit' bo'lsa shu darsdagi jami chiqishlar soni va
     ogohlantirish darajasini qaytaradi: threshold'gacha — o'quvchining o'ziga
@@ -434,7 +463,7 @@ def record_focus(*, user: User, lesson_id, kind: str) -> dict:
     if kind not in FocusEvent.Kind.values:
         raise ValidationError({'kind': _('exit yoki return.')})
     try:
-        lesson = Lesson.objects.get(pk=lesson_id)
+        lesson = Lesson.objects.select_related('course').get(pk=lesson_id)
     except (Lesson.DoesNotExist, ValueError, TypeError):
         raise NotFound(_('Dars topilmadi.'))
     event = FocusEvent.objects.create(lesson=lesson, student=user, kind=kind)
@@ -458,13 +487,17 @@ def record_focus(*, user: User, lesson_id, kind: str) -> dict:
     exit_count = FocusEvent.objects.filter(
         lesson=lesson, student=user, kind=FocusEvent.Kind.EXIT,
     ).count()
-    threshold = settings.FOCUS_PARENT_ALERT_THRESHOLD
+    # Har kuzatuvchi o'z chegarasini tanlaydi (2026-12-20); o'quvchiga eng kichigi ko'rsatiladi
+    links = list(ParentChildLink.objects.filter(
+        student=user, status=ParentChildLink.Status.APPROVED, parent__is_active=True).select_related('parent'))
+    threshold = min((link.focus_alert_after for link in links), default=settings.FOCUS_PARENT_ALERT_THRESHOLD)
     parent_notified = exit_count >= threshold
     if parent_notified:
         # Faqat birinchi chegaradan oshgan safar yaratiladi — spam bo'lmasin
         FocusAlert.objects.get_or_create(
             lesson=lesson, student=user, defaults={'exit_count': exit_count},
         )
+        _notify_focus_parents(lesson, user, [link.parent for link in links if exit_count >= link.focus_alert_after], exit_count)
     return {
         'kind': event.kind, 'exit_count': exit_count,
         'threshold': threshold, 'parent_notified': parent_notified,

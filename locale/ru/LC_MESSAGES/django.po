@@ -919,3 +919,7 @@ msgstr "Изменить разрешение на скачивание може
 #: apps/chat/services.py
 msgid "Bu xabarda fayl yo'q."
 msgstr "В этом сообщении нет файла."
+
+#: apps/accounts/services.py
+msgid "1 dan 20 gacha butun son kerak."
+msgstr "Укажите целое число от 1 до 20."

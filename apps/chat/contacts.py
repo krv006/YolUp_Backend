@@ -4,11 +4,14 @@ Kelishilgan qoidalar:
   - O'qituvchi -> ISTALGAN o'quvchi, kuzatuvchi va (tasdiqlangan) o'qituvchi: so'rovsiz ("write", chat darhol ACTIVE) —
     2026-12-19 gacha faqat o'z o'quvchisi va uning ota-onasiga edi. Boshqa o'qituvchi bloklagan bo'lsa: "none".
   - O'quvchi -> ISTALGAN o'qituvchi: so'rov ("request"), o'qituvchi accept/block qiladi.
-  - Ota-ona -> farzandining o'qituvchilari: so'rov ("request"); unga o'zi yozgan o'qituvchiga javob: "write".
-  - Qolgan hamma juftliklar (o'quvchi<->o'quvchi, o'quvchi<->ota-ona, ...): "none".
+  - Ota-ona -> farzandining o'qituvchilari: so'rovsiz ("write", 2026-12-20); chat yopilgan yoki kutilayotgan bo'lsa "request".
+    Unga o'zi yozgan o'qituvchiga javob: "write".
+  - Ota-ona <-> tasdiqlangan farzandi: "write" ikkala tomonga (2026-12-20). Bog'lanish uzilsa yopiladi.
+  - Qolgan hamma juftliklar (o'quvchi<->o'quvchi, begona o'quvchi<->ota-ona, ...): "none".
   - Spam deb belgilangan chat ("spam" holati): har ikki tomon uchun "none" — faqat admin qayta ochadi.
 
 DIRECT xonada `teacher` — o'qituvchi, `student` — O'QITUVCHIDAN BOSHQA ishtirokchi (o'quvchi YOKI ota-ona):
+Ota-ona va farzand suhbatida `teacher` — ota-ona, `student` — farzand (`is_family`).
 Ikki o'qituvchi suhbatida `teacher` — chatni ochgani, `student` — ikkinchisi; xona doim `room_between` bilan qidiriladi.
 juftlik unique va mavjud kod (`rooms_for`, `member_ids`, `title_for`) o'zgarishsiz ishlaydi.
 """
@@ -29,11 +32,25 @@ def own_student_ids(teacher: User) -> set:
     )
 
 
-def children_teacher_ids(parent: User) -> set:
-    """Ota-onaning tasdiqlangan farzandlari o'qiydigan guruhlarning o'qituvchilari."""
+def family_ids(user: User) -> set:
+    """Ota-ona uchun tasdiqlangan farzandlari, o'quvchi uchun uni kuzatayotgan ota-onalari."""
+    links = ParentChildLink.objects.filter(status=ParentChildLink.Status.APPROVED)
+    if user.role == User.Role.PARENT:
+        return set(links.filter(parent=user).values_list('student_id', flat=True))
+    return set(links.filter(student=user).values_list('parent_id', flat=True))
+
+
+def is_family(room: ChatRoom) -> bool:
+    return room.kind == ChatRoom.Kind.DIRECT and room.teacher is not None and room.teacher.role == User.Role.PARENT
+
+
+def children_teacher_ids(parent: User, child_id=None) -> set:
+    """Ota-onaning tasdiqlangan farzandlari (yoki faqat `child_id`) o'qiydigan guruhlarning o'qituvchilari."""
     children = ParentChildLink.objects.filter(
         parent=parent, status=ParentChildLink.Status.APPROVED,
     ).values('student_id')
+    if child_id is not None:
+        children = children.filter(student_id=child_id)
     return set(
         Enrollment.objects.filter(student_id__in=children, status=Enrollment.Status.APPROVED)
         .values_list('course__teacher_id', flat=True)
@@ -60,8 +77,8 @@ def can_message(viewer: User, other: User, room: ChatRoom | None = None) -> str:
 
 def _context(viewer: User) -> dict:
     if viewer.role == User.Role.PARENT:
-        return {'teachers': children_teacher_ids(viewer)}
-    return {}
+        return {'teachers': children_teacher_ids(viewer), 'family': family_ids(viewer)}
+    return {'family': family_ids(viewer)} if viewer.role == User.Role.STUDENT else {}
 
 
 def _policy(viewer: User, other: User, room: ChatRoom | None, ctx: dict) -> str:
@@ -72,6 +89,8 @@ def _policy(viewer: User, other: User, room: ChatRoom | None, ctx: dict) -> str:
     if viewer.role == User.Role.TEACHER:
         known = other.role in (User.Role.STUDENT, User.Role.PARENT) or (other.role == User.Role.TEACHER and other.is_approved)
         return WRITE if known and not blocked_by_other(viewer, room) else NONE
+    if {viewer.role, other.role} == {User.Role.PARENT, User.Role.STUDENT}:
+        return WRITE if other.pk in ctx['family'] else NONE
     if other.role != User.Role.TEACHER:
         return NONE
     if viewer.role == User.Role.PARENT and other.pk not in ctx['teachers']:
@@ -81,7 +100,7 @@ def _policy(viewer: User, other: User, room: ChatRoom | None, ctx: dict) -> str:
         return NONE
     if room is not None and room.direct_status == ChatRoom.DirectStatus.ACTIVE:
         return WRITE
-    return REQUEST
+    return WRITE if room is None and viewer.role == User.Role.PARENT and other.is_approved else REQUEST
 
 
 def _rooms_for_people(viewer: User, people: list) -> dict:

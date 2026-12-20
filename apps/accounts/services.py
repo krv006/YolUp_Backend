@@ -1004,6 +1004,20 @@ def unlink_child(*, parent: User, link_id, request=None) -> None:
     link.delete()
 
 
+FOCUS_ALERT_MAX = 20
+
+
+def set_focus_alert_after(*, parent: User, link_id, value, request=None) -> ParentChildLink:
+    """Kuzatuvchi farzandi darsdan necha marta chiqqanda xabar olishini tanlaydi (1-20, standart 3)."""
+    if isinstance(value, bool) or not str(value).strip().isdecimal() or not 1 <= int(value) <= FOCUS_ALERT_MAX:
+        raise ValidationError({'focus_alert_after': _('1 dan 20 gacha butun son kerak.')})
+    link = _own_link(parent=parent, link_id=link_id)
+    link.focus_alert_after = int(value)
+    link.save(update_fields=['focus_alert_after', 'updated_at'])
+    audit.record(action='link.focus_alert_after', actor=parent, target=link, meta={'value': int(value)}, request=request)
+    return link
+
+
 def expire_link_requests(*, now=None) -> int:
     """Muddati o'tgan (LINK_REQUEST_TTL_DAYS) PENDING so'rovlarni o'chiradi. Qaytaradi: nechtasi."""
     from datetime import timedelta
