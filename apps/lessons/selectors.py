@@ -160,9 +160,10 @@ def lesson_numbers(course_id) -> dict:
     return {lesson_id: number for number, lesson_id in enumerate(ids, start=1)}
 
 
-def with_card_stats(qs: QuerySet[Lesson]) -> QuerySet[Lesson]:
+def with_card_stats(qs: QuerySet[Lesson], user: User) -> QuerySet[Lesson]:
     """Darslar ro'yxati kartalari uchun hisoblagichlarni BITTA so'rovda qo'shadi (har dars uchun alohida so'rov
-    ketmasligi uchun): o'quvchilar soni, qatnashganlar, hozir xonadagilar, seriya oxiri, biriktirilgan vazifa."""
+    ketmasligi uchun): o'quvchilar soni, qatnashganlar, hozir xonadagilar, seriya oxiri, `user` ga berilgan vazifa."""
+    from apps.homework import selectors as homework_selectors
     from apps.homework.models import Assignment
     from apps.quizzes.models import Quiz
 
@@ -196,7 +197,8 @@ def with_card_stats(qs: QuerySet[Lesson]) -> QuerySet[Lesson]:
             .annotate(started=Coalesce('video_started_at', 'audio_started_at', 'created_at')).values('started')[:1],
         ),
     ).prefetch_related(Prefetch(
-        'assignments', queryset=Assignment.objects.exclude(status=Assignment.Status.DRAFT).order_by('created_at'),
+        'assignments', queryset=homework_selectors.for_viewer(
+            Assignment.objects.exclude(status=Assignment.Status.DRAFT), user).order_by('created_at'),
         to_attr='card_assignments',
     ))
 

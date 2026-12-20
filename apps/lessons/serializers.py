@@ -315,12 +315,17 @@ class LessonSerializer(serializers.ModelSerializer):
         return value or 0
 
     def get_assignment(self, obj) -> dict | None:
-        """Darsga biriktirilgan (qoralama bo'lmagan) birinchi vazifa: `{id, title}`."""
+        """Darsga biriktirilgan (qoralama bo'lmagan, shu foydalanuvchiga berilgan) birinchi vazifa: `{id, title}`."""
         rows = getattr(obj, 'card_assignments', None)
         if rows is None:
             from apps.homework.models import Assignment
+            from apps.homework.selectors import for_viewer
 
-            rows = list(Assignment.objects.filter(lesson=obj).exclude(status=Assignment.Status.DRAFT).order_by('created_at')[:1])
+            qs = Assignment.objects.filter(lesson=obj).exclude(status=Assignment.Status.DRAFT)
+            request = self.context.get('request')
+            if request is not None and request.user.is_authenticated:
+                qs = for_viewer(qs, request.user)
+            rows = list(qs.order_by('created_at')[:1])
         return {'id': str(rows[0].id), 'title': rows[0].title} if rows else None
 
     def to_representation(self, instance):

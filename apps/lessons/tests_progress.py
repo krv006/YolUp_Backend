@@ -175,7 +175,7 @@ class ProgressTests(APITestCase):
             )
         client = client_for(self.teacher)
         client.get(self.url)  # isitish
-        with self.assertNumQueries(11):
+        with self.assertNumQueries(12):
             self.assertEqual(client.get(self.url).status_code, 200)
 
 

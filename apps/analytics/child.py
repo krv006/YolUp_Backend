@@ -20,6 +20,7 @@ from django.utils import timezone
 from apps.accounts import consent
 from apps.accounts.models import Consent, ParentChildLink, User
 from apps.homework.models import Assignment, Submission
+from apps.homework.selectors import for_students
 from apps.lessons.models import Attendance, Enrollment, Lesson
 
 SCALE = 10
@@ -113,16 +114,17 @@ def _assignments_in(student: User, start, end):
     """Davrda muddati tushgan faol vazifalar: [(id, due)] + topshirilganlar to'plami."""
     courses = Enrollment.objects.filter(student=student, status=Enrollment.Status.APPROVED).values('course_id')
     due_here = Q(due_at__gte=start, due_at__lt=end) | Q(due_at__isnull=True, created_at__gte=start, created_at__lt=end)
-    assignments = list(Assignment.objects.filter(course_id__in=courses, status=Assignment.Status.ACTIVE).filter(due_here).values_list('id', flat=True))
+    assignments = list(for_students(Assignment.objects.filter(
+        course_id__in=courses, status=Assignment.Status.ACTIVE), [student.pk]).filter(due_here).values_list('id', flat=True))
     submitted = set(Submission.objects.filter(student=student, assignment_id__in=assignments).values_list('assignment_id', flat=True))
     return assignments, submitted
 
 
 def _due_soon(student: User, now) -> int:
     courses = Enrollment.objects.filter(student=student, status=Enrollment.Status.APPROVED).values('course_id')
-    ids = list(Assignment.objects.filter(
+    ids = list(for_students(Assignment.objects.filter(
         course_id__in=courses, status=Assignment.Status.ACTIVE, due_at__gt=now, due_at__lte=now + timedelta(hours=DUE_SOON_HOURS),
-    ).values_list('id', flat=True))
+    ), [student.pk]).values_list('id', flat=True))
     if not ids:
         return 0
     return len(set(ids) - set(Submission.objects.filter(student=student, assignment_id__in=ids).values_list('assignment_id', flat=True)))

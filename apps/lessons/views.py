@@ -385,7 +385,7 @@ class LessonViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = selectors.lessons_for(self.request.user)
         if self.action in ('list', 'retrieve'):
-            qs = selectors.with_my_reminder(selectors.with_card_stats(qs), self.request.user)
+            qs = selectors.with_my_reminder(selectors.with_card_stats(qs, self.request.user), self.request.user)
             if self.request.user.role == 'student':
                 qs = selectors.with_student_marks(qs, self.request.user)
         return qs

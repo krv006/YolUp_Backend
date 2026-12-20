@@ -26,7 +26,7 @@ from apps.lessons.models import Course, Enrollment, Lesson
 
 from apps.quizzes import ai_usage, llm
 
-from . import ai_client, html_clean, images as hw_images, questions as hw_questions, rules
+from . import ai_client, html_clean, images as hw_images, questions as hw_questions, rules, selectors as hw_selectors
 from .models import Assignment, AssignmentFocusEvent, AssignmentImage, Submission, SubmissionFile
 
 logger = logging.getLogger('apps')
@@ -140,22 +140,6 @@ def _audience_students(a: Assignment):
     return students
 
 
-def _filter_audience(queryset, user: User):
-    """O'quvchi/ota-ona uchun: faqat ba'zi o'quvchilarga berilgan vazifalardan o'zi (yoki farzandi) kirmaganlarini olib tashlaydi."""
-    from django.db.models import Exists, OuterRef
-
-    through = Assignment.assigned_students.through
-    restricted = Exists(through.objects.filter(assignment=OuterRef('pk')))
-    if user.role == 'parent':
-        mine = Exists(through.objects.filter(
-            assignment=OuterRef('pk'), user__parent_links__parent=user,
-            user__parent_links__status=ParentChildLink.Status.APPROVED,
-        ))
-    else:
-        mine = Exists(through.objects.filter(assignment=OuterRef('pk'), user=user))
-    return queryset.filter(~restricted | mine)
-
-
 def _get_submission(submission_id) -> Submission:
     try:
         return Submission.objects.select_related(
@@ -181,8 +165,8 @@ def _ensure_visible(user: User, a: Assignment) -> None:
     """Qoralama vazifa faqat o'z o'qituvchisiga ko'rinadi; boshqalar uchun u yo'q."""
     if a.status in (Assignment.Status.DRAFT, Assignment.Status.BANK) and not _is_owner(a, user):
         raise NotFound(_('Topshiriq topilmadi.'))
-    if a.course_id and not _is_owner(a, user) and user.role == 'student' and not _in_audience(a, user):
-        raise NotFound(_('Topshiriq topilmadi.'))  # bu vazifa o'quvchiga berilmagan
+    if a.course_id and not _is_owner(a, user) and not hw_selectors.for_viewer(Assignment.objects.filter(pk=a.pk), user).exists():
+        raise NotFound(_('Topshiriq topilmadi.'))  # bu vazifa o'quvchiga (ota-onaning farzandiga) berilmagan
 
 
 def _bool(value, default=None):
@@ -849,11 +833,7 @@ def list_child_assignments(*, parent: User, student_id, course_id=None, status=N
     qs = Assignment.objects.filter(
         course__enrollments__student=child, course__enrollments__status=Enrollment.Status.APPROVED, status=Assignment.Status.ACTIVE,
     ).select_related('lesson', 'course').distinct().order_by('-created_at')
-    from django.db.models import Exists, OuterRef
-
-    through = Assignment.assigned_students.through  # farzandga berilmagan (faqat ba'zi o'quvchilarga) vazifalar ko'rinmaydi
-    qs = qs.filter(~Exists(through.objects.filter(assignment=OuterRef('pk'))) | Exists(
-        through.objects.filter(assignment=OuterRef('pk'), user=child)))
+    qs = hw_selectors.for_students(qs, [child.pk])  # farzandga berilmagan (faqat ba'zi o'quvchilarga) vazifalar ko'rinmaydi
     if course_id:
         qs = qs.filter(course_id=course_id)
     assignments = list(qs)
@@ -889,7 +869,8 @@ def remind_child(*, parent: User, assignment_id, student_id, request=None) -> di
 
     child = consent.approved_child(parent, student_id)
     assignment = _get_assignment(assignment_id)
-    if not _is_enrolled(child, assignment.course) or assignment.status != Assignment.Status.ACTIVE:
+    if (not _is_enrolled(child, assignment.course) or assignment.status != Assignment.Status.ACTIVE
+            or not _in_audience(assignment, child)):
         raise NotFound(_('Vazifa topilmadi.'))
     if Submission.objects.filter(assignment=assignment, student=child).exclude(status=Submission.Status.RESUBMIT_REQUESTED).exists():
         raise ValidationError({'detail': _("O'quvchi bu vazifani allaqachon topshirgan.")})
@@ -934,7 +915,7 @@ def _list_course_assignments(*, user: User, course: Course, status=None) -> list
     result = []
     queryset = course.assignments.select_related('lesson').all()
     if course.teacher_id != user.id:
-        queryset = _filter_audience(queryset.filter(status=Assignment.Status.ACTIVE), user)  # qoralamalar faqat o'qituvchiga
+        queryset = hw_selectors.for_viewer(queryset.filter(status=Assignment.Status.ACTIVE), user)  # qoralamalar faqat o'qituvchiga
     elif status in ('draft', 'active', 'published'):
         queryset = queryset.filter(status=_clean_status(status))
     for a in queryset:
@@ -2056,7 +2037,6 @@ def get_progress_report(*, user: User, student_id=None) -> dict:
     total_submitted = 0
     all_scores = []
     for course in courses:
-        assignments_count = Assignment.objects.filter(course=course).count()
         submissions = (
             Submission.objects.filter(assignment__course=course, student=student)
             .order_by('assignment_id', '-created_at')
@@ -2065,6 +2045,9 @@ def get_progress_report(*, user: User, student_id=None) -> dict:
         for sub in submissions:
             latest_by_assignment.setdefault(sub.assignment_id, sub)
         submitted_count = len(latest_by_assignment)
+        # Faqat o'quvchi ko'radigan vazifalar (qoralama va boshqalarga berilgani emas) + u allaqachon topshirganlari
+        visible = hw_selectors.for_students(Assignment.objects.filter(course=course, status=Assignment.Status.ACTIVE), [student.pk])
+        assignments_count = len(set(visible.values_list('id', flat=True)) | set(latest_by_assignment))
         done_scores = [
             s.overall_score for s in latest_by_assignment.values()
             if s.status == Submission.Status.DONE and s.overall_score is not None

@@ -18,6 +18,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from apps.accounts.models import User
 from apps.core import audit
 from apps.homework.models import Assignment, Submission
+from apps.homework.selectors import audience_map
 
 from . import attendance_summary
 from .models import Attendance, CoursePayment, Enrollment, Lesson
@@ -115,7 +116,11 @@ def _unpaid_months(joined: date, paid: dict, today: date) -> int:
 
 
 def _assignments(course) -> list:
-    return list(Assignment.objects.filter(course=course, status=Assignment.Status.ACTIVE).order_by('due_at', 'created_at'))
+    rows = list(Assignment.objects.filter(course=course, status=Assignment.Status.ACTIVE).order_by('due_at', 'created_at'))
+    audience = audience_map(rows)
+    for row in rows:
+        row.only_students = audience.get(row.pk)  # None — guruhdagi hammaga berilgan
+    return rows
 
 
 def _latest_submissions(assignments, student_ids) -> dict:
@@ -129,9 +134,13 @@ def _latest_submissions(assignments, student_ids) -> dict:
     return latest
 
 
-def _relevant(assignment, joined_at, submission) -> bool:
-    """O'quvchiga tegishli vazifa: qo'shilgandan keyingi yoki u allaqachon topshirgan."""
-    return submission is not None or (assignment.due_at or assignment.created_at) >= joined_at
+def _relevant(assignment, student_id, joined_at, submission) -> bool:
+    """O'quvchiga tegishli vazifa: unga berilgan va qo'shilgandan keyingi yoki u allaqachon topshirgan."""
+    if submission is not None:
+        return True
+    if assignment.only_students and student_id not in assignment.only_students:
+        return False
+    return (assignment.due_at or assignment.created_at) >= joined_at
 
 
 def _assignment_state(assignment, submission, now) -> str:
@@ -155,7 +164,7 @@ def _homework_summary(assignments, student_id, joined_at, latest, now) -> dict:
     scores = []
     for assignment in assignments:
         submission = latest.get((student_id, assignment.id))
-        if not _relevant(assignment, joined_at, submission):
+        if not _relevant(assignment, student_id, joined_at, submission):
             continue
         total += 1
         state = _assignment_state(assignment, submission, now)
@@ -268,7 +277,7 @@ def student_progress(*, course, viewer: User, student_id, range_key: str = 'all'
     homework = []
     for assignment in assignments:
         submission = latest.get((student.pk, assignment.id))
-        if not _relevant(assignment, joined_at, submission):
+        if not _relevant(assignment, student.pk, joined_at, submission):
             continue
         homework.append({
             'assignment_id': str(assignment.pk), 'title': assignment.title, 'due_at': assignment.due_at,
