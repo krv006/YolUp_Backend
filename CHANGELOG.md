@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-20 | O'quvchi bosh sahifasi: "Muddati yaqin vazifalar" kartasi va ichidagi ro'yxat bir xil bo'lishi; tanlangan o'quvchilarga berilgan vazifa hamma joyda bir xil | main | [ochish](changelog/2026-12-20-vazifa-karta-va-royxat-bir-xil.md) |
 | 2026-12-20 | Kuzatuvchi: farzandi va o'qituvchisiga chat, darsdan chiqish xabari chegarasi (`focus_alert_after`), real vaqtdagi oxirgi faollik | main | [ochish](changelog/2026-12-20-kuzatuvchi-chati-va-ogohlantirish.md) |
 | 2026-12-20 | Chatda fayl yuborayotganda "Yuklab olishga ruxsat" tanlovi (`allow_download`) | main | [ochish](changelog/2026-12-20-fayl-yuklab-olish-tanlovi.md) |
 | 2026-12-20 | Ekran ulashishda bitta ilovani (Telegram, Chrome) tanlash: frontend yo'riqnomasi | backend o'zgarmagan | [ochish](changelog/2026-12-20-ekran-ulashda-ilova-tanlash.md) |

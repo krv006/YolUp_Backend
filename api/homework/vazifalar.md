@@ -24,6 +24,8 @@ Javob maydonlari: `id, status, published, announce_in_chat, allow_late, ai_check
 
 - O'qituvchi ro'yxatida qo'shimcha: `submissions_count, students_count, submitted_count, pending_review_count, graded_count, student_ids`.
 - O'quvchida: `my_submission`, `can_submit` (ro'yxatda ham, bitta vazifada ham). `can_submit=false` bo'lsa topshirish tugmasini ko'rsatmang: vazifa topshirilgan va o'qituvchi qayta topshirishni so'ramagan.
+- Vazifa faqat ba'zi o'quvchilarga berilgan bo'lsa, boshqalarga (va ularning ota-onasiga) u hech qayerda ko'rinmaydi: ro'yxat, dars kartasidagi `assignment`, hisobot va sonlar. Bitta vazifa so'rovi `404` (2026-12-20).
+- "Muddati yaqin" uchun alohida endpoint yo'q: son ham, ro'yxat ham shu massivdan bir xil shart bilan olinadi (`can_submit` va `due_at` kelajakda).
 - Ota-onada: `student_id, my_submission, group_stats {average, rank, total}`.
 
 ## Baholash tamoyili
