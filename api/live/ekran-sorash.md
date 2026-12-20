@@ -50,7 +50,8 @@ Har ikki tomon ekranini `access.status` va `access.control` ga qarab yangilaydi.
 
 1. O'quvchiga oyna chiqaring: "Malika Karimova ekraningizni ko'rmoqchi". Tugmalar: "Rozi", "Rad etish". `control_requested: true` bo'lsa yana
    bitta aniq belgi: "Boshqarishga ham ruxsat beraman" (standart o'chiq).
-2. "Rozi": avval `accept/`, javob `active` bo'lgach `localParticipant.setScreenShareEnabled(true)`.
+2. "Rozi": avval `accept/`, javob `active` bo'lgach `localParticipant.setScreenShareEnabled(true, ...)`. Bitta ilovani tanlash
+   sozlamalari: [ekran-ulashda-ilova-tanlash.md](ekran-ulashda-ilova-tanlash.md).
 3. Brauzer/tizim qaysi ekranni ulashishni o'zi so'raydi, buni chetlab o'tib bo'lmaydi. Brauzerlarda bu oyna faqat tugma bosilganda
    ochiladi; `accept/` javobi kechiksa ochilmay qolishi mumkin, bunda "Ekranni ulashish" tugmasini ko'rsating.
 4. O'quvchi ulashishni bekor qilsa yoki to'xtatsa `stop/` ni chaqiring.

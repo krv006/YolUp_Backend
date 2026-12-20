@@ -8,6 +8,7 @@ Video aloqa LiveKit orqali: backend token va server manzilini beradi, mijoz Live
 | [diqqat-nazorati.md](diqqat-nazorati.md) | Diqqat nazorati. Diqqat tekshiruvi, oynadan chiqish hodisalari va o'qituvchi signallari. |
 | [media-sorovlari.md](media-sorovlari.md) | Mikrofon, kamera va ekran ruxsati. O'quvchi so'rov yuboradi, o'qituvchi ruxsat beradi yoki rad etadi. |
 | [ekran-sorash.md](ekran-sorash.md) | O'quvchi ekranini so'rash. Ko'rish va masofadan boshqarish, o'quvchi roziligi bilan. |
+| [ekran-ulashda-ilova-tanlash.md](ekran-ulashda-ilova-tanlash.md) | Ekran ulashishda ilova tanlash. Bitta oyna, tab yoki butun ekran (web, Android, iOS). |
 | [ommaviy-media-boshqaruvi.md](ommaviy-media-boshqaruvi.md) | Hammaning mikrofoni va kamerasini boshqarish. O'qituvchi uchun xona rejimi va ommaviy o'chirish. |
 | [bitta-oquvchini-ovozsiz-qilish.md](bitta-oquvchini-ovozsiz-qilish.md) | Bitta o'quvchini ovozsiz qilish. Bitta o'quvchining mikrofoni yoki kamerasini o'chirish. |
 | [taklif-va-chetlatish.md](taklif-va-chetlatish.md) | Darsga taklif va chetlatish. O'quvchini darsga chaqirish, chetlatish va qaytarish. |
