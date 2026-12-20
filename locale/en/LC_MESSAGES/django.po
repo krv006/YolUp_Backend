@@ -907,3 +907,15 @@ msgstr "The student's screen is already open."
 #: apps/live/screen_access.py
 msgid "So'rov muddati tugagan yoki bekor qilingan."
 msgstr "The request has expired or was cancelled."
+
+#: apps/chat/services.py
+msgid "Faylni yuborgan odam yuklab olishni yopgan. Uni faqat platforma ichida ko'rish mumkin."
+msgstr "The sender has turned off downloads. You can only view this file inside the platform."
+
+#: apps/chat/services.py
+msgid "Yuklab olish ruxsatini faqat faylni yuborgan odam o'zgartira oladi."
+msgstr "Only the sender of the file can change the download permission."
+
+#: apps/chat/services.py
+msgid "Bu xabarda fayl yo'q."
+msgstr "This message has no file."

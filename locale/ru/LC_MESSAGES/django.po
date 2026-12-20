@@ -907,3 +907,15 @@ msgstr "Экран ученика уже открыт."
 #: apps/live/screen_access.py
 msgid "So'rov muddati tugagan yoki bekor qilingan."
 msgstr "Срок запроса истёк или он отменён."
+
+#: apps/chat/services.py
+msgid "Faylni yuborgan odam yuklab olishni yopgan. Uni faqat platforma ichida ko'rish mumkin."
+msgstr "Отправитель запретил скачивание. Файл можно только просматривать на платформе."
+
+#: apps/chat/services.py
+msgid "Yuklab olish ruxsatini faqat faylni yuborgan odam o'zgartira oladi."
+msgstr "Изменить разрешение на скачивание может только отправитель файла."
+
+#: apps/chat/services.py
+msgid "Bu xabarda fayl yo'q."
+msgstr "В этом сообщении нет файла."

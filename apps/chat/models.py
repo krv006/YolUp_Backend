@@ -212,6 +212,8 @@ class Message(TimeStampedUUIDModel):
     file_type = CharField(max_length=100, blank=True, default='')
     file_size = BigIntegerField(default=0)
     page_count = PositiveIntegerField(null=True, blank=True)
+    # Yuboruvchining tanlovi (2026-12-20): boshqalar faylni saqlay oladimi. `False` — faqat platforma ichida ko'riladi, uzatilmaydi
+    allow_download = BooleanField(default=True, db_default=True)
     # Ovozli xabar
     duration = PositiveIntegerField(null=True, blank=True)
     waveform = JSONField(blank=True, default=list)

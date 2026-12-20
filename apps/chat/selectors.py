@@ -118,10 +118,15 @@ def can_pin(user: User, room: ChatRoom) -> bool:
 
 
 def can_download(user: User, room: ChatRoom, message: Message | None = None) -> bool:
-    """Faylni qurilmaga saqlash (va uzatish): sozlama yoniq, yoki o'qituvchi, yoki faylni o'zi yuborgan. Shaxsiy chatda doim."""
-    if room.allow_downloads or room.kind == ChatRoom.Kind.DIRECT or is_room_teacher(user, room):
-        return True
-    return message is not None and message.sender_id == user.id
+    """Faylni qurilmaga saqlash (va uzatish). Faylni yuborgan odam doim saqlay oladi. U yuklab olishni yopgan bo'lsa
+    (`message.allow_download=False`) qolgan hammaga, o'qituvchiga ham, yopiq. Aks holda guruh sozlamasi hal qiladi: yoniq, yoki
+    o'qituvchi, yoki shaxsiy chat."""
+    if message is not None:
+        if message.sender_id == user.id:
+            return True
+        if not message.allow_download:
+            return False
+    return room.allow_downloads or room.kind == ChatRoom.Kind.DIRECT or is_room_teacher(user, room)
 
 
 def capabilities(user: User, room: ChatRoom, message: Message) -> dict:

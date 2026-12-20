@@ -59,7 +59,7 @@ class MessageSerializer(serializers.ModelSerializer):
             'message_type', 'reply_to', 'client_message_id', 'status', 'edited_at', 'forwarded_from_name',
             'file_name', 'file_type', 'file_size', 'page_count', 'duration', 'waveform',
             'reactions', 'assignment', 'forwarded_from', 'mentions', 'mentioned_users', 'attachment', 'attachments', 'capabilities',
-            'type', 'my_submission', 'thread_root', 'comment_count',
+            'type', 'my_submission', 'thread_root', 'comment_count', 'allow_download',
         ]
         read_only_fields = ['room', 'sender', 'thread_root']
 

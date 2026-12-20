@@ -144,7 +144,7 @@ class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJs
         own = str((message.get('sender') or {}).get('id')) == str(user.id)
         message_type = message.get('message_type')
         has_file = bool(message.get('attachments'))
-        downloadable = self.allow_downloads or self.is_teacher or own
+        downloadable = own or (message.get('allow_download', True) and (self.allow_downloads or self.is_teacher))
         message['capabilities'] = {
             'edit': own and user_message and message_type in ('text', 'file', 'image', 'video'),
             'delete': True,

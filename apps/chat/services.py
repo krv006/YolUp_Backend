@@ -119,7 +119,7 @@ def _teacher_writes_in_direct(user: User, room: ChatRoom) -> None:
 
 def send_message_ex(
     *, user: User, room_id, text='', reply_to_id=None, client_message_id='', upload=None, uploads=None,
-    message_type='', duration=None, waveform=None, mentions=None, thread_root_id=None,
+    message_type='', duration=None, waveform=None, mentions=None, thread_root_id=None, allow_download=True,
 ) -> tuple:
     """Xabar yuboradi (matn, bir yoki bir nechta fayl/rasm, ovoz). Qaytaradi: (xabar, yangi_yaratildimi). Bir xil
     `client_message_id` bilan qayta kelsa — avval yaratilgan xabar qaytadi (yangi_yaratildimi=False) va qayta tarqatilmaydi."""
@@ -184,7 +184,7 @@ def send_message_ex(
         with transaction.atomic():
             message = Message.objects.create(
                 room=room, sender=user, text=text, reply_to=reply, client_message_id=client_message_id,
-                thread_root=thread_root, file=files[0] if files else '', **fields,
+                thread_root=thread_root, file=files[0] if files else '', allow_download=allow_download or not files, **fields,
             )
             for index, (upload_file, info) in enumerate(zip(files, infos)):
                 MessageAttachment.objects.create(
@@ -567,6 +567,12 @@ class DownloadForbidden(PermissionDenied):
     default_code = 'download_forbidden'
     default_detail = _("Bu guruhda fayllarni faqat platforma ichida ko'rish mumkin.")
 
+    @classmethod
+    def for_message(cls, message: Message):
+        if not message.allow_download:
+            return cls(_("Faylni yuborgan odam yuklab olishni yopgan. Uni faqat platforma ichida ko'rish mumkin."))
+        return cls()
+
 
 @transaction.atomic
 def set_allow_downloads(*, teacher: User, room_id, value: bool, request=None) -> None:
@@ -612,6 +618,23 @@ def room_members(*, user: User, room_id, request=None, query: str = '') -> list:
 # ---------------------------------------------------------------------------
 # Xabar ustidagi amallar
 # ---------------------------------------------------------------------------
+@transaction.atomic
+def set_message_download(*, user: User, message_id, value: bool, request=None) -> Message:
+    """Yuborilgan faylning yuklab olish ruxsatini keyin o'zgartirish — faqat yuboruvchi. Xabar "tahrirlangan" bo'lib qolmaydi."""
+    message = _get_message(user, message_id)
+    if message.sender_id != user.id or message.kind != Message.Kind.USER:
+        raise PermissionDenied(_("Yuklab olish ruxsatini faqat faylni yuborgan odam o'zgartira oladi."))
+    if not message.file:
+        raise ValidationError({'allow_download': _("Bu xabarda fayl yo'q.")})
+    if message.allow_download != value:
+        message.allow_download = value
+        message.save(update_fields=['allow_download', 'updated_at'])
+        audit.record(action='chat.message_download_set', actor=user, target=message, meta={'allow_download': value}, request=request)
+        event = {'type': 'message_updated', 'message': realtime.message_payload(message)}
+        transaction.on_commit(lambda: realtime.broadcast_events(message.room_id, event))
+    return message
+
+
 def edit_message(*, user: User, message_id, text: str) -> Message:
     message = _get_message(user, message_id)
     if message.sender_id != user.id or message.kind != Message.Kind.USER:
@@ -695,13 +718,13 @@ def forward_messages(*, user: User, room_id, message_ids: list) -> list:
         if source.kind != Message.Kind.USER or source.message_type == Message.Type.ASSIGNMENT:
             raise ValidationError({'message_ids': _("Tizim xabari va vazifa kartasini uzatib bo'lmaydi.")})
         if source.file and not selectors.can_download(user, source.room, source):
-            raise DownloadForbidden()  # aks holda faylni o'z chatiga uzatib, o'sha yerdan yuklab olardi
+            raise DownloadForbidden.for_message(source)  # aks holda faylni o'z chatiga uzatib, o'sha yerdan yuklab olardi
         origin = source.forwarded_from_name or source.sender.get_full_name() or source.sender.username
         created.append(Message.objects.create(
             room=room, sender=user, text=source.text, file=source.file.name if source.file else '',
             message_type=source.message_type, file_name=source.file_name, file_type=source.file_type,
             file_size=source.file_size, page_count=source.page_count, duration=source.duration,
-            waveform=source.waveform, forwarded_from_name=origin[:150],
+            waveform=source.waveform, allow_download=source.allow_download, forwarded_from_name=origin[:150],
             forwarded_from_message=source.forwarded_from_message or source.id,
             forwarded_from_author_id=source.forwarded_from_author_id or source.sender_id,
             forwarded_from_room=source.forwarded_from_room or source.room_id,

@@ -3,6 +3,7 @@ import json
 import re
 from urllib.parse import quote
 
+from django.db import transaction
 from django.db.models import OuterRef, Prefetch, Q, Subquery
 from django.http import FileResponse, HttpResponse
 from django.utils.translation import gettext_lazy as _
@@ -249,7 +250,7 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
             reply_to_id=data.get('reply_to_id'), client_message_id=data.get('client_message_id'),
             upload=request.FILES.get('file'), uploads=uploads, message_type=str(data.get('message_type') or ''),
             duration=data.get('duration'), waveform=_waveform(data.get('waveform')), mentions=_mentions(data),
-            thread_root_id=data.get('thread_root_id'),
+            thread_root_id=data.get('thread_root_id'), allow_download=_allow_download(data, default=True),
         )
         payload = MessageSerializer(message, context=self._message_context(request, message.room)).data
         return Response(payload, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
@@ -266,7 +267,7 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['post'])
     def send(self, request, pk=None):
         """Xabar yuborish — JSON yoki multipart. Maydonlar: `text`, `file` yoki `files[]` (10 tagacha), `reply_to_id`,
-        `client_message_id`, `mentions`, ovozli xabar uchun `message_type=voice` + `duration` (+ `waveform`)."""
+        `client_message_id`, `mentions`, `allow_download` (fayl bo'lsa: boshqalar saqlay oladimi, standart `true`), ovozli xabar uchun `message_type=voice` + `duration` (+ `waveform`)."""
         return self._send(request, pk)
 
     @action(detail=True, methods=['post'])
@@ -550,7 +551,13 @@ class MessageDetailView(APIView):
     permission_classes = [RequirePerm('chat.use')]
 
     def patch(self, request, pk):
-        message = services.edit_message(user=request.user, message_id=pk, text=request.data.get('text'))
+        """`{text}` — matnni tahrirlash; `{allow_download}` — faylni boshqalar saqlay oladimi. Birga ham yuborish mumkin."""
+        allowed = _allow_download(request.data)
+        with transaction.atomic():
+            if allowed is not None:
+                message = services.set_message_download(user=request.user, message_id=pk, value=allowed, request=request)
+            if allowed is None or 'text' in request.data:
+                message = services.edit_message(user=request.user, message_id=pk, text=request.data.get('text'))
         return Response(MessageSerializer(message, context={'request': request, 'viewer': request.user}).data)
 
     def delete(self, request, pk):
@@ -610,6 +617,16 @@ class MessageForwardView(APIView):
 def _strict_bool(value):
     """JSON yoki forma qiymati -> bool; tushunarsiz bo'lsa `None`."""
     return {'true': True, '1': True, 'false': False, '0': False}.get(str(value).strip().lower())
+
+
+def _allow_download(data, default=None):
+    """So'rovdagi `allow_download`: yo'q bo'lsa `default`, tushunarsiz bo'lsa 400."""
+    if data.get('allow_download') in (None, ''):
+        return default
+    value = _strict_bool(data['allow_download'])
+    if value is None:
+        raise ValidationError({'allow_download': _("true yoki false bo'lishi kerak.")})
+    return value
 
 
 def _content_disposition(kind: str, name: str) -> str:
@@ -696,7 +713,7 @@ def _serve(request, message, field_file, content_type, name):
     viewable = content_type in attachments.INLINE_TYPES
     download = _strict_bool(request.query_params.get('download')) is True
     if (download or not viewable) and not selectors.can_download(request.user, message.room, message):
-        raise services.DownloadForbidden()
+        raise services.DownloadForbidden.for_message(message)
     if request.query_params.get('thumb') and not download and content_type.startswith('image/'):
         try:
             response = HttpResponse(_thumbnail(field_file), content_type='image/jpeg')
