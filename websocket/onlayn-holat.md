@@ -10,6 +10,7 @@ Foydalanuvchi qachon "onlayn" va qachon "oxirgi marta ... da" ko'rinishi. Holat 
 - Boshqa tab yoki boshqa qurilmada faol ulanish bo'lsa, foydalanuvchi onlayn qoladi.
 - Ulanish yopilish xabarisiz uzilsa (tarmoq uzildi, telefon ilovani to'xtatdi, server ulanishni qayta o'rnatdi), u ko'pi bilan **75 soniyada** hisobdan o'z-o'zidan chiqadi. Foydalanuvchi soatlab "onlayn" qolib ketmaydi.
 - Faol ulanish davomida `last_seen_at` taxminan 2 daqiqada bir yangilanadi. Ulanish uzilib qolsa ham "oxirgi faollik" haqiqiy vaqtga yaqin bo'ladi.
+- Ulanishi yo'q, lekin API so'rov yuborayotgan foydalanuvchi onlayn sanalmaydi. Uning `last_seen_at` qiymati ham (taxminan 2 daqiqada bir) `presence` hodisasi bilan `is_online: false` holda keladi (2026-12-20).
 - Mijoz hech qanday "ping" yuborishi shart emas: ulanish ochiq va `away` yuborilmagan bo'lsa, server uni o'zi faol deb uzaytiradi.
 
 ## Mijozdan serverga
@@ -42,7 +43,7 @@ Ilova holati (`AppState` / lifecycle) fonga o'tganda `away` yuboring yoki ulanis
 
 ## Serverdan mijozga
 
-Faqat 1:1 suhbatdoshlarga (ochiq yoki kutilayotgan shaxsiy chat), ikki kanal orqali bir xil hodisa keladi:
+1:1 suhbatdoshlarga (ochiq yoki kutilayotgan shaxsiy chat) va o'quvchini kuzatayotgan kuzatuvchilarga (2026-12-20, faqat `ws/notifications/`), ikki kanal orqali bir xil hodisa keladi:
 
 - `ws/notifications/`: ilova bo'ylab (chat ro'yxati, kontaktlar);
 - shu 1:1 xonaning `ws/chat/<room_id>/` ulanishi: chat sahifasi ochiq bo'lsa (2026-12-05 dan).

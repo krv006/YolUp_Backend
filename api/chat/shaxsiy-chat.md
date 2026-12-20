@@ -6,9 +6,9 @@ O'qituvchilar ro'yxati, so'rov yuborish, chat ochish va so'rovga javob.
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| GET | `/api/v1/chat/rooms/teachers/` | `chat.use` | Yozish mumkin bo'lgan o'qituvchilar |
+| GET | `/api/v1/chat/rooms/teachers/?child=` | `chat.use` | Yozish mumkin bo'lgan o'qituvchilar. Kuzatuvchi `child=<id>` bilan bitta farzandining o'qituvchilarini oladi |
 | POST | `/api/v1/chat/rooms/direct/request/` | o'quvchi yoki ota-ona | `{teacher}` (id yoki login). Ota-ona faqat farzandining o'qituvchilariga yozadi |
-| POST | `/api/v1/chat/rooms/direct/open/` | o'qituvchi | `{user_id}`: istalgan o'quvchi, kuzatuvchi yoki tasdiqlangan o'qituvchi |
+| POST | `/api/v1/chat/rooms/direct/open/` | `chat.use` | `{user_id}`. O'qituvchi: istalgan o'quvchi, kuzatuvchi yoki tasdiqlangan o'qituvchi. Kuzatuvchi: tasdiqlangan farzandi va uning o'qituvchilari. O'quvchi: o'z kuzatuvchisi |
 | POST | `/api/v1/chat/rooms/direct/respond/` | shu chat o'qituvchisi (ikki o'qituvchi suhbatida ikkalasi ham) | `{room_id, action: accept \| block}` |
 
 ## Real vaqtda
@@ -45,6 +45,8 @@ Shu hodisalar bildirishnomalar ro'yxatiga ham yoziladi (web push va mobil push b
 ## Kim kimga yozadi
 
 - O'qituvchi istalgan o'quvchi, kuzatuvchi va tasdiqlangan o'qituvchiga so'rovsiz yozadi. Chat darhol ochiq (`active`), ikkinchi tomon ham javob yozadi.
+- Kuzatuvchi va tasdiqlangan farzandi bir-biriga so'rovsiz yozadi (2026-12-20). Bog'lanish uzilsa tarix qoladi, `can_write: false` bo'ladi. Bu chatni bloklab bo'lmaydi.
+- Kuzatuvchi farzandining o'qituvchisi bilan chatni so'rovsiz ochadi. O'qituvchi bloklagan bo'lsa `403`.
 - Ikki o'qituvchi orasida bitta xona bo'ladi. Birortasi bloklasa, uni faqat o'sha odam qayta ocha oladi; ikkinchisiga `403`.
 - Kuzatuvchi farzandi o'qimaydigan o'qituvchiga birinchi bo'lib yoza olmaydi, lekin o'qituvchi yozsa, javob beradi.
 - Har ikki tomon suhbatdoshini spam deb belgilay oladi: [shikoyat.md](shikoyat.md).

@@ -13,10 +13,14 @@ So'rov yuborish, javob berish, bekor qilish, eslatish va uzish.
 | POST | `/api/v1/auth/links/<id>/remind/` | `link.request` | Eslatma, sutkasiga bir marta (`429`) |
 | POST, DELETE | `/api/v1/auth/links/<id>/unlink/` | `link.request` | Bog'lanishni uzish |
 | POST, DELETE | `/api/v1/auth/links/<id>/` | `link.request` | Yuqoridagi bilan bir xil |
+| PATCH | `/api/v1/auth/links/<id>/` | `link.request`, shu kuzatuvchi | `{focus_alert_after}` (1-20) -> yangilangan bog'lanish |
 
 ## Maydonlar
 
-Bog'lanish maydonlari: `id, parent, student, status, created_at, responded_at, grade, courses_count, last_seen_at, is_online, expires_at, reminded_at`.
+Bog'lanish maydonlari: `id, parent, student, status, created_at, responded_at, grade, courses_count, last_seen_at, is_online, expires_at, reminded_at, focus_alert_after`.
+
+- `is_online` — farzandning ochiq ulanishi bor (chat sarlavhasi bilan bir xil qoida). Keyin `ws/notifications/` dagi `presence` hodisasi bilan yangilanadi.
+- `focus_alert_after` — farzand bitta darsdan necha marta chiqqanda xabar kelishi, standart `3`. Faqat kuzatuvchining o'ziga, o'quvchiga `null`. [Diqqat nazorati](../live/diqqat-nazorati.md).
 
 ## Bildirishnoma
 
@@ -32,7 +36,7 @@ Ota-ona faqat bog'lanishi **tasdiqlangan** farzandining ma'lumotlarini ko'radi.
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Amal so'rov holatiga mos emas (bekor qilish va eslatma faqat kutilayotgan so'rovga, uzish faqat tasdiqlanganiga) |
+| 400 | `focus_alert_after` 1 dan 20 gacha butun son emas; Amal so'rov holatiga mos emas (bekor qilish va eslatma faqat kutilayotgan so'rovga, uzish faqat tasdiqlanganiga) |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q) |
 | 404 | O'quvchi, taklif kodi yoki so'rov topilmadi |

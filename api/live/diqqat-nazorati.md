@@ -11,6 +11,23 @@ Diqqat tekshiruvi, oynadan chiqish hodisalari va o'qituvchi signallari.
 | POST | `/api/v1/live/focus/` | `room.token` | `{lesson_id, kind: exit \| return}`. `exit` javobida `exit_count, threshold, parent_notified` |
 | GET | `/api/v1/live/lesson/<lesson_id>/signals/` | `room.moderate` | `{away_students, pending_mic_requests, pending_camera_requests}` |
 
+## Kuzatuvchiga xabar
+
+Farzand bitta darsdan belgilangan martadan ko'p chiqsa, kuzatuvchiga `focus.alert` bildirishnomasi keladi (`ws/notifications/`, web va
+mobil push):
+
+```json
+{
+  "kind": "focus.alert", "link_type": "lesson", "link_id": "<lesson_id>",
+  "description": "Ali Valiyev darsdan 3 marta chiqib ketdi · Ingliz tili",
+  "data": {"student_id": "...", "lesson_id": "...", "course_id": "...", "course_title": "...", "name": "...", "exit_count": 3}
+}
+```
+
+- Chegarani har kuzatuvchi har farzandi uchun o'zi tanlaydi: `PATCH /api/v1/auth/links/<id>/ {"focus_alert_after": 5}`, standart 3.
+- Bitta dars uchun har kuzatuvchiga bir marta. `muted_kinds` ga `focus.alert` qo'shsa yoki `analytics` roziligi o'chiq bo'lsa kelmaydi.
+- `POST /live/focus/` javobidagi `threshold` — kuzatuvchilar tanlagan eng kichik qiymat (kuzatuvchi bo'lmasa 3).
+
 ## Xatolar
 
 | HTTP | Qachon |
