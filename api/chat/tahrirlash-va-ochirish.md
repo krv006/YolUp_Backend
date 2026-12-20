@@ -6,7 +6,7 @@ O'z xabarini tahrirlash, o'zida yoki hammada o'chirish.
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| PATCH | `/api/v1/chat/messages/<id>/` | `chat.use`, xona a'zosi | `{text}` |
+| PATCH | `/api/v1/chat/messages/<id>/` | `chat.use`, xabar egasi | `{text?, allow_download?}`. `allow_download`: [faylni boshqalar saqlay oladimi](yuklab-olish-ruxsati.md) |
 | DELETE | `/api/v1/chat/messages/<id>/?scope=me\|everyone` | `chat.use`, xona a'zosi | |
 | POST | `/api/v1/chat/messages/bulk-delete/` | `chat.use`, xona a'zosi | `{message_ids \| ids, scope: me \| everyone}` -> `{deleted}` |
 

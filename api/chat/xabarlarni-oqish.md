@@ -27,7 +27,7 @@ Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik 
 
 ## Xabar maydonlari
 
-Xabar maydonlari: `id, room, sender, text, file_url, created_at, kind, system_key, system_params, message_type, type (text | file | image | voice | homework | system), reply_to, client_message_id, status (sent | delivered | read), edited_at, forwarded_from_name, forwarded_from, file_name, file_type, file_size, page_count, duration, waveform, attachment, attachments, reactions [{emoji, count, reacted}], assignment, my_submission, mentions, mentioned_users, thread_root, comment_count, capabilities {edit, delete, delete_everyone, pin, react, forward}`.
+Xabar maydonlari: `id, room, sender, text, file_url, allow_download, created_at, kind, system_key, system_params, message_type, type (text | file | image | voice | homework | system), reply_to, client_message_id, status (sent | delivered | read), edited_at, forwarded_from_name, forwarded_from, file_name, file_type, file_size, page_count, duration, waveform, attachment, attachments, reactions [{emoji, count, reacted}], assignment, my_submission, mentions, mentioned_users, thread_root, comment_count, capabilities {edit, delete, delete_everyone, pin, react, forward}`.
 
 ## Xatolar
 

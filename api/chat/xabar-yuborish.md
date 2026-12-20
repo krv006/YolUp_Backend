@@ -7,7 +7,7 @@ Matn, fayl, ovozli xabar, izoh va vazifa kartasi yuborish.
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | POST | `/api/v1/chat/rooms/<id>/messages/` | `chat.use`, xona a'zosi | `send/` bilan bir xil, yoki `{type: "homework", assignment_id}` |
-| POST | `/api/v1/chat/rooms/<id>/send/` | `chat.use`, xona a'zosi | `text, file \| files, reply_to_id, client_message_id, mentions, message_type=voice + duration + waveform, thread_root_id` -> `201` (takroriy `client_message_id` uchun `200`) |
+| POST | `/api/v1/chat/rooms/<id>/send/` | `chat.use`, xona a'zosi | `text, file \| files, reply_to_id, client_message_id, mentions, message_type=voice + duration + waveform, thread_root_id, allow_download` (fayl uchun, [tavsifi](yuklab-olish-ruxsati.md)) -> `201` (takroriy `client_message_id` uchun `200`) |
 | POST | `/api/v1/chat/rooms/<id>/voice/` | `chat.use`, xona a'zosi | multipart `file, duration_ms, waveform, reply_to_id, client_message_id` |
 
 ## Ruxsat
@@ -50,7 +50,7 @@ tanlay olmaydi.
 
 ## Xabar maydonlari
 
-Xabar maydonlari: `id, room, sender, text, file_url, created_at, kind, system_key, system_params, message_type, type (text | file | image | voice | homework | system), reply_to, client_message_id, status (sent | delivered | read), edited_at, forwarded_from_name, forwarded_from, file_name, file_type, file_size, page_count, duration, waveform, attachment, attachments, reactions [{emoji, count, reacted}], assignment, my_submission, mentions, mentioned_users, thread_root, comment_count, capabilities {edit, delete, delete_everyone, pin, react, forward}`.
+Xabar maydonlari: `id, room, sender, text, file_url, allow_download, created_at, kind, system_key, system_params, message_type, type (text | file | image | voice | homework | system), reply_to, client_message_id, status (sent | delivered | read), edited_at, forwarded_from_name, forwarded_from, file_name, file_type, file_size, page_count, duration, waveform, attachment, attachments, reactions [{emoji, count, reacted}], assignment, my_submission, mentions, mentioned_users, thread_root, comment_count, capabilities {edit, delete, delete_everyone, pin, react, forward}`.
 
 ## Xatolar
 
