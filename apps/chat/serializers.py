@@ -190,15 +190,16 @@ class MessageSerializer(serializers.ModelSerializer):
         from apps.lessons.models import Enrollment
 
         lesson = assignment.lesson
+        members = Enrollment.objects.filter(course_id=assignment.course_id, status=Enrollment.Status.APPROVED)
         return {
             'id': str(assignment.id), 'title': assignment.title, 'description': assignment.description,
             'due_at': assignment.due_at, 'files_count': 1 if assignment.attachment else 0,
             'lesson_id': str(lesson.id) if lesson else None,
             'lesson_title': (lesson.title or lesson.course.title) if lesson else None,
-            'submitted_count': Submission.objects.filter(assignment=assignment).values('student').distinct().count(),
-            'total_count': Enrollment.objects.filter(
-                course_id=assignment.course_id, status=Enrollment.Status.APPROVED,
-            ).count(),
+            'submitted_count': Submission.objects.filter(  # guruhdan chiqqanlar sanalmaydi: son `total_count` dan oshmasin
+                assignment=assignment, student__in=members.values('student'),
+            ).values('student').distinct().count(),
+            'total_count': members.count(),
         }
 
 

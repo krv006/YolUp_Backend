@@ -73,3 +73,30 @@ class MarksTests(SimpleTestCase):
         with patch('apps.quizzes.llm.chat_json', return_value=reply):
             result = ai_exam.generate_section(plan, 0, '', avoid_topics=[])
         self.assertEqual([q['points'] for q in result['questions']], [4])
+
+
+class MalformedModelAnswerTests(SimpleTestCase):
+    """Backend auditi (2026-12-22): modelning bitta noto'g'ri savoli butun ishni yiqitmaydi va kalit boshqa variantga surilmaydi."""
+
+    def correct(self, question):
+        return [o['text'] for o in question['options'] if o['is_correct']]
+
+    def test_an_option_called_none_is_a_real_option(self):
+        question = ai_exam._to_question({'kind': 'mcq', 'text': 'S', 'options': ['None', '1', '2'], 'answer': 1}, points=1)
+        self.assertEqual((len(question['options']), self.correct(question)), (3, ['1']))
+
+    def test_a_blank_option_or_gap_never_shifts_the_key(self):
+        self.assertIsNone(ai_exam._to_question({'kind': 'mcq', 'text': 'S', 'options': ['', 'a', 'b'], 'answer': 1}, points=1))
+        self.assertIsNone(ai_exam._to_question(
+            {'kind': 'fill_blank', 'text': '{{1}} {{2}}', 'blanks': [[], ['x'], ['y']]}, points=1))
+
+    def test_wrong_shapes_are_dropped_not_raised(self):
+        for kind in ai_exam.KINDS:
+            for junk in (5, 'matn', {'a': 1}, [None], [[1]], 1e400):
+                raw = {'kind': kind, 'text': 'S {{1}}', **dict.fromkeys(
+                    ('options', 'answer', 'answers', 'pairs', 'blanks', 'items', 'tolerance', 'min_words', 'check', 'equation'), junk)}
+                with self.subTest(kind=kind, junk=junk):
+                    ai_exam.mathcheck.contradicts(raw)
+                    ai_exam._to_question(raw, points=1)
+        for junk in (5, {'a': 1}, [5], [{'blocks': 5}], [{'blocks': [{'type': 'mcq', 'count': 1e400}]}]):
+            self.assertEqual(ai_exam.normalize_plan({'sections': junk, 'rules': 5}, fallback_count=3), ai_exam.default_plan(3))

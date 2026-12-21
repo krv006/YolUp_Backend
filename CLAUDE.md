@@ -29,6 +29,9 @@ POSTGRES_DB= python manage.py test apps.homework                      # bitta mo
 POSTGRES_DB= python manage.py test apps.chat.tests_channels.ChannelTests.test_create_from_a_course_adds_students_and_approved_parents
 ```
 
+- `--parallel` da test xato bersa ko'pincha `TypeError: cannot pickle 'traceback' object` chiqib haqiqiy sabab yashirinadi; xatoni qidirganda `--parallel`siz yuriting.
+- **CI faqat sqlite'da yuradi.** Postgresga xos xatolar (tranzaksiyasiz `select_for_update`, NUL belgisi, nullable JOIN qulflash, ulanishni yopish) sqlite'da ko'rinmaydi. `select_for_update`, xom SQL, yangi migratsiya yoki parallel so'rovga tegsangiz lokal Postgresda ham yuriting: `POSTGRES_DB=<baza> POSTGRES_USER=… POSTGRES_PASSWORD=… POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=<port> python manage.py test --noinput`. Postgresda faqat WebSocket consumer testlari (`notifications/tests_ws*`, `accounts/tests_otp_hardening` dagi WS testi) yiqiladi: consumer boshqa oqimda va test tranzaksiyasini ko'rmaydi, bu test muhiti cheklovi.
+
 CI testlardan oldin shularni ham talab qiladi:
 
 ```bash
@@ -57,11 +60,36 @@ Tashqi integratsiyalar (AI, SMS, email, push, Google/Apple, tashqi xizmatlar) en
 - `views.py` yupqa: parse → service → serialize.
 - `services.py` — barcha yozuvlar va biznes qarorlar; `@transaction.atomic`, muhim harakatda `apps.core.audit.record()`.
 - `selectors.py` — "kim nimani ko'radi" querylari (`*_for(user)`). Ota-ona faqat `APPROVED` `ParentChildLink` dagi bolasini ko'radi; bu rozilik modelining kafolati.
-- Ruxsatlar faqat `apps/core/permissions.py` dagi `ROLE_PERMISSIONS` registrida; view'da `RequirePerm('modul.amal')`. Tasdiqlanmagan o'qituvchida (`is_approved=False`) hech qanday ruxsat yo'q.
+- Ruxsatlar faqat `apps/core/permissions.py` dagi `ROLE_PERMISSIONS` registrida; view'da `RequirePerm('modul.amal')`. `is_approved=False` o'qituvchida hech qanday ruxsat yo'q, lekin ro'yxatdan o'tganda `is_approved` standart `True` (`accounts/services.py`: yangi o'qituvchi darhol ishlay oladi); bu qiymat faqat admin tasdig'ini bekor qilganda `False` bo'ladi.
 - Modellar `TimeStampedUUIDModel` / `SoftDeleteModel` (`apps/core/models.py`) dan meros oladi: `objects` o'chirilganlarni ko'rsatmaydi, `all_objects` hammasini.
 - Barcha API xatolari bitta konvertda: `{"success": false, "error": {code, message, details}}` (`apps/core/exceptions.py`).
 
 Katta modullarda qo'shimcha mantiq alohida fayllarda (masalan `lessons/{schedule,payments,transcode,progress}.py`, `quizzes/ai_*.py`, `homework/{questions,ai_client}.py`).
+
+### Muhim biznes qoidalari (kod o'qib bilib bo'lmaydigan)
+
+- **Ota-ona ↔ farzand o'qituvchisi chati:** tasdiqlangan `ParentChildLink` + tasdiqlangan `Enrollment` bo'lsa `apps/chat/parent_rooms.py` 1:1 xonani darhol `ACTIVE` ochadi (signal: `apps/chat/signals.py`); mavjud bloklangan/spam/kutilayotgan xona o'zgarmaydi. Bog'lanish uzilsa xona qoladi, lekin `selectors.can_write` ota-ona uchun `children_teacher_ids` ni tekshirib yozishni yopadi.
+- **Email almashtirish:** `User.email_ever_verified` (bir marta tasdiqlangan email bo'lgan, o'chirilmaydi) `True` bo'lsa `me/email/request/` joriy parol so'raydi; birinchi email parolsiz. `PATCH /auth/me/` orqali `email` o'zgarmaydi (faqat kod bilan). `MeSerializer.email_password_required` frontendga parol maydonini ko'rsatish-ko'rsatmaslikni aytadi. Shu qoidani yumshatmang: ochiq seansdan parol tiklash orqali akkaunt egallanadi.
+
+- **A'zolik va davomat:** o'quvchi faqat guruhga QABUL QILINGANDAN keyingi (va chiqib turgan davridan tashqari) darslar bo'yicha hisoblanadi. `Enrollment.joined_at` (asl birinchi qo'shilgan payt; NULL bo'lsa `created_at`), `absent_from/absent_to` (oxirgi yo'qlik oralig'i). Chiqarilganda `Enrollment` o'chadi, lekin `archive_membership` izini `EnrollmentHistory` ga yozadi va qayta qo'shilganda `Enrollment.save()` asl sanani tiklaydi. Davomatning HAMMA hisobi (`lessons/selectors.joined_by`, `with_enrolled_at_lesson`, `attendance_summary.py`, `analytics/child.finished_lessons_for`, `analytics/selectors`) shu bitta qoidadan foydalanadi: yangi hisob yozsangiz ularni qayta ishlating. Ko'p-qiymatli bog'lanishda (`course__enrollments__...`) hamma shartni BITTA `filter()` ga yozing, aks holda boshqa o'quvchilarning yozuvlari ham mos keladi. Darsni baholash faqat darsga haqiqatan kirgan (`Attendance.joined_at`) o'quvchiga mumkin.
+- **Bildirishnoma qoidasi:** har doim `kind` bering (bo'sh bo'lsa `muted_kinds` ishlamaydi). Yangi `kind` uchun `notifications/serializers.py` dagi `KIND_TITLES` va kerak bo'lsa `category_of` ga yozuv qo'shing, aks holda ro'yxat kartasida noto'g'ri sarlavha chiqadi. Ko'p qabul qiluvchiga `send_event` (o'chirib qo'ygan turni o'zi o'tkazib yuboradi). Ota-onaga xabar faqat tasdiqlangan `ParentChildLink` bo'yicha; bir ota-onaning ikki bolasi bitta guruhda bo'lsa BITTA xabar.
+- **Dars vaqti va holati:** boshlangan, tugagan yoki bekor qilingan darsning vaqti ham, guruhi ham o'zgarmaydi (`lessons/services.check_lesson_move`); vaqt ko'chsa `lesson_rescheduled` eslatmalarni qayta yoqadi va guruhga bitta xabar beradi. Dars boshqa guruhga ko'chsa `detach_foreign_work` eski guruhning testi, vazifasi va materialini darsdan ajratadi. Jonli dars o'chirilmaydi, avval yakunlanadi.
+- **Guruhdan chiqarish:** a'zolikni o'chiradigan har qanday yo'l `lessons/services.after_member_removed` ni chaqirsin: jonli dars, ovozli xona, doska va chat ulanishlari shu yerda yopiladi (ruxsat WebSocket'da faqat ulanish paytida tekshiriladi, LiveKit tokeni esa o'zi bekor bo'lmaydi).
+- **Telefon va taklif kodi:** `UserSerializer` ularni `null` qaytaradi. Faqat haqli ko'ruvchi uchun (admin, tasdiqlangan ota-ona/farzand, guruh o'qituvchisi) `ContactUserSerializer` ishlating.
+- **Imtihonga biriktirilgan test** imtihon tugaguncha o'quvchi va ota-onaga ko'rinmaydi. `opens_at` kelajakda bo'lgan test haqidagi xabarni `notify_opened_quizzes` ochilganda bir marta yuboradi (`Quiz.notified_at`).
+- **Doska:** o'quvchi faqat ruxsat berilgan, hali guruhda, chetlatilmagan va dars tugamagan bo'lsa chizadi (`board/services.can_draw`); ruxsat yozuvining o'zi yetmaydi. PDF ni `fresh_pdf` orqali oling (doska o'zgargan bo'lsa qayta yasaydi).
+- **Email bildirishnoma** faqat `email_verified` yoki `email_exempt` manzilga ketadi.
+
+### Tranzaksiya va tuzoqlar
+
+- `select_for_update()` ishlatadigan service `@transaction.atomic` ichida bo'lishi shart (dekorator bir marta noto'g'ri funksiyaga qo'yilgan edi: sqlite'da jim o'tadi, Postgresda `500`). Nullable `select_related` bilan birga `select_for_update(of=('self',))` kerak.
+- Tekshiruv-keyin-yozuv (`can_submit`, holat tekshiruvi) parallel so'rovda poyga beradi: qatorni qulflang yoki `IntegrityError` ni savepoint ichida ushlang (`enroll`, `homework.submit`, `cancel_lesson` namuna).
+- Funksiya ichida `_` ni o'zgaruvchi (`deleted, _ = ...`) qilmang: `gettext` soyalanib, xato yo'lida `UnboundLocalError` (500) chiqadi. `_details` / `_per_model` deng.
+- `apps/core/background.py`: joyida (sinxron) bajarilganda chaqiruvchining DB ulanishi YOPILMAydi, faqat alohida oqim o'z ulanishini tozalaydi.
+- JSON tanadagi NUL belgisi (`\u0000`) `NullCharMiddleware` da `400`; `/api/` dagi noma'lum yo'l va `500` JSON konvertda (`core/views.json_404/json_500`).
+- So'rovdan kelgan matnga to'g'ridan-to'g'ri `.strip()`, vaqtga `parse_datetime` ishlatmang: `apps/core/text.py` dagi `clean_text` / `parse_moment` noto'g'ri turda 500 emas, shu maydon bo'yicha 400 beradi. JSON tana obyekt bo'lmasa `apps/core/parsers.py` 400 qaytaradi.
+- Testda global `asyncio.run` ni patch qilmang (`async_to_sync` ham uni ishlatadi va test osilib qoladi): faqat modulning o'z nomini almashtiring (`live/tests_ban.py` namuna).
+- `TWO_FACTOR_CHALLENGE_TTL` kod muddatidan (`otp.CODE_TTL`) mustaqil: kod muddatini o'zgartirsangiz boshqa muddatlar hisoblanib uzayib ketmasin.
 
 ### API yuzalari (`root/urls.py`)
 

@@ -126,8 +126,8 @@ class SessionCityTests(SimpleTestCase):
 class EmailNotificationTests(APITestCase):
     def setUp(self):
         mail.outbox.clear()
-        self.wants = make('wants', email='a@example.com', notify_email=True)
-        self.declines = make('declines', email='b@example.com', notify_email=False)
+        self.wants = make('wants', email='a@example.com', email_verified=True, notify_email=True)
+        self.declines = make('declines', email='b@example.com', email_verified=True, notify_email=False)
         self.no_address = make('noaddr', email='', notify_email=True)
         self.note = Notification(description='<p>Ertaga <b>test</b> bor</p>', kind='x')
 
@@ -139,6 +139,12 @@ class EmailNotificationTests(APITestCase):
         self.assertEqual([m.to for m in mail.outbox], [['a@example.com']])
         self.assertIn('Ertaga test bor', mail.outbox[0].body)
         self.assertNotIn('<b>', mail.outbox[0].body)
+
+    def test_an_unconfirmed_address_gets_nothing(self):
+        """Tasdiqlanmagan manzil begona odamniki bo'lishi mumkin: unga o'quvchi haqidagi xabarlar ketmaydi."""
+        self.wants.email_verified = False
+        self.send()
+        self.assertEqual(mail.outbox, [])
 
     def test_silent_when_email_is_not_configured(self):
         with override_settings(EMAIL_HOST='', EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend'):

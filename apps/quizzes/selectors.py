@@ -12,6 +12,14 @@ _ENROLLED = Enrollment.Status.APPROVED
 _APPROVED = ParentChildLink.Status.APPROVED
 
 
+def _in_unfinished_exam():
+    """Test hali tugamagan imtihonga biriktirilganmi. Bunday test o'quvchi va ota-onaga ko'rinmaydi: savollarni imtihondan
+    oldin (yoki imtihon payti alohida oynada) ko'rib bo'lmasin. Imtihonning o'zi savollarni `exams` orqali beradi."""
+    from apps.exams.models import ExamSection
+
+    return Exists(ExamSection.objects.filter(quiz=OuterRef('pk'), exam__ends_at__gt=timezone.now()))
+
+
 def quizzes_for(user: User) -> QuerySet[Quiz]:
     qs = Quiz.objects.select_related('course', 'lesson')
     if user.role == User.Role.TEACHER:
@@ -28,7 +36,7 @@ def quizzes_for(user: User) -> QuerySet[Quiz]:
         mine = Exists(through.objects.filter(quiz=OuterRef('pk'), user=user))
         return qs.filter(
             course__enrollments__student=user, course__enrollments__status=_ENROLLED,
-        ).filter(~restricted | mine).exclude(not_yet_opened)
+        ).filter(~restricted | mine).exclude(not_yet_opened).filter(~_in_unfinished_exam())
     if user.role == User.Role.PARENT:
         child_assigned = Exists(through.objects.filter(
             quiz=OuterRef('pk'), user__parent_links__parent=user, user__parent_links__status=_APPROVED,
@@ -37,7 +45,7 @@ def quizzes_for(user: User) -> QuerySet[Quiz]:
             course__enrollments__status=_ENROLLED,
             course__enrollments__student__parent_links__parent=user,
             course__enrollments__student__parent_links__status=_APPROVED,
-        ).filter(~restricted | child_assigned).exclude(not_yet_opened).distinct()
+        ).filter(~restricted | child_assigned).exclude(not_yet_opened).filter(~_in_unfinished_exam()).distinct()
     return qs
 
 

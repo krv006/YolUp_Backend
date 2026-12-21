@@ -1,5 +1,6 @@
 """Chat views — yupqa qatlam: HTTP <-> chat services/selectors."""
 import json
+import math
 import re
 from urllib.parse import quote
 
@@ -308,7 +309,12 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
         try:
             millis = float(data.get('duration_ms'))
         except (TypeError, ValueError):
-            millis = float(data.get('duration') or 0) * 1000
+            try:
+                millis = float(data.get('duration') or 0) * 1000
+            except (TypeError, ValueError):
+                raise ValidationError({'duration_ms': _("Son bo'lishi kerak.")}) from None
+        if not math.isfinite(millis):
+            raise ValidationError({'duration_ms': _("Son bo'lishi kerak.")})
         message, created = services.send_message_ex(
             user=request.user, room_id=pk, text=data.get('text'), reply_to_id=data.get('reply_to_id'),
             client_message_id=data.get('client_message_id'), upload=request.FILES.get('file'),

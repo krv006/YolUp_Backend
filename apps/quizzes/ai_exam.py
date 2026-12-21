@@ -155,10 +155,15 @@ _WRITER_SYSTEM = (
 )
 
 
+def _rows(value) -> list:
+    """Model ro'yxat o'rniga boshqa narsa yozsa — bo'sh ro'yxat (bitta buzilgan savol butun ishni yiqitmasin)."""
+    return value if isinstance(value, list) else []
+
+
 def _int(value, default=None):
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -171,6 +176,13 @@ def _strs(value) -> list:
         if text and text.lower() != 'none':
             out.append(text[:500])
     return out
+
+
+def _options(raw) -> list:
+    """Variantlar matni. `_strs` dan farqi: hech narsa tashlab yuborilmaydi, chunki to'g'ri javob TARTIB RAQAMI bilan berilgan
+    (bitta variant tushib qolsa kalit boshqasiga surilardi). Bo'sh variant bo'lsa savol yaroqsiz: bo'sh ro'yxat."""
+    options = [str(o.get('text') if isinstance(o, dict) else o).strip()[:500] if o is not None else '' for o in _rows(raw.get('options'))]
+    return options if all(options) else []
 
 
 # ─── Reja ──────────────────────────────────────────────────────────────────
@@ -192,11 +204,11 @@ def normalize_plan(raw, *, fallback_count: int) -> dict:
         return default_plan(fallback_count)
     max_total = settings.AI_EXAM_MAX_QUESTIONS
     sections, total = [], 0
-    for index, section in enumerate((raw.get('sections') or [])[:MAX_SECTIONS], start=1):
+    for index, section in enumerate(_rows(raw.get('sections'))[:MAX_SECTIONS], start=1):
         if not isinstance(section, dict):
             continue
         blocks = []
-        for block in (section.get('blocks') or [])[:MAX_BLOCKS_PER_SECTION]:
+        for block in _rows(section.get('blocks'))[:MAX_BLOCKS_PER_SECTION]:
             if not isinstance(block, dict) or block.get('type') not in KINDS:
                 continue
             count = _int(block.get('count'), 0)
@@ -240,7 +252,7 @@ def normalize_plan(raw, *, fallback_count: int) -> dict:
     return {
         'exam_name': str(raw.get('exam_name') or '')[:200],
         'language': str(raw.get('language') or 'auto')[:20],
-        'rules': [str(r)[:400] for r in (raw.get('rules') or []) if str(r).strip()][:20],
+        'rules': [str(r)[:400] for r in _rows(raw.get('rules')) if str(r).strip()][:20],
         'sections': sections,
     }
 
@@ -414,14 +426,14 @@ def _convert_question(raw, *, points: int, min_words: int = 0):
         return {**base, 'type': 'essay', 'min_words': min(1000, max(0, wanted))}
 
     if kind == 'mcq':
-        options, answer = _strs(raw.get('options')), _int(raw.get('answer'))
+        options, answer = _options(raw), _int(raw.get('answer'))
         if len(options) < 2 or answer is None or not 0 <= answer < len(options):
             return None
         return {**base, 'type': 'single', 'options': _option_dicts(options, {answer})}
 
     if kind == 'mcq_multiple':
-        options = _strs(raw.get('options'))
-        answers = {a for a in (_int(x) for x in (raw.get('answers') or [])) if a is not None and 0 <= a < len(options)}
+        options = _options(raw)
+        answers = {a for a in (_int(x) for x in _rows(raw.get('answers'))) if a is not None and 0 <= a < len(options)}
         if len(options) < 2 or not answers:
             return None
         return {**base, 'type': 'multiple', 'options': _option_dicts(options, answers)}
@@ -443,19 +455,15 @@ def _convert_question(raw, *, points: int, min_words: int = 0):
 
     if kind == 'matching':
         pairs = []
-        for pair in raw.get('pairs') or []:
+        for pair in _rows(raw.get('pairs')):
             if isinstance(pair, dict) and str(pair.get('left') or '').strip() and str(pair.get('right') or '').strip():
                 pairs.append({'left': str(pair['left']).strip()[:500], 'right': str(pair['right']).strip()[:500]})
         return {**base, 'type': 'matching', 'pairs': pairs[:12]} if len(pairs) >= 2 else None
 
     if kind == 'fill_blank':
         markers = [int(n) for n in re.findall(r'\{\{(\d+)\}\}', text)]
-        blanks = []
-        for item in raw.get('blanks') or []:
-            answers = _strs(item)
-            if answers:
-                blanks.append({'answers': answers})
-        if not blanks or markers != list(range(1, len(markers) + 1)) or len(markers) > len(blanks):
+        blanks = [{'answers': _strs(item)} for item in _rows(raw.get('blanks'))[:len(markers)]]
+        if not blanks or not all(blank['answers'] for blank in blanks) or markers != list(range(1, len(markers) + 1)) or len(markers) > len(blanks):
             return None
         return {**base, 'type': 'fill_blank', 'blanks': blanks[:len(markers)]}
 
@@ -497,7 +505,7 @@ def _belongs(raw: dict, block_index: int, block: dict) -> bool:
 def _script_turns(data: dict) -> list:
     """Modelning `script` ro'yxatini tozalaydi: [{'speaker': 'A', 'text': '...'}]."""
     turns = []
-    for item in data.get('script') or []:
+    for item in _rows(data.get('script')):
         if isinstance(item, dict):
             text = str(item.get('text') or '').strip()
             speaker = str(item.get('speaker') or 'A').strip().upper()[:1] or 'A'
@@ -604,7 +612,7 @@ def _judge(candidates: list, source: str, language: str) -> set:
         logger.warning("AI tekshiruvi ishlamadi, o'tkazib yuborildi: %s", exc)
         return set()
     bad = set()
-    for item in data.get('verdicts') or []:
+    for item in _rows(data.get('verdicts')):
         number = _int(item.get('id')) if isinstance(item, dict) else None
         if number is not None and 0 <= number < len(candidates) and item.get('ok') is False:
             bad.add(number)
@@ -622,7 +630,7 @@ def _judge(candidates: list, source: str, language: str) -> set:
 def _essays_ok(data: dict, section: dict) -> bool:
     """Har insho blokida to'liq topshiriq bormi: kamida ~25 so'z (ko'rsatma qatorining o'zi yetarli emas); ma'lumot
     jadvali talab qilinadigan blokda (IELTS Task 1) - kamida 3 qator jadval (`|`). Blok raqami bo'yicha, yo'q bo'lsa tartib bo'yicha."""
-    essays = [q for q in (data.get('questions') or []) if isinstance(q, dict) and q.get('kind') == 'essay']
+    essays = [q for q in _rows(data.get('questions')) if isinstance(q, dict) and q.get('kind') == 'essay']
     positions = [i for i, block in enumerate(section['blocks']) if block['type'] == 'essay']
     for order, index in enumerate(positions):
         mine = [q for q in essays if _int(q.get('block')) == index] or essays[order:order + 1]
@@ -710,7 +718,7 @@ def _translate(questions: list, language_name: str) -> int:
         except llm.LLMError as exc:
             logger.warning("Savollarni tarjima qilib bo'lmadi, o'z tilida qoldi: %s", exc)
             continue
-        for item in data.get('items') or []:
+        for item in _rows(data.get('items')):
             number = _int(item.get('id')) if isinstance(item, dict) else None
             if number is None or not 0 <= number < len(batch):
                 continue
@@ -818,7 +826,7 @@ def _write_pass(plan: dict, index: int, material: str, *, avoid_topics: list, to
         transcript = _transcript(turns)
         audio_path = _store_audio(_synthesize(turns))
 
-    raw_questions = [q for q in (data.get('questions') or []) if isinstance(q, dict)]
+    raw_questions = [q for q in _rows(data.get('questions')) if isinstance(q, dict)]
     judging = bool(settings.AI_EXAM_JUDGE)
     candidates, dropped = [], 0  # candidates: [(blok, savol, zaxirami)]
     for block_index, block in blocks:

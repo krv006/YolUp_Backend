@@ -8,6 +8,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
+from apps.core.text import clean_text
 from apps.core.uploads import check_picture
 from . import selectors
 from .models import Consent, ParentChildLink, TeacherCertificate, User
@@ -17,7 +18,7 @@ PHONE_RE = re.compile(r'^\+?[0-9][0-9 ()-]{5,18}$')
 
 
 def clean_phone(value: str) -> str:
-    value = (value or '').strip()
+    value = clean_text(value, 'phone')
     if value and not PHONE_RE.match(value):
         raise serializers.ValidationError(_("Telefon raqami noto'g'ri (masalan +998901234567)."))
     return value
@@ -93,7 +94,12 @@ class UserSerializer(serializers.ModelSerializer):
     """O'qituvchi uchun `avg_rating`/`rating_count` — barcha darslari bo'yicha
     umumiy reyting (boshqa rollarda `null`, apps.lessons.LessonRating asosida
     hisoblanadi — selectors.teacher_rating_stats). `certificates` ham xuddi
-    shunday — faqat o'qituvchida, boshqa rollarda bo'sh ro'yxat."""
+    shunday — faqat o'qituvchida, boshqa rollarda bo'sh ro'yxat.
+
+    `phone` va `invite_code` standart holda `null`: bu serializer chat, kurs katalogi, bildirishnoma kabi begonalar ko'radigan
+    joylarda ishlatiladi. Haqli ko'ruvchi uchun `ContactUserSerializer` (o'z yozuvini esa foydalanuvchi doim to'liq ko'radi)."""
+
+    show_contacts = False
 
     avg_rating = serializers.SerializerMethodField()
     rating_count = serializers.SerializerMethodField()
@@ -108,6 +114,13 @@ class UserSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['role', 'invite_code', 'is_approved']
         extra_kwargs = {'username': {'validators': username_validators()}}
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        viewer = getattr(self.context.get('request'), 'user', None)
+        if not self.show_contacts and getattr(viewer, 'pk', None) != obj.pk:
+            data.update({key: None for key in ('phone', 'invite_code') if key in data})
+        return data
 
     def get_certificates(self, obj):
         if obj.role != User.Role.TEACHER:
@@ -142,6 +155,12 @@ class UserSerializer(serializers.ModelSerializer):
         return self._rating_stats(obj)['rating_count']
 
 
+class ContactUserSerializer(UserSerializer):
+    """`UserSerializer` + telefon va taklif kodi. Faqat haqli ko'ruvchiga: admin, tasdiqlangan ota-ona/farzand, guruh o'qituvchisi."""
+
+    show_contacts = True
+
+
 class LinkedAccountSerializer(serializers.ModelSerializer):
     """Xuddi shu telefon raqamidagi BOSHQA akkaunt — qisqa ko'rinish (to'liq
     UserSerializer emas — reyting/sertifikat kabi og'ir maydonlar shart emas)."""
@@ -151,7 +170,7 @@ class LinkedAccountSerializer(serializers.ModelSerializer):
         fields = ['id', 'username', 'first_name', 'last_name', 'role']
 
 
-class MeSerializer(UserSerializer):
+class MeSerializer(ContactUserSerializer):
     """`/auth/me/` uchun — UserSerializer + `linked_accounts` (faqat o'zining
     profilida ko'rinadi, boshqa joyda UserSerializer ishlatilganda yo'q —
     boshqa foydalanuvchining telefon-egalari ro'yxati oshkor bo'lmasligi uchun)."""
@@ -361,8 +380,8 @@ class LinkSerializer(serializers.ModelSerializer):
     """Bog'lanish + farzand haqida qisqa ma'lumot. `last_seen_at` / `is_online` faqat TASDIQLANGAN bog'lanishda (so'rov
     kutilayotganda ota-ona o'quvchining onlayn holatini ko'rmaydi); `expires_at` — faqat PENDING so'rovda."""
 
-    parent = UserSerializer(read_only=True)
-    student = UserSerializer(read_only=True)
+    parent = ContactUserSerializer(read_only=True)
+    student = ContactUserSerializer(read_only=True)
     grade = serializers.SerializerMethodField()
     courses_count = serializers.SerializerMethodField()
     last_seen_at = serializers.SerializerMethodField()
@@ -377,6 +396,15 @@ class LinkSerializer(serializers.ModelSerializer):
             'id', 'parent', 'student', 'status', 'created_at', 'responded_at', 'grade', 'courses_count',
             'last_seen_at', 'is_online', 'expires_at', 'reminded_at', 'focus_alert_after',
         ]
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        if obj.status != ParentChildLink.Status.APPROVED:  # so'rov yuborgan har kim o'quvchining telefonini ko'rmasin
+            viewer = getattr(self.context.get('request'), 'user', None)
+            for side in ('parent', 'student'):
+                if getattr(viewer, 'pk', None) != getattr(obj, f'{side}_id'):
+                    data[side].update(phone=None, invite_code=None)
+        return data
 
     def get_grade(self, obj) -> str:
         return obj.student.grade

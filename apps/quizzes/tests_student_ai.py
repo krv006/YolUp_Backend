@@ -39,6 +39,12 @@ class StudentAiTests(TestCase):
         ok = self.call('explain', {'question': 'Savol'}, {'explanation': 'ok'})
         self.assertEqual(ok.json()['used'], 1)
 
+    def test_malformed_model_answer_is_a_clean_error(self):
+        for questions in (['matn'], 'matn', [{'text': 'S', 'options': 5, 'correct_index': 0}]):
+            response = self.call('practice', {'topic': 'Kasrlar'}, {'questions': questions})
+            self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(self.call('explain', {'question': 'Savol'}, {'explanation': 'ok'}).json()['used'], 1)
+
     @override_settings(STUDENT_AI_DAILY_LIMIT=2)
     def test_daily_limit(self):
         for _ in range(2):
@@ -122,3 +128,12 @@ class PracticeSoundnessTests(TestCase):
         bad = {'text': '5-2x=3x+1, x=?', 'equation': '5-2*x=3*x+1', 'options': ['0', '2', '1', '4'], 'correct_index': 0}
         response, _ = self.run_practice([good, bad], [])
         self.assertEqual([q['text'] for q in response.json()['questions']], ['2x+3=11, x=?'])
+
+
+class ServiceErrorTests(TestCase):
+    def test_an_error_given_as_plain_text_is_a_clean_error(self):
+        """OpenAI-mos boshqa xizmatlar `{"error": "matn"}` qaytaradi: 500 emas, tushunarli xato."""
+        for body in ({'error': 'boom'}, ['boom']):
+            response = mock.Mock(status_code=500, json=lambda body=body: body)
+            with mock.patch('apps.quizzes.llm.requests.post', return_value=response), self.assertRaises(llm.LLMError):
+                llm.chat_json('s', 'u')

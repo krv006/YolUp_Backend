@@ -31,6 +31,7 @@ Server -> client:
         o'chirildi. Ikkalasidan keyin ulanish 4403 bilan yopiladi
 """
 import logging
+import time
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
@@ -42,6 +43,7 @@ TYPING_KINDS = ('text', 'voice')
 TYPING_FANOUT_SECONDS = 2        # bir kishining "yozmoqda"si chat ro'yxatiga shuncha soniyada bir marta uzatiladi
 TYPING_FANOUT_MAX_MEMBERS = 100  # undan katta guruhlarda ro'yxatga uzatilmaydi
 TYPING_MEMBERS_TTL = 30          # a'zolar ro'yxati keshi (soniya)
+TYPING_CHECK_SECONDS = 5         # yozish huquqi shu oraliqda bir marta qayta tekshiriladi
 
 
 def group_name(room_id) -> str:
@@ -106,6 +108,8 @@ class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJs
         user = self.scope['user']
 
         if kind == 'typing':
+            if not await self._may_type(user):  # bloklangan yoki yoza olmaydigan odam "yozmoqda" bo'lib ko'rinmasin
+                return
             typing_kind = content.get('kind') if content.get('kind') in TYPING_KINDS else 'text'
             name = user.first_name or user.username
             await self.channel_layer.group_send(self.group, {
@@ -195,11 +199,30 @@ class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJs
         await self.close(code=4403)
 
     # ── sync DB yordamchilari ──
+    async def _may_type(self, user) -> bool:
+        checked_at, allowed = getattr(self, '_typing_right', (None, False))
+        if checked_at is None or time.monotonic() - checked_at >= TYPING_CHECK_SECONDS:
+            allowed = await self._can_type(user)
+            self._typing_right = (time.monotonic(), allowed)
+        return allowed
+
     @database_sync_to_async
-    def _can_read(self, user, room_id) -> bool:
+    def _can_type(self, user) -> bool:
         from . import selectors
         from .models import ChatRoom
 
+        room = ChatRoom.objects.select_related('course', 'teacher', 'student').filter(pk=self.room_id).first()
+        return room is not None and (selectors.can_write(user, room) or selectors.can_comment(user, room))
+
+    @database_sync_to_async
+    def _can_read(self, user, room_id) -> bool:
+        from apps.core.permissions import user_has_perm
+
+        from . import selectors
+        from .models import ChatRoom
+
+        if not user_has_perm(user, 'chat.use'):  # HTTP bilan bir xil (tasdig'i olingan o'qituvchi ham kirmaydi)
+            return False
         try:
             room = ChatRoom.objects.select_related('course', 'teacher', 'student').get(pk=room_id)
         except ChatRoom.DoesNotExist:

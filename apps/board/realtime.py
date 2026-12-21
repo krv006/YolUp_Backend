@@ -37,6 +37,16 @@ def send_to_user(lesson_id, user_id, event: dict) -> None:
     async_to_sync(layer.group_send)(user_group_name(lesson_id, user_id), {'type': 'board.event', 'event': event})
 
 
+def close_for_user(lesson_id, user_id) -> None:
+    """Guruhdan chiqarilgan yoki darsdan chetlatilgan o'quvchining ochiq doska ulanishlarini yopadi (4403): ruxsat faqat
+    ulanish paytida tekshiriladi, ochiq soket buni o'zi bilmaydi."""
+    from channels.layers import get_channel_layer
+
+    layer = get_channel_layer()
+    if layer is not None:
+        async_to_sync(layer.group_send)(user_group_name(lesson_id, user_id), {'type': 'board.member_removed'})
+
+
 def broadcast_attention(lesson_id, user_id, check_id, due_at) -> None:
     """"Siz shu yerdamisiz?" tekshiruvi VAQTI KELGANDA faqat shu o'quvchiga (o'quvchi jadvalni oldindan bila olmaydi: server
     aynan `due_at` paytida yuboradi). Ilgari mijoz har 3-6 soniyada so'rab turardi."""

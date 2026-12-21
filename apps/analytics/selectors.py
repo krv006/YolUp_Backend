@@ -8,8 +8,7 @@ o'tishi mumkin, shuning uchun avval xavfsiz ID ro'yxati olinadi.
 """
 from datetime import timedelta
 
-from django.db.models import Avg, Count, F, IntegerField, OuterRef, Q, Subquery, Sum
-from django.db.models.functions import Coalesce
+from django.db.models import Avg, Count, F, Q, Sum
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -64,19 +63,9 @@ def _format_label(period: str, start) -> str:
     return str(start.year)
 
 
-def _count_sq(model, **filters):
-    """Tashqi qatorga bog'liq COUNT — kesishuvchi JOIN o'rniga (JOIN+DISTINCT har bir dars uchun enrollments x attendances
-    ko'paytmasini hosil qilardi; 10 000 foydalanuvchida bu soniyalarga cho'zilardi)."""
-    key = next(iter(filters))
-    return Coalesce(Subquery(
-        model.objects.filter(**filters).order_by().values(key.split('__')[0]).annotate(c=Count('pk')).values('c')[:1],
-        output_field=IntegerField(),
-    ), 0)
-
-
 def _finished_with_attendance(course_ids=None, start=None, end=None):
     """Tugagan darslar + har biri uchun `enrolled` (kutilgan) va `attended` (kamida bir marta kirgan) sonlari."""
-    from apps.lessons.selectors import with_enrolled_at_lesson
+    from apps.lessons.selectors import with_attended_members, with_enrolled_at_lesson
 
     lessons = with_enrolled_at_lesson(Lesson.objects.filter(status=_FINISHED), 'enrolled')  # dars paytidagi tarkib
     if course_ids is not None:
@@ -85,9 +74,7 @@ def _finished_with_attendance(course_ids=None, start=None, end=None):
         lessons = lessons.filter(starts_at__gte=start)
     if end is not None:
         lessons = lessons.filter(starts_at__lt=end)
-    return lessons.annotate(
-        attended=_count_sq(Attendance, lesson=OuterRef('pk'), joined_at__isnull=False),
-    )
+    return with_attended_members(lessons, 'attended')
 
 
 def _attendance_rate(course_ids=None, start=None, end=None):
@@ -240,12 +227,19 @@ def _student_overview(student: User, attempts) -> dict:
     now = timezone.now()
     course_ids = list(Enrollment.objects.filter(student=student, status=_ENROLLED).values_list('course_id', flat=True))
 
-    graded = Submission.objects.filter(
-        student=student, status=Submission.Status.DONE, grade_value__isnull=False, assignment__grading='five',
-    )
-    grade = graded.aggregate(avg=Avg('grade_value'), n=Count('id'))
-    grade_by_course = {row['assignment__course_id']: row['avg'] for row in graded.order_by().values('assignment__course_id').annotate(
-        avg=Avg('grade_value'))}
+    # Qayta topshirilgan vazifada baho — ENG SO'NGGI topshiriqniki, "o'z vaqtida" esa BIRINCHISI bo'yicha (teacher.py bilan bir xil)
+    first, latest = {}, {}
+    for sub in Submission.objects.filter(student=student).exclude(status=Submission.Status.ERROR).select_related(
+            'assignment').only('assignment__course_id', 'assignment__grading', 'assignment__due_at', 'status', 'grade_value',
+                               'created_at').order_by('created_at'):
+        first.setdefault(sub.assignment_id, sub)
+        latest[sub.assignment_id] = sub
+    grades: dict = {}
+    for sub in latest.values():
+        if sub.status == Submission.Status.DONE and sub.grade_value is not None and sub.assignment.grading == Assignment.Grading.FIVE:
+            grades.setdefault(sub.assignment.course_id, []).append(sub.grade_value)
+    grade_by_course = {course_id: sum(values) / len(values) for course_id, values in grades.items()}
+    all_grades = [value for values in grades.values() for value in values]
 
     month_ago = now - timedelta(days=30)
     from apps.analytics.child import finished_lessons_for
@@ -254,16 +248,16 @@ def _student_overview(student: User, attempts) -> dict:
     total_lessons = finished.count()
     attended = Attendance.objects.filter(student=student, lesson__in=finished, joined_at__isnull=False).values('lesson').distinct().count()
 
-    due = Submission.objects.filter(student=student, assignment__due_at__isnull=False).select_related('assignment')
-    due_total = due.count()
-    on_time = sum(1 for item in due if item.created_at <= item.assignment.due_at)
+    due = [sub for sub in first.values() if sub.assignment.due_at]
+    due_total = len(due)
+    on_time = sum(1 for sub in due if sub.created_at <= sub.assignment.due_at)
 
     quiz_by_course = {row['quiz__course_id']: row['avg'] for row in attempts.order_by().annotate(
         pct=F('score') * 100.0 / F('max_score')).values('quiz__course_id').annotate(avg=Avg('pct'))}
     titles = dict(Course.objects.filter(pk__in=course_ids).values_list('id', 'title'))
     return {
-        'avg_grade': round(grade['avg'], 1) if grade['avg'] is not None else None,
-        'grades_count': grade['n'],
+        'avg_grade': round(sum(all_grades) / len(all_grades), 1) if all_grades else None,
+        'grades_count': len(all_grades),
         'attendance_rate_month': round(attended * 100 / total_lessons) if total_lessons else None,
         'lessons_attended': attended,
         'lessons_missed': max(total_lessons - attended, 0),

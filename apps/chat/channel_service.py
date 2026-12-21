@@ -11,6 +11,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from apps.accounts.models import ParentChildLink, User
 from apps.core import audit
+from apps.core.text import clean_text
 from apps.lessons.models import Course, Enrollment
 
 from . import contacts, realtime, services
@@ -87,14 +88,24 @@ def _link_courses(room: ChatRoom, course_ids: list) -> None:
         ChannelCourse.objects.get_or_create(room=room, course_id=course_id)
 
 
+def _drop_members(members) -> int:
+    """A'zolarni chiqaradi va ularning OCHIQ chat ulanishini yopadi (ruxsat faqat ulanish paytida tekshiriladi, aks holda
+    chiqarilgan odamga yangi postlar kelaverardi). Qaytaradi: nechta."""
+    rows = list(members.values_list('pk', 'room_id', 'user_id'))
+    RoomMember.objects.filter(pk__in=[pk for pk, _room, _user in rows]).delete()
+    for _pk, room_id, user_id in rows:
+        transaction.on_commit(lambda r=room_id, u=user_id: realtime.broadcast_room_member_removed(r, u))
+    return len(rows)
+
+
 def _drop_orphan_parents(room: ChatRoom) -> None:
     """Kanalda farzandi (tasdiqlangan bog'lanish bilan) qolmagan ota-onalarni chiqaradi."""
     student_ids = set(RoomMember.objects.filter(room=room, source=RoomMember.Source.STUDENT).values_list('user_id', flat=True))
-    RoomMember.objects.filter(room=room, source=RoomMember.Source.PARENT).exclude(
+    _drop_members(RoomMember.objects.filter(room=room, source=RoomMember.Source.PARENT).exclude(
         user_id__in=ParentChildLink.objects.filter(
             status=ParentChildLink.Status.APPROVED, student_id__in=student_ids,
         ).values('parent_id'),
-    ).delete()
+    ))
 
 
 # ── Guruh/bog'lanish o'zgarganda kanalni sinxronlash (signals orqali, apps/chat/signals.py) ─────────────
@@ -115,7 +126,7 @@ def sync_student_left(course_id, student_id) -> None:
         other = ChannelCourse.objects.filter(room=link.room).exclude(course_id=course_id).values('course_id')
         if Enrollment.objects.filter(course_id__in=other, student_id=student_id, status=Enrollment.Status.APPROVED).exists():
             continue  # kanalga bog'langan boshqa guruhda hamon o'qiyapti
-        member.delete()
+        _drop_members(RoomMember.objects.filter(pk=member.pk))
         _drop_orphan_parents(link.room)
 
 
@@ -137,12 +148,12 @@ def sync_parent_unlinked(parent_id) -> None:
 def create_channel(*, teacher: User, title, description='', course_ids=None, student_ids=None, request=None) -> ChatRoom:
     if teacher.role != User.Role.TEACHER:
         raise PermissionDenied(_("Kanalni faqat o'qituvchi ochadi."))
-    title = (title or '').strip()
+    title = clean_text(title, 'title')
     if not title or len(title) > MAX_TITLE:
         raise ValidationError({'title': _("Kanal nomi kerak (1-200 belgi).")})
     students, explicit, linked = _resolve_split(teacher, course_ids, student_ids)
     room = ChatRoom.objects.create(
-        kind=ChatRoom.Kind.CHANNEL, teacher=teacher, title=title, description=(description or '').strip(),
+        kind=ChatRoom.Kind.CHANNEL, teacher=teacher, title=title, description=clean_text(description, 'description'),
     )
     _link_courses(room, linked)
     _add_members(room, students, explicit)
@@ -191,7 +202,7 @@ def remove_member(*, teacher: User, room_id, user_id, request=None) -> None:
     member = RoomMember.objects.filter(room=room, user_id=user_id if services._is_uuid(user_id) else None).first()
     if member is None:
         raise NotFound(_("A'zo topilmadi."))
-    member.delete()
+    _drop_members(RoomMember.objects.filter(pk=member.pk))
     if member.source == RoomMember.Source.STUDENT:
         _drop_orphan_parents(room)
     audit.record(action='chat.channel_member_remove', actor=teacher, target=room, request=request)
@@ -209,7 +220,7 @@ def unlink_course(*, teacher: User, room_id, course_id, request=None) -> int:
     before = RoomMember.objects.filter(room=room).count()
     remaining = ChannelCourse.objects.filter(room=room).values('course_id')
     still = Enrollment.objects.filter(course_id__in=remaining, status=Enrollment.Status.APPROVED).values('student_id')
-    RoomMember.objects.filter(room=room, source=RoomMember.Source.STUDENT, explicit=False).exclude(user_id__in=still).delete()
+    _drop_members(RoomMember.objects.filter(room=room, source=RoomMember.Source.STUDENT, explicit=False).exclude(user_id__in=still))
     _drop_orphan_parents(room)
     removed = before - RoomMember.objects.filter(room=room).count()
     audit.record(action='chat.channel_course_unlink', actor=teacher, target=room, meta={'removed': removed}, request=request)

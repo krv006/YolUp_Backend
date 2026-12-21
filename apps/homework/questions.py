@@ -4,6 +4,8 @@ import math
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 
+from apps.core.text import clean_text
+
 from .models import AssignmentQuestion, SubmissionAnswer
 
 T = AssignmentQuestion.Type
@@ -35,7 +37,10 @@ def clean_questions(raw) -> list:
         qtype = item.get('type')
         if qtype not in AssignmentQuestion.Type.values:
             raise _err(index, 'type', _("single, multiple, short yoki long."))
-        text = str(item.get('text') or '').strip()
+        try:
+            text = clean_text(item.get('text'))
+        except ValidationError:
+            text = ''
         if not text or len(text) > MAX_TEXT:
             raise _err(index, 'text', _("Savol matni kerak (1-5000 belgi)."))
         points = item.get('points', 1)
@@ -43,7 +48,8 @@ def clean_questions(raw) -> list:
             raise _err(index, 'points', _("Ball 1 dan 1000 gacha butun son."))
         options, correct = [], []
         if qtype in TEST_TYPES:
-            options = [str(o or '').strip() for o in (item.get('options') or [])]
+            raw_options = item.get('options')
+            options = [str(o or '').replace('\x00', '').strip() for o in raw_options] if isinstance(raw_options, list) else []
             if not 2 <= len(options) <= MAX_OPTIONS or any(not o or len(o) > 500 for o in options):
                 raise _err(index, 'options', _("2 dan 10 gacha bo'sh bo'lmagan variant kerak."))
             correct = item.get('correct')
@@ -105,7 +111,7 @@ def parse_answers(assignment, raw) -> list:
                 raise ValidationError({'answers': _("Bu savolda faqat bitta variant tanlanadi.")})
             result.append((question, chosen))
         else:
-            text = str(answer or '').strip()
+            text = clean_text(answer, 'answers')
             if len(text) > MAX_ANSWER:
                 raise ValidationError({'answers': _("Javob juda uzun.")})
             result.append((question, text))
@@ -150,7 +156,7 @@ def open_answers_text(submission) -> str:
     """AI'ga beriladigan o'quvchi ishi: ochiq savollar va javoblari (testlar AI'ga yuborilmaydi)."""
     lines = []
     for number, answer in enumerate(
-        [a for a in submission.answers.select_related('question') if a.question.type in OPEN_TYPES], start=1,
+        [a for a in submission.answers.select_related('question').order_by('question__order') if a.question.type in OPEN_TYPES], start=1,
     ):
         lines.append(f'Question {number} ({answer.question.points} points): {answer.question.text}\nStudent answer: {answer.answer or "[no answer]"}')
     return '\n\n'.join(lines)[:30000]
@@ -193,7 +199,7 @@ def apply_teacher_scores(submission, scores) -> float | None:
             raise ValidationError({'answer_scores': _("Noma'lum savol.")})
         try:
             value = float(raw)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise ValidationError({'answer_scores': _("Ball raqam bo'lishi kerak.")}) from None
         if not math.isfinite(value) or not 0 <= value <= answer.question.points:
             raise ValidationError({'answer_scores': _("Ball 0 dan savol balligacha bo'lishi kerak.")})

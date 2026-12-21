@@ -12,12 +12,13 @@ from django.http import HttpResponse
 from django.utils.translation import gettext_lazy as _
 from rest_framework import generics, status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
-from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.core.parsers import JSONParser
 from apps.core.permissions import RequirePerm, TestCreationAllowed
 
 from . import ai_answers, ai_jobs, ai_usage, attempts_export, export, google_forms_api, selectors, services
@@ -395,21 +396,14 @@ class QuizAttemptsExportView(APIView):
 
 
 class QuizNotAttemptedView(APIView):
-    """Guruhdagi o'quvchilardan bu testni hali topshirmaganlar (guruhsiz testda bo'sh ro'yxat)."""
+    """Test berilgan o'quvchilardan uni hali topshirmaganlar (guruhsiz testda bo'sh ro'yxat)."""
 
     def get_permissions(self):
         return [RequirePerm('quiz.create')()]
 
     def get(self, request, pk):
-        from apps.lessons.models import Enrollment
-
         quiz = _get_quiz(request.user, pk)
-        if not quiz.course_id:
-            return Response([])
-        students = (
-            User.objects.filter(enrollments__course_id=quiz.course_id, enrollments__status=Enrollment.Status.APPROVED)
-            .exclude(quiz_attempts__quiz=quiz).distinct()
-        )
+        students = services.audience_students(quiz).exclude(quiz_attempts__quiz=quiz)
         rows = []
         for student in sorted(students, key=lambda u: (u.get_full_name() or u.username).lower()):
             avatar = student.avatar.url if student.avatar else None
@@ -705,6 +699,9 @@ class QuizStatsView(APIView):
         if request.user.role not in (*_STAFF_ROLES, User.Role.STUDENT):
             raise PermissionDenied(_("Savollar statistikasi faqat o'qituvchi va o'quvchiga."))
         questions = list(quiz.questions.exclude(type=Question.Type.ESSAY).order_by('order', 'created_at'))
+        seen = None
+        if request.user.role == User.Role.STUDENT:  # savol matnini testdan oldin (yoki o'ziga tushmaganini) ko'rib bo'lmasin
+            seen = set(AnswerResponse.objects.filter(attempt__quiz=quiz, attempt__student=request.user).values_list('question_id', flat=True))
         rows = {
             row['question']: row for row in AnswerResponse.objects.filter(attempt__quiz=quiz).values('question').annotate(
                 total=Count('pk'), wrong=Count('pk', filter=Q(is_correct=False)),
@@ -713,7 +710,7 @@ class QuizStatsView(APIView):
         result = []
         for position, question in enumerate(questions, 1):
             row = rows.get(question.id)
-            if not row or not row['total']:
+            if not row or not row['total'] or (seen is not None and question.id not in seen):
                 continue
             label = ' '.join(question.text.split())
             result.append({
@@ -738,8 +735,8 @@ class QuizMiniTestView(APIView):
         if not _is_uuid(request.data.get('quiz_id')):
             raise ValidationError({'quiz_id': _("Test id'si kerak.")})
         quiz = _get_quiz(request.user, request.data.get('quiz_id'))
-        if request.user.role not in _STAFF_ROLES or quiz.course.teacher_id != request.user.id:
-            raise PermissionDenied(_("Bu test sizning guruhingizniki emas."))
+        if not services._is_owner(quiz, request.user):
+            raise PermissionDenied(_('Bu test sizga tegishli emas.'))
         raw = request.data.get('wrong_question_ids')
         if not isinstance(raw, list) or not 1 <= len(raw) <= 30:
             raise ValidationError({'wrong_question_ids': _("1 tadan 30 tagacha savol id'si ro'yxati kerak.")})

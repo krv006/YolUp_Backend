@@ -1,4 +1,5 @@
 """Chetlashtirish: o'quvchi xonadan chiqarilmagan bo'lsa o'qituvchi buni biladi."""
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.utils import timezone
@@ -23,7 +24,8 @@ class BanRemovalTests(APITestCase):
             if error:
                 raise error
 
-        with patch('apps.live.services.asyncio.run', side_effect=run):
+        # Faqat `services` ichidagi nom almashtiriladi: umumiy `asyncio.run` ni asgiref ham ishlatadi (doska ulanishini yopish)
+        with patch('apps.live.services.asyncio', SimpleNamespace(run=run)):
             response = self.client.post('/api/v1/live/ban/', {
                 'lesson_id': str(self.lesson.id), 'student_id': str(self.student.id),
             }, format='json')

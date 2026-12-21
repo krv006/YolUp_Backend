@@ -12,8 +12,9 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from apps.accounts.models import User
 from apps.core import audit
+from apps.core.text import clean_text
 
-from .models import Course, Enrollment, archive_membership
+from .models import Course, Enrollment, Lesson, archive_membership
 
 
 def _own_club(teacher: User, club_id) -> Course:
@@ -33,7 +34,7 @@ def _students(teacher: User, course_ids, student_ids) -> set:
 
 
 def _enroll(club: Course, student_ids: set) -> list:
-    """Yangi a'zolarni darhol APPROVED qiladi. Qaytaradi: yangi qo'shilgan o'quvchilar."""
+    """Yangi a'zolarni darhol APPROVED qiladi. Qaytaradi: yangi a'zo bo'lganlar (kutayotgan yozuvi tasdiqlanganlar ham)."""
     existing = {str(i) for i in Enrollment.objects.filter(course=club, student_id__in=student_ids).values_list('student_id', flat=True)}
     fresh = [sid for sid in student_ids if sid not in existing]
     for sid in fresh:  # save() orqali: oldin chiqib ketgan a'zoning asl qo'shilgan sanasi tiklanadi
@@ -43,6 +44,7 @@ def _enroll(club: Course, student_ids: set) -> list:
         pending.status = Enrollment.Status.APPROVED
         pending.joined_at = None  # save() qayta belgilaydi (tarix bo'lsa tiklaydi)
         pending.save()
+        fresh.append(str(pending.student_id))
     return fresh
 
 
@@ -70,14 +72,14 @@ def create_club(*, teacher: User, title, description='', subject='', course_ids=
 
     if teacher.role != User.Role.TEACHER:
         raise PermissionDenied(_("Klubni faqat o'qituvchi ochadi."))
-    title = (title or '').strip()
+    title = clean_text(title, 'title')
     if not title or len(title) > 200:
         raise ValidationError({'title': _("Klub nomi kerak (1-200 belgi).")})
     if subject and subject not in Course.Subject.values:
         raise ValidationError({'subject': _("Noma'lum fan.")})
     members = _students(teacher, course_ids, student_ids)
     club = services.create_course(
-        teacher=teacher, request=request, title=title, description=(description or '').strip(),
+        teacher=teacher, request=request, title=title, description=clean_text(description, 'description'),
         subject=subject or Course.Subject.OTHER, kind=Course.Kind.CLUB,
     )
     added = _enroll(club, members)
@@ -90,13 +92,13 @@ def update_club(*, teacher: User, club_id, title=None, description=None, request
     club = _own_club(teacher, club_id)
     fields = []
     if title is not None:
-        title = str(title).strip()
+        title = clean_text(title, 'title')
         if not title or len(title) > 200:
             raise ValidationError({'title': _("Klub nomi kerak (1-200 belgi).")})
         club.title = title
         fields.append('title')
     if description is not None:
-        club.description = str(description).strip()
+        club.description = clean_text(description, 'description')
         fields.append('description')
     if fields:
         club.save(update_fields=[*fields, 'updated_at'])
@@ -115,9 +117,17 @@ def delete_club(*, teacher: User, club_id, request=None) -> None:
     from apps.chat.models import ChatRoom
     from apps.chat.realtime import announce_room_deleted
 
+    from . import services
+
+    services._announce_group_deleted(teacher, club)
+    services.end_live_rooms(club.lessons.filter(status=Lesson.Status.LIVE))
     room = ChatRoom.objects.filter(kind=ChatRoom.Kind.COURSE, course=club).first()
     if room is not None:
         announce_room_deleted(room)
+    # guruh o'chirilgandagi kabi: a'zolik va mashg'ulotlar qolsa, ular o'quvchi jadvali va hisobotlarida ko'rinib turardi
+    archive_membership(list(club.enrollments.all()))
+    club.enrollments.all().delete()
+    club.lessons.update(is_deleted=True, deleted_at=timezone.now())
     club.delete()  # SoftDeleteModel: xabarlar saqlanadi, lekin chat hech kimga ko'rinmaydi (chat/selectors.py)
 
 
@@ -133,8 +143,12 @@ def add_members(*, teacher: User, club_id, course_ids=None, student_ids=None, re
 @transaction.atomic
 def remove_member(*, teacher: User, club_id, student_id, request=None) -> None:
     club = _own_club(teacher, club_id)
-    archive_membership(list(Enrollment.objects.filter(course=club, student_id=student_id)))
-    deleted, _details = Enrollment.objects.filter(course=club, student_id=student_id).delete()
-    if not deleted:
+    from .services import after_member_removed
+
+    rows = list(Enrollment.objects.filter(course=club, student_id=student_id).select_related('student'))
+    if not rows:
         raise NotFound(_("A'zo topilmadi."))
+    archive_membership(rows)
+    Enrollment.objects.filter(pk__in=[row.pk for row in rows]).delete()
+    after_member_removed(club, rows[0].student, teacher)
     audit.record(action='club.member_remove', actor=teacher, target=club, request=request)

@@ -83,11 +83,18 @@ class BoardConsumer(ResilientJsonMixin, SessionBoundMixin, AsyncJsonWebsocketCon
     async def board_event(self, message):
         await self.send_json(message['event'])
 
+    async def board_member_removed(self, message):
+        await self.close(code=4403)
+
     # ── sync DB yordamchilari ──
     @database_sync_to_async
     def _can_view(self, user, lesson_id) -> bool:
+        from apps.core.permissions import user_has_perm
+
         from . import services
 
+        if not user_has_perm(user, 'room.token'):  # HTTP bilan bir xil (tasdig'i olingan o'qituvchi ham kirmaydi)
+            return False
         try:
             lesson = services._get_lesson(lesson_id)  # noqa: SLF001 — modul ichki API
         except Exception:

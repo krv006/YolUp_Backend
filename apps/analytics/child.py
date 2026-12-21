@@ -183,7 +183,7 @@ def _score_points(student: User, viewer: User, now) -> list:
     """Ball tarixi nuqtalari: uy vazifasi (tasdiqlangan, eng so'nggi topshiriq), test (har testning eng so'nggi urinishi) va
     mock imtihon (natijasi ochiq bo'lgan). Hammasi 10 ballik shkalada."""
     from apps.exams import services as exam_services
-    from apps.exams.models import Exam, ExamAttempt
+    from apps.exams.models import ExamAttempt
     from apps.quizzes.models import QuizAttempt
 
     points = []
@@ -333,7 +333,8 @@ def child_rank(*, viewer: User, student_id, course_id, month=None, now=None) -> 
         try:
             year, mon = (int(part) for part in month.split('-'))
             anchor = timezone.localtime(now).replace(year=year, month=mon, day=1, hour=0, minute=0, second=0, microsecond=0)
-        except (ValueError, TypeError):
+            month_start(anchor, -1), month_start(anchor, 1)  # qo'shni oylar ham sana chegarasida bo'lsin
+        except (ValueError, TypeError, OverflowError):
             raise ValidationError({'month': "YYYY-MM ko'rinishida bo'lishi kerak."})
     else:
         anchor = month_start(now)

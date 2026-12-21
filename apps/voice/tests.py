@@ -217,6 +217,12 @@ class VoiceRoomFlowTests(VoiceRoomTestBase):
 
 
 class CloseStaleVoiceRoomsCommandTests(VoiceRoomTestBase):
+    def create_room(self, token, **extra):
+        """Hozirgina ochilgan xona tegilmaydi, shuning uchun bu testlarda xona 5 daqiqa oldin ochilgan."""
+        response = super().create_room(token, **extra)
+        VoiceRoom.objects.update(started_at=timezone.now() - timedelta(minutes=5))
+        return response
+
     def test_closes_room_with_no_real_livekit_participants(self):
         from django.core.management import call_command
 

@@ -20,6 +20,8 @@ import re
 
 from django.conf import settings
 
+from apps.core.text import clean_text
+
 from . import llm
 
 logger = logging.getLogger('apps')
@@ -161,7 +163,8 @@ def clean_result(data: dict, *, task: int, words: int) -> dict:
             'comment': _text(item.get('comment')), 'evidence': _text(item.get('evidence'), 300),
         })
     errors = []
-    for item in (data.get('errors') or [])[:8]:
+    raw_errors = data.get('errors')
+    for item in raw_errors[:8] if isinstance(raw_errors, list) else []:
         if isinstance(item, dict) and (_text(item.get('quote')) or _text(item.get('issue'))):
             errors.append({'quote': _text(item.get('quote'), 300), 'issue': _text(item.get('issue'), 200),
                            'correction': _text(item.get('correction'), 300)})
@@ -178,7 +181,7 @@ def clean_result(data: dict, *, task: int, words: int) -> dict:
 def evaluate(essay: str, *, prompt: str = '', task=None, minimum: int = 0, language: str = 'uz', images=()) -> dict:
     """Bitta Writing javobini baholaydi. `essay` matn yoki `images` (qo'lda yozilgan) bo'lishi kerak.
     Xatolar: `IeltsWritingError` (bo'sh/yaroqsiz javob), `llm.LLMError` (AI xizmati)."""
-    essay = (essay or '').strip()
+    essay = clean_text(essay, 'essay')
     if not essay and not images:
         raise IeltsWritingError("Javob bo'sh — baholanadigan matn yo'q.")
     task = task if task in (1, 2) else detect_task(prompt, minimum=minimum)

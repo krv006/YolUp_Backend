@@ -22,6 +22,8 @@ from . import selectors
 from .models import Exam, ExamAnswer, ExamAttempt, ExamSection, ExamTemplate
 from .presets import SYSTEM_TEMPLATES
 
+logger = logging.getLogger('apps')
+
 Kind = ExamSection.Kind
 
 # Bo'lim tugagandan keyin ham shu soniya ichida kelgan oxirgi avtosaqlash
@@ -168,18 +170,27 @@ def _is_owner(exam: Exam, user: User) -> bool:
     return exam.created_by_id == user.id or exam.course.teacher_id == user.id
 
 
-def _notify_exam(exam: Exam) -> None:
-    from apps.notifications.models import Notification
-    from apps.notifications.services import send_notification
+def _notify_exam(exam: Exam, kind: str = 'exam_scheduled', text: str | None = None) -> None:
+    """Guruh o'quvchilariga imtihon xabari. Xato imtihonning o'zini saqlashga xalaqit bermaydi."""
+    from apps.notifications.services import send_event
 
     when = timezone.localtime(exam.starts_at).strftime('%d.%m.%Y %H:%M')
-    description = f"«{exam.course.title}»: yangi imtihon — «{exam.title}», {when}."
-    for student in selectors.enrolled_students(exam):
-        send_notification(
-            sender=exam.course.teacher, description=description,
-            target_type=Notification.Target.USER, user_id=student.id,
-            link_type='exam', link_id=str(exam.id), kind='exam_scheduled',
+    text = text or f"yangi imtihon — «{exam.title}», {when}."
+    try:
+        send_event(
+            sender=exam.course.teacher, recipients=selectors.enrolled_students(exam), kind=kind,
+            description=f'«{exam.course.title}»: {text}',
+            # o'chirilgan imtihonga havola berilmaydi: bosilganda 404 chiqardi
+            link_type='' if kind == 'exam_cancelled' else 'exam', link_id='' if kind == 'exam_cancelled' else str(exam.id),
         )
+    except Exception:  # noqa: BLE001
+        logger.exception('%s bildirishnomasi yuborilmadi: %s', kind, exam.pk)
+
+
+def _exam_reminders(exam_id):
+    from apps.lessons.models import ReminderPref
+
+    return ReminderPref.objects.filter(kind=ReminderPref.Kind.EXAM, target_id=exam_id)
 
 
 @transaction.atomic
@@ -255,6 +266,7 @@ def _check_quiz(teacher: User, quiz: Quiz, key: str) -> None:
         raise ValidationError({'sections': _("%(key)s: testda savol yo'q.") % {'key': key}})
 
 
+@transaction.atomic
 def update_exam(*, teacher: User, exam: Exam, title=None, starts_at=None, start_now: bool = False) -> Exam:
     if not _is_owner(exam, teacher):
         raise PermissionDenied(_('Bu imtihon sizga tegishli emas.'))
@@ -264,20 +276,30 @@ def update_exam(*, teacher: User, exam: Exam, title=None, starts_at=None, start_
         exam.title = title.strip()
     if start_now:
         starts_at = timezone.now()
-    if starts_at is not None:
+    moved = starts_at is not None and starts_at != exam.starts_at
+    if moved:
         if not start_now and starts_at <= timezone.now():
             raise ValidationError({'starts_at': _("Boshlanish vaqti kelajakda bo'lishi kerak.")})
         duration = exam.ends_at - exam.starts_at
         exam.starts_at, exam.ends_at = starts_at, starts_at + duration
     exam.save()
+    if moved:
+        _exam_reminders(exam.id).update(sent_at=None)  # shaxsiy eslatma yangi vaqt bo'yicha qayta ishlaydi
+        when = timezone.localtime(exam.starts_at).strftime('%d.%m.%Y %H:%M')
+        text = f'«{exam.title}» imtihoni boshlandi.' if start_now else f"«{exam.title}» imtihonining vaqti o'zgardi: {when}."
+        transaction.on_commit(lambda: _notify_exam(exam, 'exam_rescheduled', text))
     return exam
 
 
+@transaction.atomic
 def delete_exam(*, teacher: User, exam: Exam) -> None:
     if not _is_owner(exam, teacher):
         raise PermissionDenied(_('Bu imtihon sizga tegishli emas.'))
     if exam.starts_at <= timezone.now() or exam.attempts.exists():
         raise ValidationError({'detail': _("Boshlangan imtihonni o'chirib bo'lmaydi.")})
+    _exam_reminders(exam.id).delete()
+    when = timezone.localtime(exam.starts_at).strftime('%d.%m.%Y %H:%M')
+    transaction.on_commit(lambda: _notify_exam(exam, 'exam_cancelled', f'{when} dagi «{exam.title}» imtihoni bekor qilindi.'))
     exam.delete()
 
 
@@ -435,11 +457,12 @@ def next_section(*, student: User, exam: Exam, now=None) -> dict:
     return current_payload(student=student, exam=exam, now=now)
 
 
+@transaction.atomic
 def finish_attempt(*, student: User, exam: Exam, now=None) -> ExamAttempt:
     now = now or timezone.now()
     if exam_state(exam, now) != 'running':
         raise PermissionDenied(_('Imtihon hozir davom etmayapti.'))
-    attempt, _created = ExamAttempt.objects.get_or_create(exam=exam, student=student)
+    attempt, _created = ExamAttempt.objects.select_for_update().get_or_create(exam=exam, student=student)
     if not attempt.finished_at:
         attempt.finished_at = now
         attempt.save(update_fields=['finished_at', 'updated_at'])
@@ -493,13 +516,14 @@ FOCUS_KINDS = ('blur', 'paste')
 MAX_FOCUS_EVENTS = 200
 
 
+@transaction.atomic
 def record_focus(*, student: User, exam: Exam, kind: str, now=None) -> int:
     """Imtihon DAVOMIDA boshqa oynaga o'tish (`blur`) yoki tashqaridan nusxa qo'yishga urinish (`paste`) qayd etiladi.
     Imtihon tugagan/boshlanmagan bo'lsa yoki urinish yo'q bo'lsa - hech narsa yozilmaydi. Qaytaradi: jami hodisalar soni."""
     if kind not in FOCUS_KINDS:
         raise ValidationError({'kind': _("Noto'g'ri hodisa turi.")})
     now = now or timezone.now()
-    attempt = ExamAttempt.objects.filter(exam=exam, student=student).first()
+    attempt = ExamAttempt.objects.select_for_update().filter(exam=exam, student=student).first()
     if attempt is None or attempt.finished_at or exam_state(exam, now) != 'running':
         return 0
     events = list(attempt.focus_events or [])

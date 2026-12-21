@@ -2,13 +2,14 @@
 import json
 import shutil
 import tempfile
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
-from apps.notifications.models import Notification
+from apps.notifications.models import Notification, NotificationRecipient
 from apps.notifications.serializers import NotificationSerializer
 
 from .models import HelpArticleFeedback, HelpConfig, HelpVideo, SupportAttachment, SupportTicket
@@ -153,7 +154,7 @@ class HelpCenterTests(TestCase):
         self.assertFalse(api().get('/api/v1/help/config/').json()['online'])
 
     def test_online_follows_working_hours_in_auto_mode(self):
-        from datetime import datetime, time
+        from datetime import datetime
         from unittest import mock
         from zoneinfo import ZoneInfo
 
@@ -209,3 +210,30 @@ class HelpCenterTests(TestCase):
         SupportTicket.objects.filter(pk=b['id']).update(number=501)
         migration.number_existing(apps, None)
         self.assertEqual(list(SupportTicket.objects.order_by('created_at').values_list('number', flat=True)), [1001, 1002])
+
+
+class StaffNotificationTests(TestCase):
+    def test_superuser_without_an_admin_role_hears_about_new_tickets(self):
+        """`_is_staff` superuser'ni xodim deb biladi, xabarnoma ham unga borishi kerak (rol standart "student" bo'ladi)."""
+        root = User.objects.create_superuser(username='root_s', password='x')
+        User.objects.filter(pk=root.pk).update(role='student')
+        user = User.objects.create_user(username='asks', password='x', role='student')
+        client = api(user)
+        r = client.post("/api/v1/support/tickets/", {"subject": "S", "message": "M"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        kinds = NotificationRecipient.objects.filter(user=root).values_list('notification__kind', flat=True)
+        self.assertEqual(list(kinds), ['support_new'])
+
+    def test_a_ticket_closed_while_the_reply_was_being_sent_is_not_reopened(self):
+        user = User.objects.create_user(username='asks2', password='x', role='student')
+        ticket = SupportTicket.objects.create(user=user, subject='S', number=1)
+
+        def closed_meanwhile(files, **kwargs):
+            SupportTicket.objects.filter(pk=ticket.pk).update(status=SupportTicket.Status.CLOSED)
+            return []
+
+        with patch('apps.support.views._validate_attachments', side_effect=closed_meanwhile):
+            r = api(user).post(f'/api/v1/support/tickets/{ticket.id}/reply/', {'message': 'Salom'}, format='json')
+        self.assertEqual(r.status_code, 400, r.content)
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.status, SupportTicket.Status.CLOSED)

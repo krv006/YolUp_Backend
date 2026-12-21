@@ -4,12 +4,14 @@ import json
 from django.http import FileResponse
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
-from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework import status as http_status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.parsers import JSONParser
 from apps.core.permissions import RequirePerm, user_has_perm
+from apps.core.text import clean_text
 
 from . import board, services
 
@@ -188,7 +190,7 @@ class SubmissionDraftView(APIView):
     def _get(self, request, assignment_id):
         from .models import SubmissionDraft
 
-        services._get_assignment(assignment_id)
+        services.ensure_can_draft(student=request.user, assignment_id=assignment_id)
         return SubmissionDraft.objects.filter(assignment_id=assignment_id, student=request.user).first()
 
     def get(self, request, assignment_id):
@@ -200,7 +202,7 @@ class SubmissionDraftView(APIView):
 
         self._get(request, assignment_id)
         draft, _created = SubmissionDraft.objects.update_or_create(
-            assignment_id=assignment_id, student=request.user, defaults={'comment': (request.data.get('comment') or '')[:services.MAX_SUBMISSION_COMMENT]},
+            assignment_id=assignment_id, student=request.user, defaults={'comment': clean_text(request.data.get('comment'), 'comment')[:services.MAX_SUBMISSION_COMMENT]},
         )
         return Response({'comment': draft.comment, 'updated_at': draft.updated_at})
 

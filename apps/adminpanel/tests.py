@@ -13,7 +13,7 @@ from apps.notifications.models import Notification, NotificationRecipient
 from apps.support.models import SupportMessage, SupportTicket
 
 from . import services
-from .models import Plan, TeacherSubscription
+from .models import TeacherSubscription
 
 P = '/api/admin/v1'
 

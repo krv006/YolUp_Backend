@@ -21,7 +21,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from apps.lessons.models import LessonRecording
-from apps.live.services import _media_duration
+from apps.live.services import _is_mp4_at, _media_duration, _mp4_documents
 
 logger = logging.getLogger('apps')
 
@@ -55,10 +55,23 @@ def _readable(path) -> bool:
 SHORT_TOLERANCE_SECONDS = 5.0
 
 
+def _source_duration(path) -> float | None:
+    """Asl fayl davomiyligi. Telefon har bo'lakni alohida MP4 qilib yuborgan bo'lsa ular bitta faylda ketma-ket turadi va
+    `ffprobe` faqat birinchisini ko'radi, shuning uchun hujjatlar alohida o'lchanib qo'shiladi."""
+    if not _is_mp4_at(path, 0):
+        return _media_duration(path)
+    size = _size(path)
+    offsets, _whole = _mp4_documents(path, 0, size)
+    if len(offsets) < 2:
+        return _media_duration(path)
+    ends = [*offsets[1:], size]
+    return sum(_media_duration(f'subfile,,start,{a},end,{b},,:{path}') or 0.0 for a, b in zip(offsets, ends))
+
+
 def _shortfall(copy, sources) -> str:
     """`copy` manbalarning eng qisqasidan ham sezilarli qisqa bo'lsa — sababi, aks holda ''. ffmpeg buzilgan joyda to'xtab,
     muvaffaqiyat kodi bilan chala fayl qoldirishi mumkin. Manba davomiyligi aniqlanmasa taqqoslab bo'lmaydi ('')."""
-    needed = [seconds for seconds in map(_media_duration, sources) if seconds]
+    needed = [seconds for seconds in map(_source_duration, sources) if seconds]
     if not needed:
         return ''
     need = min(needed)

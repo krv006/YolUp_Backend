@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, Throttled, ValidationError
 
 from apps.core import audit, email_check
+from apps.core.text import clean_text
 
 from .models import Consent, ParentChildLink, SocialIdentity, TeacherCertificate, User
 
@@ -175,7 +176,6 @@ def approve_teacher(*, admin: User, teacher_id, request=None) -> User:
 
 
 @transaction.atomic
-@transaction.atomic
 def create_child(*, creator: User, username: str, password: str, request=None, course_id=None, **extra) -> User:
     """O'quvchi hisobini yaratadi — ota-ona yoki o'qituvchi.
 
@@ -276,14 +276,14 @@ def _accounts_by_phone(raw_phone: str):
 
 def _accounts_by_email(email: str):
     """Faqat TASDIQLANGAN email bo'yicha (tasdiqlanmagan manzilga kod yuborib, birovning akkauntini tiklab bo'lmasin)."""
-    return list(User.objects.filter(email__iexact=(email or '').strip(), email_verified=True, is_active=True))
+    return list(User.objects.filter(email__iexact=clean_text(email, 'email'), email_verified=True, is_active=True))
 
 
 def _clean_email_input(email) -> str:
     from django.core.exceptions import ValidationError as DjangoValidationError
     from django.core.validators import validate_email
 
-    value = (email or '').strip().lower()
+    value = clean_text(email, 'email').lower()
     try:
         if not value:
             raise DjangoValidationError('empty')
@@ -298,7 +298,7 @@ EMAIL_TAKEN_MESSAGE = _("Bu email boshqa akkauntda ishlatilgan.")
 
 def _other_holders(email, exclude):
     """Shu emailga ega BOSHQA odamlarning akkauntlari. Bir odamning rol-akkauntlari (`link_group` bir xil) bitta emailda qoladi."""
-    holders = User.objects.filter(email__iexact=(email or '').strip())
+    holders = User.objects.filter(email__iexact=clean_text(email, 'email'))
     if exclude is not None:
         holders = holders.exclude(pk=exclude.pk)
         if exclude.link_group:
@@ -310,7 +310,7 @@ def email_taken(email, *, exclude=None, verified_only: bool = False) -> bool:
     """Bu email boshqa odamning akkauntida bormi (katta-kichik harf farqsiz)? `exclude` — tekshirilayotgan akkaunt: o'zi va unga
     bog'langan rol-akkauntlari hisobga olinmaydi. `verified_only` — faqat tasdiqlangan egasi borligini hisoblaydi (emailga kelgan
     kodni tasdiqlayotgan odam tasdiqlanmagan "band qilib qo'yilgan"ni siqib chiqaradi: `release_unverified_email`)."""
-    if not (email or '').strip():
+    if not clean_text(email, 'email'):
         return False
     holders = _other_holders(email, exclude)
     return (holders.filter(email_verified=True) if verified_only else holders).exists()
@@ -500,6 +500,9 @@ def verify_email(*, user: User, code: str, request=None) -> dict:
     payload = otp.check_email(scope='email-verify', email=user.email or '', code=code)
     if payload.get('user') != str(user.id) or payload.get('email') != user.email:
         raise ValidationError({'detail': _("Kod noto'g'ri yoki muddati o'tgan")})
+    if email_taken(user.email, exclude=user, verified_only=True):  # kod kutilayotganda boshqa odam tasdiqlab ulgurdi
+        raise ValidationError({'email': EMAIL_TAKEN_MESSAGE})
+    release_unverified_email(user.email, exclude=user)
     user.email_verified = True
     user.save(update_fields=['email_verified'])
     audit.record(action='auth.email_verified', actor=user, target=user, request=request)
@@ -660,7 +663,7 @@ def consume_email_token(token: str, email) -> bool:
     from django.core.cache import cache
 
     stored = cache.get(f'email-token:{token}')
-    if not stored or stored != (email or '').strip().lower():
+    if not stored or stored != clean_text(email, 'email').lower():
         raise ValidationError({'email_token': _("Email tasdiqlash tokeni noto'g'ri yoki muddati o'tgan.")})
     cache.delete(f'email-token:{token}')
     return True
@@ -699,7 +702,7 @@ def email_change_confirm(*, user: User, email: str, code: str, request=None) -> 
 def canonical_login(identifier) -> str:
     """Kirishdagi urinishlar hisoblagichi uchun: tasdiqlangan email bitta akkauntga tegishli bo'lsa — uning logini (kichik harfda), aks holda
     kiritilganning o'zi. Shunda bir akkauntga login va email bilan urinishlar BITTA hisoblagichga yig'iladi (urinish soni ikki baravar bo'lib qolmasin)."""
-    identifier = (identifier or '').strip()
+    identifier = clean_text(identifier, 'identifier')
     if '@' in identifier and not User.objects.filter(username=identifier).exists():
         matches = _accounts_by_email(identifier)
         if len(matches) == 1:
@@ -710,7 +713,7 @@ def canonical_login(identifier) -> str:
 def account_by_username(username, password) -> User | None:
     """Login bo'yicha akkaunt, katta-kichik harfdan qat'i nazar (`Kamron` = `kamron`). Aniq yozilgani birinchi. Faqat harf kattaligi
     bilan farq qiladigan bir nechta eski login bo'lsa — paroli mos kelgani (aynan bitta bo'lsa), aks holda `None`."""
-    username = (username or '').strip()
+    username = clean_text(username, 'username')
     if not username:
         return None
     matches = list(User.objects.filter(username__iexact=username))
@@ -725,7 +728,7 @@ def resolve_login(identifier, password) -> str:
     """Kirishda `username` maydoniga login YOKI tasdiqlangan email yozish mumkin. Avval login bo'yicha qidiriladi (ichida `@` bor
     loginlar bor). Email bo'yicha: parol aynan bitta akkauntga mos kelsa — o'sha login; hech biriga mos kelmasa — o'zgarishsiz
     (odatiy "login yoki parol noto'g'ri"); bir nechtasiga mos kelsa (bitta odamning rol-akkauntlari) — login so'raladi."""
-    identifier = (identifier or '').strip()
+    identifier = clean_text(identifier, 'identifier')
     if '@' not in identifier:
         account = account_by_username(identifier, password)
         return account.username if account is not None else identifier
@@ -798,7 +801,7 @@ def deactivate_account(*, user: User, password: str | None = None, request=None)
 
 def find_by_username(users, username) -> User | None:
     """`users` ichidan login bo'yicha: aniq yozilgani birinchi, bo'lmasa harf kattaligidan qat'i nazar aynan bitta mos kelgani."""
-    username = str(username or '').strip()
+    username = clean_text(username, 'username')
     exact = users.filter(username=username).first()
     if exact is not None:
         return exact
@@ -827,11 +830,13 @@ def request_link(
     """O'quvchi logini (`username`) yoki taklif kodi (`invite_code`) orqali
     so'rov — o'quvchi tasdig'igacha PENDING (rozilik oqimi). Ikkalasidan
     biri yetarli; ikkalasi ham kelsa, login ustun."""
+    from django.core.cache import cache
+
     if username:
         student = _student_by_username(username)
     else:
         try:
-            student = User.objects.get(invite_code=(invite_code or '').strip().upper(), role=User.Role.STUDENT)
+            student = User.objects.get(invite_code=clean_text(invite_code, 'invite_code').upper(), role=User.Role.STUDENT)
         except User.DoesNotExist:
             raise NotFound(_('Bunday taklif kodi topilmadi.'))
 
@@ -852,6 +857,11 @@ def request_link(
         link.responded_at = None
         link.save(update_fields=['status', 'responded_at'])
         notify = True
+    if created and not cache.add(f'link-request-notified:{parent.pk}:{student.pk}', 1, LINK_RETRY_AFTER):
+        # so'rov yuborib-bekor qilib o'quvchini bezovta qilib bo'lmaydi: xabar (va eslatma) sutkasiga bir marta
+        notify = False
+        link.reminded_at = timezone.now()
+        link.save(update_fields=['reminded_at'])
     audit.record(action='link.request', actor=parent, target=link, request=request)
     if notify:
         _notify_link_request(link, request=request)
@@ -1040,7 +1050,7 @@ def username_availability(username: str) -> dict:
 
     from django.contrib.auth.validators import UnicodeUsernameValidator
 
-    username = (username or '').strip().lower()  # saqlanadigan ko'rinishi
+    username = clean_text(username, 'username').lower()  # saqlanadigan ko'rinishi
     if not username:
         raise ValidationError({'username': _('Login kiriting.')})
     valid = len(username) <= 150
@@ -1479,7 +1489,7 @@ def review_certificate(*, admin: User, certificate_id, verify: bool, reason: str
         certificate = TeacherCertificate.objects.select_related('teacher').get(pk=certificate_id)
     except (TeacherCertificate.DoesNotExist, ValueError, TypeError):
         raise NotFound(_('Sertifikat topilmadi.'))
-    reason = (reason or '').strip()
+    reason = clean_text(reason, 'reason')
     if not verify and not reason:
         raise ValidationError({'reason': _('Rad etish sababini yozing.')})
     certificate.status = TeacherCertificate.Status.VERIFIED if verify else TeacherCertificate.Status.REJECTED
@@ -1728,7 +1738,7 @@ def link_account_with_password(*, current_user: User, username: str, password: s
     if cache.get(fail_key, 0) >= LINK_FAIL_LIMIT:
         raise Throttled(wait=LINK_FAIL_WINDOW)
 
-    username = (username or '').strip()
+    username = clean_text(username, 'username')
     target = account_by_username(username, password)
     if target is None or not target.is_active or not target.check_password(password or ''):
         cache.add(fail_key, 0, LINK_FAIL_WINDOW)

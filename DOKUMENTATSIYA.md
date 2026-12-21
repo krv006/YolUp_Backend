@@ -6817,3 +6817,30 @@ Speaking audio endi Gemini bilan (ovozni to'g'ridan-to'g'ri eshitadi), ilgari Op
 | `docker-compose.prod.yml` da FCM fayli faqat `backend` uchun ko'rsatilgan edi | `cron` uchun ham izohli qator |
 
 **Deploy'da:** `lessons.0035`, `lessons.0036` migratsiyalari kerak.
+
+---
+
+## 2026-12-22 — Mobil yozuv va backend mantiq tekshiruvi
+
+### Mobil ilovadan dars yozuvi
+
+Yozuv yig'uvchi faqat brauzer yuboradigan WebM'ni tanir edi, shuning uchun telefon (MP4/M4A) bo'laklari yig'ilmasdi va materiallarda faqat doska PDF'i qolardi. Endi MP4, M4A va MKV ham qabul qilinadi: bitta fayl qismlarga bo'lib yuborilsa ham, har bo'lak mustaqil MP4 bo'lsa ham. Brauzerda boshlanib telefonda davom etgan dars bitta yozuv bo'ladi. Yakunlanmagan MP4 (`moov` yo'q) `merge_warning` da ko'rinadi. `prune_recordings` xom fayldagi hamma MP4 hujjat davomiyligini qo'shib solishtiradi.
+
+### Tuzatilgan qoidalar
+
+| Modul | Endi |
+|---|---|
+| Umumiy | noto'g'ri turdagi matn, sana yoki JSON tana `400` (avval `500`) |
+| Hisoblar | telefon va taklif kodi faqat haqli ko'ruvchiga; bog'lanish so'rovi xabari sutkasiga bir marta; yuborilmagan kod kunlik chegarani kamaytirmaydi; email bildirishnoma faqat tasdiqlangan manzilga |
+| Darslar | boshlangan darsning vaqti va guruhi o'zgarmaydi; ko'chirish, bekor qilish va o'chirish haqida guruhga xabar; tasdig'i olingan o'qituvchi kurs, dars va jadvalni o'qimaydi |
+| A'zolik | guruhdan chiqarilgan o'quvchining jonli dars, ovozli xona, doska va chat ulanishlari yopiladi; o'chirilgan guruh haqida `course_deleted` xabari |
+| Jonli dars | mikrofon, kamera va taklif so'rovlari faqat jonli darsda; dars ikki oynadan boshlansa ham xabar bitta |
+| Vazifalar | so'ralgan qayta topshirish muddatdan keyin ham qabul qilinadi; sonlar faqat hozirgi o'quvchilarning oxirgi topshirig'i bo'yicha |
+| Testlar | imtihon testi imtihon tugaguncha yashirin; kechiktirib ochiladigan test xabari ochilganda; urinishlar chegarasi parallel so'rovda ham saqlanadi; o'nlik xatolik chegarasi va o'zbekcha apostroflar to'g'ri baholanadi |
+| Imtihonlar | vaqt o'zgarsa yoki bekor bo'lsa xabar (`exam_rescheduled`, `exam_cancelled`) |
+| Chat | yozish huquqi yo'q odam eski xabarini tahrirlay olmaydi va "yozmoqda" bo'lib ko'rinmaydi; ikki shikoyatdan keyin asl holat tiklanadi |
+| Doska | chizish ruxsati dars yoki a'zolik bilan tugaydi; PDF doska o'zgarsa yangilanadi |
+| Ovozli xona | yopilganda hamma chiqariladi; taklifli xonada qo'l ko'tarish uchun ham tasdiq kerak |
+| Tahlil va admin panel | davomat hamma joyda bitta qoida bo'yicha; ikki admin bir vaqtda muddat uzaytirsa ikkalasi ham hisobga olinadi |
+
+**Deploy'da:** migratsiya `quizzes.0030_quiz_notified_at`; `run_scheduler` ro'yxatiga `notify_opened_quizzes` qo'shildi (alohida sozlash kerak emas).

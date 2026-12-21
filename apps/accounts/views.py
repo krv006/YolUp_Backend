@@ -23,6 +23,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.core import audit
 from apps.core.permissions import RequirePerm
+from apps.core.text import clean_text
 
 from . import selectors, services, sessions
 from .models import User, UserSession
@@ -32,6 +33,7 @@ from .serializers import (
     CertificateSerializer,
     ChildCreateSerializer,
     ConsentSerializer,
+    ContactUserSerializer,
     LinkedAccountSerializer,
     LinkRequestSerializer,
     LinkRespondSerializer,
@@ -42,7 +44,6 @@ from .serializers import (
     PasswordResetRequestSerializer,
     PasswordResetVerifySerializer,
     RegisterSerializer,
-    UserSerializer,
 )
 
 
@@ -96,7 +97,7 @@ class SocialLoginView(APIView):
             raise ValidationError({'role': _("Faqat o'qituvchi, ota-ona yoki o'quvchi ro'yxatdan o'ta oladi.")})
         state, value = services.social_login(
             provider=provider, id_token=request.data.get('id_token'), role=role,
-            first_name=(request.data.get('first_name') or '').strip(), last_name=(request.data.get('last_name') or '').strip(),
+            first_name=clean_text(request.data.get('first_name'), 'first_name'), last_name=clean_text(request.data.get('last_name'), 'last_name'),
             request=request,
         )
         if state == 'signup_required':
@@ -660,7 +661,7 @@ class SwitchRoleView(APIView):
     throttle_scope = 'auth'
 
     def post(self, request):
-        role = (request.data.get('role') or '').strip()
+        role = clean_text(request.data.get('role'), 'role')
         target = services.switch_or_provision_role(current_user=request.user, role=role, request=request)
         if target.two_factor_enabled:
             return Response(services.two_factor_challenge(target))
@@ -852,7 +853,7 @@ class UserSearchView(APIView):
     def get_permissions(self):
         if getattr(self.request.user, 'role', None) in ('teacher', 'student', 'parent'):
             # `@username` — butun platformadan, ism — faqat 1:1 suhbati borlar orasidan (apps.chat.contacts.people_search)
-            return [IsAuthenticated()]
+            return [RequirePerm('chat.use')()]
         return [RequirePerm('user.manage')()]
 
     def get(self, request):
@@ -877,15 +878,15 @@ class UserSearchView(APIView):
             Q(username__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q)
         ).exclude(pk=request.user.pk).order_by('username')
         users = (users.filter(role=role) if role else users)[:10]
-        return Response(UserSerializer(users, many=True).data)
+        return Response(ContactUserSerializer(users, many=True).data)
 
 
-class AdminTeacherSerializer(UserSerializer):
+class AdminTeacherSerializer(ContactUserSerializer):
     """Admin ro'yxati: o'qituvchi + test yaratish xizmati yoqilganmi."""
 
-    class Meta(UserSerializer.Meta):
-        fields = UserSerializer.Meta.fields + ['can_create_tests']
-        read_only_fields = UserSerializer.Meta.read_only_fields + ['can_create_tests']
+    class Meta(ContactUserSerializer.Meta):
+        fields = ContactUserSerializer.Meta.fields + ['can_create_tests']
+        read_only_fields = ContactUserSerializer.Meta.read_only_fields + ['can_create_tests']
 
 
 class TeacherStatsListView(generics.ListAPIView):
@@ -902,7 +903,7 @@ class PendingTeachersListView(generics.ListAPIView):
     """Admin: tasdiq kutayotgan (hali faollashtirilmagan) o'qituvchilar."""
 
     permission_classes = [RequirePerm('user.manage')]
-    serializer_class = UserSerializer
+    serializer_class = ContactUserSerializer
 
     def get_queryset(self):
         return selectors.pending_teachers()
@@ -926,7 +927,7 @@ class ApproveTeacherView(APIView):
 
     def post(self, request, pk):
         teacher = services.approve_teacher(admin=request.user, teacher_id=pk, request=request)
-        return Response(UserSerializer(teacher).data)
+        return Response(ContactUserSerializer(teacher).data)
 
 
 class TeacherStatsDetailView(APIView):

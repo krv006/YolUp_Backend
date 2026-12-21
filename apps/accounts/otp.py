@@ -41,7 +41,14 @@ def _issue(*, scope: str, norm: str, payload, deliver) -> dict:
     if used > DAILY_LIMIT:
         raise Throttled(wait=3600, detail=str(_("Bugun juda ko'p kod so'raldi. Ertaga urinib ko'ring.")))
     code = f'{secrets.randbelow(100000):05d}'
-    deliver(code)  # yuborilmasa (503/502) — sovitish va hisoblagich kuymasin
+    try:
+        deliver(code)
+    except Exception:  # yuborilmadi (503/502): foydalanuvchi kod olmagan, kunlik chegarasi kamaymasin
+        try:
+            cache.decr(day_key)
+        except ValueError:
+            pass
+        raise
     cache.set(cool_key, now, RETRY_AFTER)
     cache.set(
         f'otp:code:{scope}:{norm}',

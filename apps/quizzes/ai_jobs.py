@@ -32,6 +32,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.models import User
+from apps.core.text import clean_text
 
 from . import ai_exam, ai_usage, bank, llm, material_text, services, tc_client, test_creator_import
 from .models import AiQuizJob, Quiz
@@ -127,17 +128,17 @@ def create_job(*, teacher: User, uploads: list = (), course, subject: str, topic
         raise ValidationError({'detail': _("AI bilan test yaratish hozir o'chirilgan (AI kaliti sozlanmagan). Testni qo'lda yarating yoki import qiling.")})
     else:
         # Material ixtiyoriy: bo'sh bo'lsa AI mavzu va qoidalar bo'yicha matnni o'zi yozadi
-        pasted = (material_text_value or '').strip()
+        pasted = clean_text(material_text_value, 'material_text')
         if len(pasted) > MAX_PASTED_MATERIAL:
             raise ValidationError({'material_text': _("Matn juda uzun (%(max)s belgigacha).") % {'max': MAX_PASTED_MATERIAL}})
         source_text, source_names = pasted, [u.name for u in uploads]
     if rules_upload is not None:
         _check_file(rules_upload, 'rules_file', MAX_RULES_MB)
-    rules_text = (rules_text or '').strip()
+    rules_text = clean_text(rules_text, 'rules_text')
     if len(rules_text) > MAX_RULES_TEXT:
         raise ValidationError({'rules_text': _('Qoidalar matni juda uzun (%(max)s belgigacha).') % {'max': MAX_RULES_TEXT}})
     topic_auto = False
-    topic = (topic or '').strip()
+    topic = clean_text(topic, 'topic')
     if not topic:
         # Mavzu ixtiyoriy, lekin material ham bo'lmasa AI nima haqida yozishini bilmaydi
         shown = Path(uploads[0].name).stem.replace('_', ' ').replace('-', ' ').strip() if uploads else \
@@ -159,7 +160,7 @@ def create_job(*, teacher: User, uploads: list = (), course, subject: str, topic
             raise PermissionDenied(_('Bu kurs sizga tegishli emas.'))
         subject = course.subject
 
-    if (title or '').strip() or not topic_auto:  # nom oldindan ma'lum bo'lsa — band nomga AI pul sarflamasin
+    if clean_text(title, 'title') or not topic_auto:  # nom oldindan ma'lum bo'lsa — band nomga AI pul sarflamasin
         services.ensure_unique_name(teacher=teacher, title=title, topic=topic)
     mine = AiQuizJob.objects.filter(teacher=teacher)
     if mine.filter(status__in=AiQuizJob.ACTIVE_STATUSES).count() >= MAX_ACTIVE_PER_TEACHER:
@@ -174,7 +175,7 @@ def create_job(*, teacher: User, uploads: list = (), course, subject: str, topic
         teacher=teacher, course=course, subject=subject, topic=topic, topic_auto=topic_auto, title=title.strip(),
         standard=standard, question_count=question_count, language=language or '',
         source_file=uploads[0] if standard else None, source_name=', '.join(source_names)[:255],
-        source_text=source_text, source_paths=source_paths, exam_name=(exam_name or '').strip()[:120],
+        source_text=source_text, source_paths=source_paths, exam_name=clean_text(exam_name, 'exam_name')[:120],
         rules_file=rules_upload, rules_name=(rules_upload.name or '') if rules_upload is not None else '',
         rules_text=rules_text,
     )

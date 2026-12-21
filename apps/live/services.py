@@ -182,10 +182,9 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
         )
     )
 
-    if is_teacher and lesson.status == Lesson.Status.SCHEDULED:
-        lesson.status = Lesson.Status.LIVE
-        lesson.live_started_at = lesson.first_live_at = timezone.now()
-        lesson.save(update_fields=['status', 'live_started_at', 'first_live_at'])
+    # Shartli yozuv: o'qituvchi ikki oynadan bir vaqtda kirsa ham dars bir marta boshlanadi va xabar bir marta ketadi
+    started = is_teacher and lesson.status == Lesson.Status.SCHEDULED and _mark_live(lesson)
+    if started:
         # Guruh chatga "jonli dars boshlandi" signali (Telegram uslubidagi
         # guruh video chat chizig'i). Xato bo'lsa ham darsga kirish to'xtamasin.
         try:
@@ -232,6 +231,18 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
         # fayl/rasm yuborish va boshqalar oddiy chat API'si va `ws/chat/<chat_room_id>/` orqali).
         'chat_room_id': _course_chat_room_id(lesson),
     }
+
+
+def _mark_live(lesson: Lesson) -> bool:
+    """SCHEDULED -> LIVE. Qaytaradi: aynan shu so'rov boshladimi."""
+    now = timezone.now()
+    started = Lesson.objects.filter(pk=lesson.pk, status=Lesson.Status.SCHEDULED).update(
+        status=Lesson.Status.LIVE, live_started_at=now, first_live_at=now, updated_at=now,
+    )
+    lesson.refresh_from_db(fields=['status', 'live_started_at', 'first_live_at'])
+    if lesson.status != Lesson.Status.LIVE:  # shu orada bekor qilindi
+        raise ValidationError(_('Dars tugagan yoki bekor qilingan.'))
+    return bool(started)
 
 
 def _course_chat_room_id(lesson: Lesson):
@@ -466,6 +477,9 @@ def record_focus(*, user: User, lesson_id, kind: str) -> dict:
         lesson = Lesson.objects.select_related('course').get(pk=lesson_id)
     except (Lesson.DoesNotExist, ValueError, TypeError):
         raise NotFound(_('Dars topilmadi.'))
+    _require_enrolled(user, lesson)
+    if lesson.status != Lesson.Status.LIVE:  # dars tugagach sahifani yopish "darsdan chiqib ketdi" emas
+        return {'kind': kind, 'exit_count': None, 'threshold': None, 'parent_notified': False}
     event = FocusEvent.objects.create(lesson=lesson, student=user, kind=kind)
 
     # O'qituvchiga darhol ko'rinishi kerak (burchakda "diqqat qilmayapti"
@@ -522,6 +536,29 @@ def away_students(lesson: Lesson) -> list[dict]:
     return [{'student_id': str(sid), 'name': name} for sid, name in names.items()]
 
 
+def _require_enrolled(user: User, lesson: Lesson) -> None:
+    if not lesson.course.enrollments.filter(student=user, status=Enrollment.Status.APPROVED).exists():
+        raise PermissionDenied(_("Bu darsga kirish huquqingiz yo'q."))
+
+
+def _require_in_live_lesson(user: User, lesson: Lesson) -> None:
+    """Mikrofon/kamera so'rovi: guruh o'quvchisi, chetlatilmagan, dars jonli."""
+    _require_enrolled(user, lesson)
+    if LessonBan.objects.filter(lesson=lesson, student=user).exists():
+        raise PermissionDenied(_("Siz bu darsdan chetlashtirilgansiz."))
+    if lesson.status != Lesson.Status.LIVE:
+        raise ValidationError({'detail': _('Dars jonli emas.')})
+
+
+def _grant_in_room(update, what: str) -> None:
+    """Ishtirokchiga ruxsat qo'shadi. U xonada bo'lmasa (yoki LiveKit javob bermasa) 500 emas, tushunarli 400."""
+    try:
+        asyncio.run(update())
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger('apps').warning('%s LiveKit xatosi: %s', what, exc)
+        raise ValidationError({'detail': _("O'quvchi hozir dars xonasida emas yoki jonli dars serveri javob bermadi.")}) from None
+
+
 def request_mic(*, user: User, lesson_id, request=None) -> None:
     """O'quvchi mikrofon so'raydi ("qo'l ko'tarish").
 
@@ -534,11 +571,7 @@ def request_mic(*, user: User, lesson_id, request=None) -> None:
         lesson = Lesson.objects.select_related('course').get(pk=lesson_id)
     except (Lesson.DoesNotExist, ValueError, TypeError):
         raise NotFound(_('Dars topilmadi.'))
-    is_enrolled = lesson.course.enrollments.filter(
-        student=user, status=Enrollment.Status.APPROVED,
-    ).exists()
-    if not is_enrolled:
-        raise PermissionDenied(_("Bu darsga kirish huquqingiz yo'q."))
+    _require_in_live_lesson(user, lesson)
 
     from apps.lessons.models import MicRequest
     MicRequest.objects.get_or_create(lesson=lesson, student=user)
@@ -607,11 +640,7 @@ def request_camera(*, user: User, lesson_id, request=None) -> None:
         lesson = Lesson.objects.select_related('course').get(pk=lesson_id)
     except (Lesson.DoesNotExist, ValueError, TypeError):
         raise NotFound(_('Dars topilmadi.'))
-    is_enrolled = lesson.course.enrollments.filter(
-        student=user, status=Enrollment.Status.APPROVED,
-    ).exists()
-    if not is_enrolled:
-        raise PermissionDenied(_("Bu darsga kirish huquqingiz yo'q."))
+    _require_in_live_lesson(user, lesson)
     from apps.accounts import consent
 
     consent.require(user, 'camera')  # ota-ona kamerani o'chirgan bo'lsa so'rov ham yuborib bo'lmaydi (403 consent_required)
@@ -683,7 +712,7 @@ def grant_camera(*, teacher: User, lesson_id, student_id, request=None) -> bool:
         finally:
             await client.aclose()
 
-    asyncio.run(_update())
+    _grant_in_room(_update, 'grant_camera')
 
     from apps.lessons.models import CameraRequest
     CameraRequest.objects.filter(lesson=lesson, student=student).delete()
@@ -791,7 +820,7 @@ def grant_screen_share(*, teacher: User, lesson_id, identity: str, request=None)
         finally:
             await client.aclose()
 
-    asyncio.run(_update())
+    _grant_in_room(_update, 'grant_screen_share')
     audit.record(
         action='room.allow_share', actor=teacher, target=lesson,
         meta={'identity': identity}, request=request,
@@ -851,7 +880,7 @@ def grant_mic(*, teacher: User, lesson_id, student_id, request=None) -> bool:
         finally:
             await client.aclose()
 
-    asyncio.run(_update())
+    _grant_in_room(_update, 'grant_mic')
 
     from apps.lessons.models import MicRequest
     MicRequest.objects.filter(lesson=lesson, student=student).delete()
@@ -1320,7 +1349,11 @@ def invite_to_lesson(*, teacher: User, lesson_id, student_id=None, request=None)
     """
     lesson = _get_owned_lesson(teacher=teacher, lesson_id=lesson_id)
 
-    qs = lesson.course.enrollments.filter(status=Enrollment.Status.APPROVED).select_related('student')
+    if lesson.status != Lesson.Status.LIVE:  # xabar "darsi boshlandi" deydi, o'quvchi esa jonli bo'lmagan darsga kira olmaydi
+        raise ValidationError({'detail': _('Dars jonli emas.')})
+    qs = lesson.course.enrollments.filter(
+        status=Enrollment.Status.APPROVED, student__is_active=True,
+    ).exclude(student__in=LessonBan.objects.filter(lesson=lesson).values('student')).select_related('student')
     if student_id:
         qs = qs.filter(student_id=student_id)
         if not qs.exists():
@@ -1329,21 +1362,49 @@ def invite_to_lesson(*, teacher: User, lesson_id, student_id=None, request=None)
     if not students:
         return 0
 
-    from apps.notifications.models import Notification
-    from apps.notifications.services import send_notification
+    from apps.notifications.services import send_event
 
-    description = f'«{lesson.title or lesson.course.title}» darsi boshlandi — hoziroq kiring.'
-    for student in students:
-        send_notification(
-            sender=teacher, description=description,
-            target_type=Notification.Target.USER, user_id=student.id, request=request,
-            kind='lesson_invite', link_type='lesson', link_id=str(lesson.id),
-        )
+    send_event(
+        sender=teacher, recipients=students, kind='lesson_invite', link_type='lesson', link_id=str(lesson.id), request=request,
+        description=f'«{lesson.title or lesson.course.title}» darsi boshlandi — hoziroq kiring.',
+    )
     audit.record(
         action='lesson.invite', actor=teacher, target=lesson,
         meta={'student_count': len(students)}, request=request,
     )
     return len(students)
+
+
+def _remove_from_room(lesson: Lesson, student_id) -> bool:
+    """Ishtirokchini jonli xonadan chiqaradi. `True` — u xonada yo'qligi aniq; `False` — LiveKit javob bermadi."""
+    async def _remove():
+        from livekit.protocol.room import RoomParticipantIdentity
+
+        client = LiveKitAPI(url=_livekit_http_url(), api_key=settings.LIVEKIT_API_KEY, api_secret=settings.LIVEKIT_API_SECRET)
+        try:
+            await client.room.remove_participant(RoomParticipantIdentity(room=lesson.room_name, identity=f'user-{student_id}'))
+        finally:
+            await client.aclose()
+
+    try:
+        asyncio.run(_remove())
+    except Exception as exc:  # noqa: BLE001 — chaqiruvchining asosiy amali (ban, guruhdan chiqarish) baribir saqlangan
+        if not (isinstance(exc, ServerError) and exc.code == ServerErrorCode.NOT_FOUND):
+            logging.getLogger('apps').warning(
+                "o'quvchi xonadan chiqarilmagan bo'lishi mumkin (dars %s)", lesson.id, exc_info=True)
+            return False
+    return True
+
+
+def leave_live_rooms(*, course_id, student_id) -> None:
+    """Guruhdan chiqarilgan o'quvchini shu guruhning jonli darsidan ham chiqaradi: tokeni hali amal qiladi, o'zi chiqmaydi."""
+    for lesson in Lesson.objects.filter(course_id=course_id, status=Lesson.Status.LIVE).exclude(room_name=''):
+        if lesson.host_delegate_id == student_id:
+            lesson.host_delegate = None
+            lesson.save(update_fields=['host_delegate'])
+            _broadcast(lesson.id, 'broadcast_host_changed', None)
+        _end_screen_access(lesson.id, 'removed', student_id)
+        _remove_from_room(lesson, student_id)
 
 
 def ban_participant(*, teacher: User, lesson_id, student_id, request=None) -> bool:
@@ -1367,34 +1428,9 @@ def ban_participant(*, teacher: User, lesson_id, student_id, request=None) -> bo
         lesson.save(update_fields=['host_delegate'])
         _broadcast(lesson.id, 'broadcast_host_changed', None)
     _end_screen_access(lesson.id, 'banned', student.id)
+    _broadcast(lesson.id, 'close_for_user', student.id)
 
-    async def _remove():
-        from livekit.protocol.room import RoomParticipantIdentity
-
-        client = LiveKitAPI(
-            url=_livekit_http_url(),
-            api_key=settings.LIVEKIT_API_KEY,
-            api_secret=settings.LIVEKIT_API_SECRET,
-        )
-        try:
-            await client.room.remove_participant(RoomParticipantIdentity(
-                room=lesson.room_name, identity=f'user-{student.id}',
-            ))
-        finally:
-            await client.aclose()
-
-    removed = True
-    try:
-        asyncio.run(_remove())
-    except Exception as exc:  # noqa: BLE001 — ban baribir saqlandi
-        # NOT_FOUND — o'quvchi (yoki xona) LiveKit'da yo'q, ya'ni chiqaradigan odam yo'q
-        if not (isinstance(exc, ServerError) and exc.code == ServerErrorCode.NOT_FOUND):
-            import logging
-            removed = False
-            logging.getLogger('apps').warning(
-                'ban_participant: o\'quvchi xonadan chiqarilmagan bo\'lishi mumkin (dars %s)', lesson.id, exc_info=True,
-            )
-
+    removed = _remove_from_room(lesson, student.id)
     audit.record(
         action='room.ban', actor=teacher, target=lesson,
         meta={'student_id': str(student.id), 'removed': removed}, request=request,
@@ -1405,7 +1441,7 @@ def ban_participant(*, teacher: User, lesson_id, student_id, request=None) -> bo
 def unban_participant(*, teacher: User, lesson_id, student_id, request=None) -> bool:
     """Chetlashtirishni bekor qiladi — o'quvchi qayta token so'rab kira oladi."""
     lesson = _get_owned_lesson(teacher=teacher, lesson_id=lesson_id)
-    deleted, _ = LessonBan.objects.filter(lesson=lesson, student_id=student_id).delete()
+    deleted, _details = LessonBan.objects.filter(lesson=lesson, student_id=student_id).delete()
     if deleted:
         audit.record(
             action='room.unban', actor=teacher, target=lesson,
@@ -1754,6 +1790,33 @@ def _has_ebml_at(path, offset: int) -> bool:
         return handle.read(len(_EBML_MAGIC)) == _EBML_MAGIC
 
 
+def _is_mp4_at(path, offset: int) -> bool:
+    """MP4/M4A hujjat `ftyp` qutisi bilan boshlanadi (telefon MediaRecorder/AVAssetWriter)."""
+    with open(path, 'rb') as handle:
+        handle.seek(offset)
+        return handle.read(8)[4:] == b'ftyp'
+
+
+def _mp4_documents(path, start: int, end: int) -> tuple[list[int], bool]:
+    """`start`..`end` oralig'ida ketma-ket ulangan mustaqil MP4 fayllarning boshlari. Yozgichni har N soniyada to'xtatib-yoqadigan
+    mobil ilovada har bo'lak alohida fayl bo'ladi, `ffmpeg` esa faqat birinchisini o'qiydi. Yuqori darajadagi qutilar uzunligi
+    bo'yicha sakrab o'tiladi (mazmun o'qilmaydi). Ikkinchi qiymat: qutilar oxirigacha butunmi."""
+    offsets, position = [], start
+    with open(path, 'rb') as handle:
+        while position + 8 <= end:
+            handle.seek(position)
+            header = handle.read(16)
+            size, name = int.from_bytes(header[:4], 'big'), header[4:8]
+            if size == 1:
+                size = int.from_bytes(header[8:16], 'big')
+            if size < 8 or not name.isalnum():
+                break
+            if name == b'ftyp':
+                offsets.append(position)
+            position += size
+    return offsets or [start], position == end
+
+
 def _is_standalone_webm(path) -> bool:
     import subprocess
 
@@ -1856,8 +1919,65 @@ def _mkv_append(parts, output) -> bool:
     return result.returncode in (0, 1) and output.exists()
 
 
+def _to_webm(src, output) -> bool:
+    """Telefon yozgan bo'lakni (AAC ovoz; brauzer yozuviga ulanadigan H.264 video) WebM'ga o'giradi (Opus / VP8)."""
+    import subprocess
+    from pathlib import Path
+
+    cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-i', str(src), '-map', '0:v:0?', '-map', '0:a:0?',
+           '-c:v', 'libvpx', '-b:v', '2M', '-crf', '12', '-g', '30', '-deadline', 'realtime', '-cpu-used', '8', '-pix_fmt', 'yuv420p',
+           '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
+           '-c:a', 'libopus', '-ar', '48000', '-b:a', '64k', '-f', 'webm', str(output)]
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    return result.returncode == 0 and Path(output).exists() and Path(output).stat().st_size > 0
+
+
+def _join_phone_video(segment_paths, starts, output) -> bool:
+    """Telefon (MP4) video fayllarini bitta MKV ga ulaydi. Kodek va o'lcham bir xil bo'lsa video qayta kodlanmaydi; telefon burilgan
+    bo'lsa hammasi eng uzun sessiya kadriga keltiriladi. `starts` — har bo'lakning haqiqiy boshlanish vaqti (yoki None): oradagi
+    tanaffus davomiylikka qo'shiladi, unda oxirgi kadr turadi. MKV — H.264/HEVC'ni WebM ko'tarmaydi; MP4 nusxani `transcode` qiladi."""
+    import subprocess
+    from pathlib import Path
+
+    infos = [_stream_info(segment, 'video') or {} for segment in segment_paths]
+    canvas = _video_canvas(infos, [_file_size(segment) for segment in segment_paths])
+    if canvas is None:
+        return False
+    lines, elapsed = ['ffconcat version 1.0'], 0.0
+    anchor = starts[0] if starts else None
+    for i, segment in enumerate(segment_paths):
+        lines.append(f"file '{segment}'")
+        duration = _media_duration(segment)
+        if duration is None:
+            anchor = None  # vaqt chizig'i noma'lum: qolgan tanaffuslar to'ldirilmaydi
+            continue
+        following = starts[i + 1] if anchor and i + 1 < len(segment_paths) else None
+        if following:
+            gap = (following - anchor).total_seconds() - elapsed - duration
+            if GAP_MIN_SECONDS <= gap <= GAP_MAX_SECONDS:
+                duration += gap
+        lines.append(f'duration {duration:.3f}')
+        elapsed += duration
+    listing = Path(output).with_suffix('.txt')
+    listing.write_text('\n'.join(lines))
+    _codec, width, height = canvas
+    if len({(info.get('codec_name'), info.get('width'), info.get('height')) for info in infos}) == 1:
+        video = ['-c:v', 'copy']
+    else:
+        video = ['-vf', f'scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1',
+                 '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p']
+    sound = ['-c:a', 'aac', '-af', 'aresample=async=1:first_pts=0'] if _stream_info(segment_paths[0], 'audio') else []
+    cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', str(listing),
+           '-map', '0:v:0', '-map', '0:a:0?', *video, *sound, '-f', 'matroska', str(output)]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    finally:
+        listing.unlink(missing_ok=True)
+    return result.returncode == 0 and Path(output).exists() and Path(output).stat().st_size > 0
+
+
 def _segment_offsets(path, sessions) -> tuple[list[int], bool]:
-    """Fayldagi mustaqil WebM hujjatlarining boshlanish offsetlari. Brauzer yuborgan sessiya ma'lumoti bo'lsa (aniq,
+    """Fayldagi mustaqil WebM (yoki telefondan kelgan MP4) hujjatlarining boshlanish offsetlari. Brauzer yuborgan sessiya ma'lumoti bo'lsa (aniq,
     tekshirilgan) — shu; bo'lmasa (eski mijoz) — fayldan qidiriladi va har nomzod `ffprobe` bilan tasdiqlanadi.
     Ikkinchi qiymat: offsetlar sessiya ma'lumotidan olindimi (u holda vaqt belgilari ham bor)."""
     import tempfile
@@ -1868,8 +1988,10 @@ def _segment_offsets(path, sessions) -> tuple[list[int], bool]:
         offsets = [s.get('offset') for s in sessions]
         if (all(isinstance(o, int) for o in offsets) and offsets[0] == 0
                 and offsets == sorted(set(offsets)) and offsets[-1] < size
-                and all(_has_ebml_at(path, o) for o in offsets)):
+                and all(_has_ebml_at(path, o) or _is_mp4_at(path, o) for o in offsets)):
             return offsets, True
+    if _is_mp4_at(path, 0):
+        return [0], False
     raw = _scan_ebml_offsets(path)
     if len(raw) <= 1:
         return raw[:1], False
@@ -1962,7 +2084,10 @@ def _session_start(sessions, index: int):
         value = sessions[index].get('started_at')
     except (IndexError, AttributeError, TypeError):
         return None
-    parsed = parse_datetime(value) if value else None
+    try:
+        parsed = parse_datetime(value) if value else None
+    except (TypeError, ValueError):
+        return None
     if parsed and timezone.is_naive(parsed):
         parsed = timezone.make_aware(parsed, dt_timezone.utc)
     return parsed
@@ -2016,7 +2141,8 @@ def _normalize_webm(path, sessions=None, kind=None, warnings=None):
     if missing:
         _warn(warnings, f"{path.name}: {missing} ta bo'lak serverga yetib kelmagan ({kind})")
     offsets, from_sessions = _segment_offsets(path, sessions)
-    if len(offsets) <= 1:
+    phone = any(_is_mp4_at(path, offset) for offset in offsets)
+    if len(offsets) <= 1 and not phone:
         return path
     if sessions and len(sessions) > 1 and not from_sessions:
         _warn(warnings, f"{path.name}: sessiya ma'lumoti faylga mos kelmadi, tanaffuslar to'ldirilmadi ({kind})")
@@ -2025,6 +2151,17 @@ def _normalize_webm(path, sessions=None, kind=None, warnings=None):
     bounds = offsets + [size]
     normalized_path = path.with_name(f'{path.stem}-normalized{path.suffix}')
     starts = [_session_start(sessions, i) for i in range(len(offsets))] if from_sessions else []
+    if phone:
+        # Bitta sessiya ichida ham bir nechta mustaqil MP4 bo'lishi mumkin: har biri alohida bo'lak, boshlanishi noma'lum (uzluksiz)
+        split, split_starts = [], []
+        for i, offset in enumerate(offsets):
+            documents, whole = _mp4_documents(path, offset, bounds[i + 1]) if _is_mp4_at(path, offset) else ([offset], True)
+            if not whole:
+                _warn(warnings, f"{path.name}: telefon yozgan fayl oxirigacha yetib kelmagan ({kind})")
+            split += documents
+            split_starts += [starts[i] if starts else None] + [None] * (len(documents) - 1)
+        offsets, bounds = split, split + [size]
+        starts = split_starts if from_sessions else []
     with tempfile.TemporaryDirectory(dir=settings.RECORDINGS_DIR) as tmp_dir:
         tmp_dir_path = Path(tmp_dir)
         segment_paths = []
@@ -2046,6 +2183,21 @@ def _normalize_webm(path, sessions=None, kind=None, warnings=None):
             if lost:
                 _warn(warnings, f"{path.name}: {len(lost)} ta sessiya o'qilmadi va yakuniy faylga kirmadi ({kind})", level='error')
         used = [segment_paths[i] for i in keep]
+        if phone:
+            phone_parts = [not _has_ebml_at(segment, 0) for segment in used]
+            if kind == 'video' and all(phone_parts):
+                joined = path.with_name(f'{path.stem}-normalized.mkv')
+                if _join_phone_video(used, [starts[i] for i in keep] if starts else [], joined):
+                    return joined
+                joined.unlink(missing_ok=True)
+                _warn(warnings, f"{path.name}: telefon yozgan {len(used)} ta video fayl ulanmadi", level='error')
+                return path
+            for pos, is_phone in enumerate(phone_parts):
+                converted = tmp_dir_path / f'converted-{pos}.webm'
+                if is_phone and _to_webm(used[pos], converted):
+                    used[pos] = converted
+                elif is_phone:
+                    _warn(warnings, f"{path.name}: telefon yozgan bo'lak WebM'ga o'girilmadi ({kind})", level='error')
         if kind == 'video':
             used = _conform_video_segments(used, tmp_dir_path)  # har xil oyna o'lchami / kodek
         if len(used) == 1:
@@ -2170,10 +2322,14 @@ def _merge_recording(recording_pk) -> None:
             normalized_paths.append(video_path)
         if audio_path != raw_audio_path:
             normalized_paths.append(audio_path)
-        video_path, audio_path = _equalize_ends(video_path, audio_path, recording, normalized_paths, warnings)
+        # Telefon videosi (H.264/HEVC) WebM'ga sig'maydi: MKV ga nusxalanadi va oxiri kesilmaydi (`-shortest` siz), shuning uchun
+        # oxirini to'ldirish ham shart emas. MP4 nusxani odatdagidek `transcode` tayyorlaydi
+        webm = (_stream_info(video_path, 'video') or {}).get('codec_name') not in ('h264', 'hevc')
+        if webm:
+            video_path, audio_path = _equalize_ends(video_path, audio_path, recording, normalized_paths, warnings)
         # .webm, .mp4 EMAS — brauzer kamerasi VP8 (yoki VP9) kodlaydi, va VP8/VP9 MP4 konteynerida UMUMAN
         # qo'llab-quvvatlanmaydi (production'da topilgan xato: "Could not find tag for codec vp8 in stream").
-        output_name = f'{recording.lesson.room_name}-{_uuid.uuid4().hex[:6]}-final.webm'
+        output_name = f'{recording.lesson.room_name}-{_uuid.uuid4().hex[:6]}-final.{"webm" if webm else "mkv"}'
         output_path = settings.RECORDINGS_DIR / output_name
 
         if recording.video_started_at and recording.audio_started_at:
@@ -2190,7 +2346,7 @@ def _merge_recording(recording_pk) -> None:
             '-map', '0:v:0', '-map', '1:a:0',
             '-c:v', 'copy', '-c:a', 'copy',
             '-cues_to_front', '1',
-            '-shortest', str(output_path),
+            *(['-shortest'] if webm else []), str(output_path),
         ]
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
         if result.returncode != 0 or not output_path.exists():

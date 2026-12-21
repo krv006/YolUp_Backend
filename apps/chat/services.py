@@ -8,13 +8,13 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Max, Q
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import User
 from apps.core import audit
-from apps.lessons.models import Course, Enrollment
+from apps.core.text import clean_text, parse_moment
+from apps.lessons.models import Course
 
 from . import attachments, contacts, presence, push, realtime, selectors
 from .models import ChatRoom, Message, MessageAttachment, MessageHide, MessageReaction, PinnedMessage, RoomRead
@@ -72,8 +72,17 @@ def _get_message(user: User, message_id) -> Message:
     return message
 
 
+def _id_list(values, field: str) -> list:
+    """So'rovdagi id'lar ro'yxati (takrorlarsiz); ro'yxat bo'lmasa — 400."""
+    if values in (None, ''):
+        return []
+    if not isinstance(values, (list, tuple, set)):
+        raise ValidationError({field: _("Ro'yxat bo'lishi kerak.")})
+    return list(dict.fromkeys(str(i) for i in values))
+
+
 def _check_text(text: str) -> str:
-    text = (text or '').strip()
+    text = clean_text(text, 'text')
     if len(text) > MAX_TEXT:
         raise ValidationError({'text': _('Xabar juda uzun (maks. 4000 belgi).')})
     return text
@@ -145,7 +154,7 @@ def send_message_ex(
             raise PermissionDenied(_("Chat hali ochiq emas (so'rov qabul qilinmagan yoki bloklangan)."))
         raise PermissionDenied(_("Bu chatga yozish huquqingiz yo'q."))
 
-    client_message_id = str(client_message_id or '').strip()
+    client_message_id = clean_text(client_message_id, 'client_message_id')
     if len(client_message_id) > 64:
         raise ValidationError({'client_message_id': _('Juda uzun (maks. 64 belgi).')})
     if client_message_id:
@@ -298,6 +307,10 @@ def post_homework_message(*, user: User, room_id, assignment_id) -> Message:
         assignment = Assignment.objects.select_related('course').get(pk=assignment_id, course_id=room.course_id)
     except (Assignment.DoesNotExist, *BAD_ID):
         raise ValidationError({'assignment_id': _('Vazifa bu guruhga tegishli emas yoki topilmadi.')}) from None
+    if assignment.status != Assignment.Status.ACTIVE:
+        raise ValidationError({'assignment_id': _("Vazifa hali e'lon qilinmagan.")})
+    if assignment.assigned_students.exists():
+        raise ValidationError({'assignment_id': _("Vazifa faqat ayrim o'quvchilarga berilgan, uni butun guruhga yuborib bo'lmaydi.")})
     return _create_assignment_card(assignment, sender=user)
 
 
@@ -465,11 +478,7 @@ def set_room_muted(*, user: User, room_id, muted: bool, until=None) -> None:
     room = _readable_room(user, room_id)
     moment = None
     if muted and until:
-        moment = until if isinstance(until, datetime) else parse_datetime(str(until))
-        if moment is None:
-            raise ValidationError({'until': _("Noto'g'ri vaqt.")})
-        if timezone.is_naive(moment):
-            moment = timezone.make_aware(moment)
+        moment = parse_moment(until, 'until')
         if moment <= timezone.now():
             raise ValidationError({'until': _("Vaqt kelajakda bo'lishi kerak.")})
     state = _state(room, user)
@@ -641,6 +650,8 @@ def edit_message(*, user: User, message_id, text: str) -> Message:
         raise PermissionDenied(_("Faqat o'z xabaringizni tahrirlay olasiz."))
     if message.message_type in (Message.Type.VOICE, Message.Type.ASSIGNMENT):
         raise ValidationError({'detail': _("Bu turdagi xabarni tahrirlab bo'lmaydi.")})
+    if not selectors.can_edit(user, message.room, message):
+        raise PermissionDenied(_("Bu chatga yozish huquqingiz yo'q."))
     text = _check_text(text)
     if not text and not message.file:
         raise ValidationError({'text': _("Xabar bo'sh bo'lishi mumkin emas.")})
@@ -707,7 +718,7 @@ def forward_messages(*, user: User, room_id, message_ids: list) -> list:
     room = _get_room(room_id)
     if not selectors.can_write(user, room):
         raise PermissionDenied(_("Bu chatga yozish huquqingiz yo'q."))
-    ids = list(dict.fromkeys(str(i) for i in message_ids or []))
+    ids = _id_list(message_ids, 'message_ids')
     if not ids:
         raise ValidationError({'message_ids': _("Xabarlar ro'yxati bo'sh.")})
     if len(ids) > MAX_FORWARD:
@@ -737,13 +748,14 @@ def forward_messages(*, user: User, room_id, message_ids: list) -> list:
     room.save(update_fields=['updated_at'])
     for message in created:
         transaction.on_commit(lambda m=message: realtime.broadcast_message(m))
+        transaction.on_commit(lambda m=message: push.schedule(m))
     return created
 
 
 @transaction.atomic
 def forward_to_rooms(*, user: User, message_ids: list, room_ids: list) -> list:
     """Xabarlarni bir nechta chatga uzatadi (hammasi yoki hech biri). Qaytaradi: yaratilgan xabarlar."""
-    room_ids = list(dict.fromkeys(str(i) for i in room_ids or []))
+    room_ids = _id_list(room_ids, 'target_room_ids')
     if not room_ids:
         raise ValidationError({'target_room_ids': _("Chatlar ro'yxati bo'sh.")})
     if len(room_ids) > MAX_TARGET_ROOMS:
@@ -768,7 +780,7 @@ def toggle_reaction(*, user: User, message_id, emoji: str, mode: str = 'toggle')
     """Reaksiya. `mode='add'` — qo'yadi (allaqachon bo'lsa o'zgarmaydi), `'remove'` — olib tashlaydi (yo'q bo'lsa
     o'zgarmaydi), `'toggle'` — bor bo'lsa olib tashlaydi, yo'q bo'lsa qo'yadi. Qaytaradi: reaksiyalar ro'yxati."""
     message = _get_message(user, message_id)
-    emoji = (emoji or '').strip()
+    emoji = clean_text(emoji, 'emoji')
     if not emoji or len(emoji) > 16 or emoji.isascii():  # emoji kamida bitta ASCII bo'lmagan belgidan iborat
         raise ValidationError({'emoji': _("Emoji noto'g'ri.")})
     existing = MessageReaction.objects.filter(message=message, user=user, emoji=emoji).first()
@@ -781,8 +793,9 @@ def toggle_reaction(*, user: User, message_id, emoji: str, mode: str = 'toggle')
         taken = MessageReaction.objects.filter(message=message, emoji=emoji).exists()
         if distinct >= MAX_EMOJIS_PER_MESSAGE and not taken:
             raise ValidationError({'emoji': _("Bu xabarga yana yangi emoji qo'shib bo'lmaydi.")})
-        MessageReaction.objects.create(message=message, user=user, emoji=emoji)
-        changed, added = True, True
+        # ikki marta tez bosilsa parallel so'rov yozuvni allaqachon yaratgan bo'lishi mumkin
+        _reaction, added = MessageReaction.objects.get_or_create(message=message, user=user, emoji=emoji)
+        changed = added
     if changed:
         count = MessageReaction.objects.filter(message=message, emoji=emoji).count()
         legacy = {
@@ -810,7 +823,7 @@ def search_messages(*, user: User, room_id, q: str, limit=None, cursor=None) -> 
     """Qidiruv: `{total, items, next_cursor}`. Yangilari birinchi; `cursor` — oldingi sahifadagi oxirgi xabar id'si
     (undan eskilari qaytadi). Har natijaning `cursor`i — `?around=` bilan shu xabar atrofini ochish uchun."""
     room = _readable_room(user, room_id)
-    q = (q or '').strip()
+    q = clean_text(q, 'q')
     if not q:
         raise ValidationError({'q': _("Qidiruv so'zi kerak.")})
     try:
@@ -975,7 +988,7 @@ def respond_direct(*, teacher: User, room_id, action: str, request=None) -> Chat
         raise PermissionDenied(_("Bu o'qituvchi siz bilan chatni bloklagan."))
     was_active = room.direct_status == ChatRoom.DirectStatus.ACTIVE
     if action == 'accept':
-        room.direct_status, room.blocked_by = ChatRoom.DirectStatus.ACTIVE, None
+        _activate_direct(room)  # farzandi unda o'qimaydigan kuzatuvchi ham javob yoza oladigan bo'ladi
     elif action == 'block':
         room.direct_status, room.blocked_by = ChatRoom.DirectStatus.BLOCKED, teacher
     else:

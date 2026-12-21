@@ -9,10 +9,10 @@ from datetime import timedelta
 from django.db.models.functions import Coalesce
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.permissions import RequirePerm
 from apps.quizzes import selectors as quiz_selectors
 from apps.quizzes.models import Quiz
 
@@ -27,7 +27,7 @@ class ScheduleView(APIView):
     """`?from=` va `?to=` majburiy (sana `YYYY-MM-DD` yoki ISO sana-vaqt; oralig'i 100 kundan oshmasin).
     Ixtiyoriy: `?course=<uuid>`, `?student=<uuid>` (ota-ona: farzand)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RequirePerm('lesson.view')]
 
     def get(self, request):
         start = parse_bound(request.query_params.get('from'), end=False)

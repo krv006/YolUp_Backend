@@ -1,12 +1,11 @@
 """Admin panel API (`/api/admin/v1/...`): javob shakllari `BACKEND_API.md` dagi TypeScript tiplariga mos (camelCase)."""
-from django.utils.translation import gettext_lazy as _
 from rest_framework import status
-from rest_framework.exceptions import ValidationError
-from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import services as account_services
+from apps.core.parsers import JSONParser
 from apps.core.permissions import RequirePerm
 
 from . import content, services

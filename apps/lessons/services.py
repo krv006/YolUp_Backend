@@ -13,6 +13,7 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied, 
 from apps.accounts import selectors as account_selectors
 from apps.accounts.models import User
 from apps.core import audit
+from apps.core.text import clean_text, parse_moment
 
 from .models import Attendance, Course, Enrollment, Lesson, LessonReminder, ReminderPref, archive_membership
 
@@ -141,24 +142,23 @@ def schedule_series_from(*, teacher: User, course: Course, starts_at, duration_m
     )
 
 
-def apply_to_series(*, lesson: Lesson, changes: dict, shift) -> int:
-    """`PATCH ?scope=series`: shu darsdan keyingi (hali o'tmagan, rejalashtirilgan) seriya darslariga ham o'zgarish
-    qo'llanadi; `shift` — shu darsning boshlanish vaqti qancha siljigani (hamma darsga bir xil qo'shiladi)."""
+def apply_to_series(*, lesson: Lesson, course_id, changes: dict, shift) -> list:
+    """`PATCH ?scope=series`: seriyaning hali o'tmagan (rejalashtirilgan) boshqa darslariga ham o'zgarish qo'llanadi;
+    `shift` — shu darsning boshlanish vaqti qancha siljigani (hamma darsga bir xil qo'shiladi). `course_id` — seriya guruhi:
+    alohida boshqa guruhga ko'chirilgan dars seriya tahririga kirmaydi. Qaytaradi: o'zgargan darslar."""
     others = Lesson.objects.filter(
-        recurrence_id=lesson.recurrence_id, status=Lesson.Status.SCHEDULED, starts_at__gt=timezone.now(),
+        recurrence_id=lesson.recurrence_id, course_id=course_id, status=Lesson.Status.SCHEDULED, starts_at__gt=timezone.now(),
     ).exclude(pk=lesson.pk)
     others, now = list(others), timezone.now()
     if shift and any(other.starts_at + shift < now for other in others):
         raise ValidationError({'starts_at': _("Seriyadagi ba'zi darslar o'tgan vaqtga tushib qoladi.")})
-    count = 0
     for other in others:
         for field, value in changes.items():
             setattr(other, field, value)
         if shift:
             other.starts_at = other.starts_at + shift
         other.save()
-        count += 1
-    return count
+    return others
 
 
 @transaction.atomic
@@ -211,45 +211,128 @@ def _notify_teacher_lesson_finished(lesson: Lesson) -> None:
 
 
 def _notify_cancelled(teacher: User, lesson: Lesson, targets: list) -> None:
-    from apps.notifications.models import Notification
-    from apps.notifications.services import send_notification
-
     title = lesson.title or lesson.course.title
     when = timezone.localtime(lesson.starts_at).strftime('%d.%m.%Y %H:%M')
     text = (
         f'«{lesson.course.title}»: {when} dagi «{title}» darsi bekor qilindi.' if len(targets) == 1
         else f'«{lesson.course.title}»: {when} dan boshlab {len(targets)} ta dars bekor qilindi.'
     )
+    _notify_schedule_change(teacher, lesson, kind='lesson_cancelled', text=text)
+
+
+def _notify_schedule_change(teacher: User, lesson: Lesson, *, kind: str, text: str) -> None:
+    """Guruh o'quvchilariga va tasdiqlangan ota-onalariga (bir ota-ona ikki bolali bo'lsa ham BITTA xabar): bola bekor qilingan
+    yoki ko'chirilgan darsga eski vaqtda kelmasligi uchun. Xato asosiy amalni to'xtatmaydi."""
+    from apps.accounts.models import ParentChildLink
+    from apps.notifications.services import send_event
+
     students = User.objects.filter(
-        enrollments__course=lesson.course, enrollments__status=Enrollment.Status.APPROVED,
+        is_active=True, enrollments__course=lesson.course, enrollments__status=Enrollment.Status.APPROVED,
     ).distinct()
-    for student in students:
+    parents = User.objects.filter(
+        is_active=True, child_links__status=ParentChildLink.Status.APPROVED, child_links__student__in=students,
+    ).distinct()
+    for recipients in (list(students), list(parents)):
+        if not recipients:
+            continue
         try:
-            send_notification(
-                sender=teacher, description=text, target_type=Notification.Target.USER, user_id=student.id,
-                kind='lesson_cancelled', link_type='lesson', link_id=str(lesson.id),
-            )
+            with transaction.atomic():
+                send_event(
+                    sender=teacher, recipients=recipients, kind=kind, description=text,
+                    data={'lesson_id': str(lesson.id), 'course_id': str(lesson.course_id)}, link_type='lesson', link_id=str(lesson.id),
+                )
         except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
-            logging.getLogger('apps').warning('lesson_cancelled bildirishnomasi yuborilmadi', exc_info=True)
-    # Tasdiqlangan ota-onalar: bola bekor qilingan darsga bormasligi uchun (bir ota-ona ikki bolali bo'lsa ham BITTA xabar)
-    try:
-        from apps.accounts.models import ParentChildLink
+            logging.getLogger('apps').warning('%s bildirishnomasi yuborilmadi', kind, exc_info=True)
+
+
+def _announce_group_deleted(teacher: User, course: Course) -> None:
+    """Guruh yoki klub o'chirilmoqda: a'zolar va ota-onalariga bittadan xabar. A'zolik o'chirilishidan OLDIN chaqiriladi."""
+    from apps.accounts.models import ParentChildLink
+
+    student_ids = list(course.enrollments.filter(
+        status=Enrollment.Status.APPROVED, student__is_active=True).values_list('student_id', flat=True))
+    parent_ids = list(ParentChildLink.objects.filter(
+        status=ParentChildLink.Status.APPROVED, student_id__in=student_ids, parent__is_active=True,
+    ).values_list('parent_id', flat=True).distinct())
+    text, course_id = str(_("«%(title)s» guruhi o'qituvchi tomonidan yopildi.") % {'title': course.title}), str(course.id)
+
+    def send():
         from apps.notifications.services import send_event
 
-        parents = list(User.objects.filter(
-            is_active=True, child_links__status=ParentChildLink.Status.APPROVED,
-            child_links__student__in=students,
-        ).distinct())
-        if parents:
-            send_event(
-                sender=teacher, recipients=parents, kind='lesson_cancelled', description=text,
-                data={'lesson_id': str(lesson.id), 'course_id': str(lesson.course_id)}, link_type='lesson', link_id=str(lesson.id),
-            )
-    except Exception:  # noqa: BLE001
-        logging.getLogger('apps').warning('lesson_cancelled ota-onaga yuborilmadi', exc_info=True)
+        for ids in (student_ids, parent_ids):
+            if not ids:
+                continue
+            try:
+                send_event(
+                    sender=teacher, recipients=list(User.objects.filter(pk__in=ids)), kind='course_deleted', description=text,
+                    data={'course_id': course_id},
+                )
+            except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
+                logging.getLogger('apps').warning('course_deleted bildirishnomasi yuborilmadi', exc_info=True)
+
+    transaction.on_commit(send)
+
+
+def end_live_rooms(lessons) -> None:
+    """Guruh o'chirilganda jonli darslarining xonalari yopiladi (LiveKit xatosi o'chirishni to'xtatmaydi)."""
+    from apps.live import services as live_services
+
+    for lesson in lessons:
+        if lesson.status == Lesson.Status.LIVE:
+            try:
+                live_services.end_room(lesson=lesson)
+            except Exception:  # noqa: BLE001
+                logging.getLogger('apps').exception('group delete: live room stop failed')
+
+
+def check_lesson_move(*, lesson: Lesson, course, starts_at) -> None:
+    """Boshlangan, tugagan yoki bekor qilingan darsning vaqti va guruhi o'zgarmaydi (davomat va hisobotlar shunga bog'langan)."""
+    if lesson.status == Lesson.Status.SCHEDULED:
+        return
+    if starts_at is not None and starts_at != lesson.starts_at:
+        raise ValidationError({'starts_at': _("Faqat rejalashtirilgan darsning vaqtini o'zgartirish mumkin.")})
+    if course is not None and course.id != lesson.course_id:
+        raise ValidationError({'course': _("Faqat rejalashtirilgan darsni boshqa guruhga ko'chirish mumkin.")})
+
+
+def lesson_rescheduled(*, teacher: User, lesson: Lesson, old_start, moved: list) -> None:
+    """Dars (yoki seriya) vaqti ko'chdi: eslatmalar yangi vaqt bo'yicha qaytadan yuboriladi, guruhga bitta xabar boradi."""
+    ids = [item.pk for item in moved]
+    LessonReminder.objects.filter(lesson_id__in=ids).delete()
+    ReminderPref.objects.filter(kind=ReminderPref.Kind.LESSON, target_id__in=ids).update(sent_at=None)
+    title = lesson.title or lesson.course.title
+    old, new = (timezone.localtime(at).strftime('%d.%m.%Y %H:%M') for at in (old_start, lesson.starts_at))
+    text = f'«{lesson.course.title}»: «{title}» darsi vaqti o\'zgardi: {old} o\'rniga {new}.'
+    if len(moved) > 1:
+        text += f' Seriyadagi yana {len(moved) - 1} ta dars ham shuncha vaqtga surildi.'
+    transaction.on_commit(lambda: _notify_schedule_change(teacher, lesson, kind='lesson.rescheduled', text=text))
 
 
 @transaction.atomic
+def delete_lesson(*, teacher: User, lesson: Lesson, request=None) -> None:
+    """Darsni o'chiradi. Kelgusi dars bo'lsa guruh bekor qilingandagi kabi xabar oladi; jonli darsni avval yakunlash kerak."""
+    lesson.status = Lesson.objects.select_for_update().values_list('status', flat=True).get(pk=lesson.pk)
+    if lesson.status == Lesson.Status.LIVE:
+        raise ValidationError({'detail': _("Dars hozir jonli: avval uni yakunlang.")})
+    if lesson.status == Lesson.Status.SCHEDULED and lesson.starts_at > timezone.now():
+        transaction.on_commit(lambda: _notify_cancelled(teacher, lesson, [lesson]))
+    audit.record(action='lesson.delete', actor=teacher, target=lesson, request=request)
+    lesson.delete()
+
+
+@transaction.atomic
+def detach_foreign_work(lessons: list) -> None:
+    """Dars boshqa guruhga ko'chirildi: eski guruhga berilgan test, uy vazifasi va materiallar o'sha guruhda qoladi, faqat
+    darsdan ajratiladi (aks holda yangi guruh darsida begona guruhning vazifasi ko'rinar edi)."""
+    from apps.homework.models import Assignment
+    from apps.materials.models import Material
+    from apps.quizzes.models import Quiz
+
+    for lesson in lessons:
+        for model in (Quiz, Assignment, Material):
+            model.objects.filter(lesson=lesson).exclude(course_id=lesson.course_id).update(lesson=None)
+
+
 def update_lesson_quiz(*, teacher: User, lesson: Lesson, quiz, request=None) -> Lesson:
     """Mavjud darsga testni biriktirish/ajratish (`quiz=None`) — tahrirlashda."""
     if lesson.course.teacher_id != teacher.id:
@@ -402,7 +485,7 @@ def join_by_code(*, student: User, code: str, request=None) -> dict:
     """O'quvchi kod bilan guruhga qo'shiladi: `{course_id, status: joined | pending}`."""
     if student.role != User.Role.STUDENT:
         raise PermissionDenied(_("Havola orqali faqat o'quvchi qo'shiladi."))
-    code = (code or '').strip().upper()
+    code = clean_text(code, 'code').upper()
     course = Course.objects.filter(invite_code=code, is_active=True).select_related('teacher').first() if code else None
     if course is None:
         raise NotFound(_('Taklif havolasi topilmadi yoki bekor qilingan.'))
@@ -410,12 +493,20 @@ def join_by_code(*, student: User, code: str, request=None) -> dict:
         raise ValidationError({'detail': _('Taklif havolasining muddati tugagan.')})
     target = Enrollment.Status.PENDING if course.invite_requires_approval else Enrollment.Status.APPROVED
     enrollment, created = Enrollment.objects.get_or_create(course=course, student=student, defaults={'status': target})
-    if enrollment.status == Enrollment.Status.PENDING and enrollment.invited_by_id:  # o'qituvchi taklif qilgan — havola rozilik
+    accepted = False
+    if enrollment.status == Enrollment.Status.PENDING and (enrollment.invited_by_id or target == Enrollment.Status.APPROVED):
+        # o'qituvchi taklif qilgan (havola — rozilik) yoki havola endi tasdiq talab qilmaydi: eski so'rov osilib qolmaydi
+        accepted = True
         enrollment.status = Enrollment.Status.APPROVED
         enrollment.save(update_fields=['status'])
+    elif enrollment.status == Enrollment.Status.DECLINED and enrollment.invited_by_id:
+        # taklifni o'quvchining O'ZI rad etgan edi, endi havola bilan qo'shilmoqchi: oddiy yangi so'rov kabi
+        accepted = True
+        enrollment.status, enrollment.invited_by = target, None
+        enrollment.save(update_fields=['status', 'invited_by'])
     if enrollment.status == Enrollment.Status.DECLINED:
         raise PermissionDenied(_("Bu guruhga qo'shilish so'rovingiz rad etilgan."))
-    if created:
+    if created or accepted:
         audit.record(
             action='course.join_by_link', actor=student, target=course,
             meta={'status': enrollment.status}, request=request,
@@ -455,6 +546,7 @@ def _resolve_student_ref(student_ref: str) -> User:
     """O'quvchini login yoki taklif kodi bo'yicha topadi (o'qituvchi biriktirishi uchun)."""
     from apps.accounts.services import find_by_username
 
+    student_ref = clean_text(student_ref, 'student')
     student = find_by_username(User.objects.filter(role=User.Role.STUDENT), student_ref)
     if student is None:
         student = User.objects.filter(role=User.Role.STUDENT, invite_code=student_ref.upper()).first()
@@ -658,7 +750,7 @@ def _is_uuid(value) -> bool:
 def respond_enrollment(*, teacher: User, enrollment_id, action: str, request=None) -> Enrollment:
     """O'qituvchi yozilish so'rovini tasdiqlaydi yoki rad etadi."""
     try:
-        enrollment = Enrollment.objects.select_related('course').get(pk=enrollment_id)
+        enrollment = Enrollment.objects.select_for_update(of=('self',)).select_related('course').get(pk=enrollment_id)
     except (Enrollment.DoesNotExist, ValueError):
         raise NotFound(_("So'rov topilmadi."))
     if enrollment.course.teacher_id != teacher.id:
@@ -667,6 +759,10 @@ def respond_enrollment(*, teacher: User, enrollment_id, action: str, request=Non
         raise ValidationError({'detail': _("Bu sizning taklifingiz: o'quvchi yoki ota-onasi javob beradi.")})
     if action not in ('approve', 'decline'):
         raise NotFound(_("Amal noto'g'ri: approve yoki decline."))
+    if action == 'approve' and enrollment.invited_by_id and enrollment.status == Enrollment.Status.DECLINED:
+        raise ValidationError({'detail': _("O'quvchi taklifni rad etgan. U guruhga taklif havolasi orqali qo'shilishi mumkin.")})
+    if action == 'decline' and enrollment.status == Enrollment.Status.APPROVED:
+        raise ValidationError({'detail': _("O'quvchi allaqachon guruhda. Uni guruh a'zolari ro'yxatidan chiqaring.")})
     new_status = Enrollment.Status.APPROVED if action == 'approve' else Enrollment.Status.DECLINED
     changed = enrollment.status != new_status
     enrollment.status = new_status
@@ -721,6 +817,22 @@ def _notify_enrollment_decision(enrollment: Enrollment, teacher: User) -> None:
             logging.getLogger('apps').warning('enrollment.approved ota-onaga yuborilmadi', exc_info=True)
 
 
+def _leave_live_rooms(course_id, student_id) -> None:
+    from apps.core import background
+    from apps.live.services import leave_live_rooms
+    from apps.voice.services import leave_live_rooms as leave_voice_rooms
+
+    background.run(leave_live_rooms, course_id=course_id, student_id=student_id)
+    background.run(leave_voice_rooms, course_id=course_id, student_id=student_id)
+    try:
+        from apps.board.realtime import close_for_user
+
+        for lesson_id in Lesson.objects.filter(course_id=course_id, status=Lesson.Status.LIVE).values_list('pk', flat=True):
+            close_for_user(lesson_id, student_id)
+    except Exception:  # noqa: BLE001 — a'zolik allaqachon o'chirilgan, signal uni to'xtatmaydi
+        logging.getLogger('apps').warning('doska ulanishi yopilmadi', exc_info=True)
+
+
 @transaction.atomic
 def unenroll(*, course_id, by_user: User, student_id=None, request=None) -> bool:
     """Yozuvni bekor qilish — o'quvchi o'zini, ota-ona bolasini, o'qituvchi o'z kursidan chiqaradi."""
@@ -737,15 +849,20 @@ def unenroll(*, course_id, by_user: User, student_id=None, request=None) -> bool
         # Guruh chatidagi ALLAQACHON ochiq WebSocket ulanishi bo'lsa — o'zini
         # yopsin (ruxsat faqat yangi so'rovda tekshiriladi, ochiq soket buni
         # bilmaydi). Xato bo'lsa ham unenroll o'zi muvaffaqiyatli qolaveradi.
-        if by_user.role == User.Role.TEACHER:
-            transaction.on_commit(lambda: _notify_removed(by_user, course, student))
-        try:
-            from apps.chat import realtime as chat_realtime
-            chat_realtime.broadcast_member_removed(course.id, student.id)
-        except Exception:  # noqa: BLE001
-            import logging
-            logging.getLogger('apps').exception('member_removed broadcast failed')
+        after_member_removed(course, student, by_user)
     return bool(deleted)
+
+
+def after_member_removed(course: Course, student: User, by_user: User) -> None:
+    """A'zolik o'chirilgach: ochiq jonli xona, doska va chat ulanishlari yopiladi, o'qituvchi chiqargan bo'lsa o'quvchiga xabar."""
+    if by_user.role == User.Role.TEACHER:
+        transaction.on_commit(lambda: _notify_removed(by_user, course, student))
+    transaction.on_commit(lambda: _leave_live_rooms(course.id, student.id))
+    try:
+        from apps.chat import realtime as chat_realtime
+        chat_realtime.broadcast_member_removed(course.id, student.id)
+    except Exception:  # noqa: BLE001
+        logging.getLogger('apps').exception('member_removed broadcast failed')
 
 
 def _notify_removed(teacher: User, course: Course, student: User) -> None:
@@ -781,20 +898,14 @@ def delete_course(*, teacher: User, course: Course, request=None) -> None:
     if course.teacher_id != teacher.id:
         raise PermissionDenied(_("Faqat kurs egasi guruhni o'chira oladi."))
 
+    _announce_group_deleted(teacher, course)
     lessons = list(course.lessons.all())
     lesson_ids = [lesson.id for lesson in lessons]
 
     # Jonli darslar bo'lsa — xonani to'xtatishga urinamiz (best-effort,
     # LiveKit muammosi o'chirishni to'xtatmasin). Yozuv endi brauzer-tomon
     # boshqariladi — bu yerda alohida to'xtatish shart emas.
-    from apps.live import services as live_services
-    for lesson in lessons:
-        if lesson.status == Lesson.Status.LIVE:
-            try:
-                live_services.end_room(lesson=lesson)
-            except Exception:  # noqa: BLE001
-                import logging
-                logging.getLogger('apps').exception('course delete: live room stop failed')
+    end_live_rooms(lessons)
 
     # Video yozuvlar — fayl + baza yozuvi butunlay o'chadi
     from .models import LessonRecording
@@ -907,7 +1018,7 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
         from .models import LessonRecording
         with transaction.atomic():
             recording, _created = LessonRecording.objects.get_or_create(lesson=lesson)
-            title = (recording_title or '').strip() or lesson.title or lesson.course.title
+            title = clean_text(recording_title, 'recording_title') or lesson.title or lesson.course.title
             recording.title = title[:200]
             recording.ended_at = timezone.now()
             recording.post_to_chat = bool(post_recording)  # yozuv tayyor bo'lgach guruhga avtomatik tushsinmi
@@ -1204,7 +1315,8 @@ def _attendance_recipients(student: User, *, absence_like: bool) -> list:
 
     if consent.is_denied(student, 'analytics'):
         return []
-    parents = User.objects.filter(child_links__student=student, child_links__status=ParentChildLink.Status.APPROVED)
+    parents = User.objects.filter(
+        is_active=True, child_links__student=student, child_links__status=ParentChildLink.Status.APPROVED)
     if absence_like:
         parents = parents.filter(notify_child_absent=True)
     return list(parents.distinct())
@@ -1417,13 +1529,10 @@ def lesson_conflicts(*, teacher: User, start, duration, exclude=None) -> dict:
     Bekor qilingan/tugagan darslar hisobga olinmaydi."""
     from datetime import timedelta
 
-    from django.utils.dateparse import parse_datetime
 
-    moment = parse_datetime(str(start or ''))
+    moment = parse_moment(start, 'start')
     if moment is None:
         raise ValidationError({'start': _("Noto'g'ri vaqt (ISO ko'rinishida bo'lishi kerak).")})
-    if timezone.is_naive(moment):
-        moment = timezone.make_aware(moment)
     try:
         minutes = int(duration if duration not in (None, '') else 45)
     except (TypeError, ValueError):
@@ -1596,7 +1705,6 @@ def recording_stream_path(*, lesson: Lesson, token: str):
 def delete_recording(*, teacher: User, lesson: Lesson) -> None:
     """Faqat kurs o'qituvchisi. Fayllar (yakuniy + xom video/audio) ham,
     yozuv ham o'chadi."""
-    from django.conf import settings
 
     from .models import LessonRecording
 
@@ -1679,7 +1787,6 @@ def _append_chunk(*, kind: str, teacher: User, lesson: Lesson, chunk, started_at
     fayl ichida aralashib ketmaydi. Qaytaradi: bo'lak yozildimi (False — takror edi)."""
     from django.conf import settings
     from django.db import transaction
-    from django.utils.dateparse import parse_datetime
 
     from .models import LessonRecording
 
@@ -1689,7 +1796,7 @@ def _append_chunk(*, kind: str, teacher: User, lesson: Lesson, chunk, started_at
         raise PermissionDenied(_("Faqat kurs o'qituvchisi %(what)s yuklashi mumkin.") % {'what': label})
     if chunk.size > max_mb * 1024 * 1024:
         raise ValidationError({'chunk': _("Bo'lak %(max_mb)s MB dan katta.") % {'max_mb': max_mb}})
-    session = (session or '').strip()[:64]
+    session = clean_text(session, 'session')[:64]
     if index is not None:
         try:
             index = int(index)
@@ -1701,9 +1808,10 @@ def _append_chunk(*, kind: str, teacher: User, lesson: Lesson, chunk, started_at
     file_field, started_field = f'{kind}_file_name', f'{kind}_started_at'
     session_field, next_field = f'{kind}_session', f'{kind}_next_index'
     sessions_field = f'{kind}_sessions'
-    parsed = parse_datetime(started_at) if started_at else None
-    if parsed and timezone.is_naive(parsed):
-        parsed = timezone.make_aware(parsed, dt_timezone.utc)
+    try:
+        parsed = parse_moment(started_at, 'started_at', tz=dt_timezone.utc)
+    except ValidationError:  # qurilma soati/formati xato bo'lsa ham bo'lak yo'qolmasin
+        parsed = None
     with transaction.atomic():
         recording, _created = LessonRecording.objects.select_for_update().get_or_create(lesson=lesson)
         fields = []

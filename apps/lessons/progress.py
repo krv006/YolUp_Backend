@@ -7,7 +7,7 @@ Ta'riflar (o'qituvchi va ota-ona bir xil raqamni ko'rsin — qarang apps/analyti
     `missed` — muddati o'tgan va topshirilmagan; `average` — tasdiqlangan (DONE) oxirgi topshiriqlar bahosi, 10 ballik.
   - to'lov — o'qituvchi qo'lda belgilaydi (to'lov tizimi yo'q): oy uchun yozuv bor = to'lagan. `unpaid_months` — o'quvchi
     qo'shilgan oydan joriy oygacha to'lov belgisi yo'q oylar soni.
-  - qo'shilgan sana = tasdiqlangan yozilish yozuvining yaratilgan vaqti (`joined_at`).
+  - qo'shilgan sana = tasdiqlangan yozilishning asl payti (`Enrollment.member_since`): qayta qo'shilganda ham o'zgarmaydi.
 """
 from datetime import date
 
@@ -212,7 +212,7 @@ def course_progress(*, course, viewer: User, range_key: str = 'all', period: dat
 
     rows = []
     for student in students:
-        joined_at = enrollments[student.pk].created_at
+        joined_at = enrollments[student.pk].member_since
         paid = payments.get(student.pk, {})
         att = attendance_rows.get(str(student.pk), {})
         rows.append({
@@ -221,12 +221,12 @@ def course_progress(*, course, viewer: User, range_key: str = 'all', period: dat
             'last_visit_at': last_visit.get(student.pk),
             'attendance': {
                 'percent': att.get('attendance_percent'), 'attended': att.get('attended_count', 0),
-                'total': attendance['lesson_count'], 'focus_percent': att.get('focus_percent'),
+                'total': att.get('lesson_count', 0), 'focus_percent': att.get('focus_percent'),
             },
             'homework': _homework_summary(assignments, student.pk, joined_at, latest, now),
             'payment': {
                 **_payment_view(paid.get(period), period=period, fee=course.monthly_fee, course=course),
-                'unpaid_months': _unpaid_months(joined_at.date(), paid, today),
+                'unpaid_months': _unpaid_months(timezone.localtime(joined_at).date(), paid, today),
             },
         })
     paid_count = sum(1 for row in rows if row['payment']['status'] == 'paid')
@@ -250,7 +250,7 @@ def student_progress(*, course, viewer: User, student_id, range_key: str = 'all'
     enrollment = _enrollments(course).get(student_id)
     if enrollment is None:
         raise NotFound(_("O'quvchi bu kursda topilmadi."))
-    student, joined_at, today = enrollment.student, enrollment.created_at, current_period(now)
+    student, joined_at, today = enrollment.student, enrollment.member_since, current_period(now)
 
     summary = next(
         row for row in course_progress(course=course, viewer=viewer, range_key=range_key, now=now)['students']
@@ -264,6 +264,8 @@ def student_progress(*, course, viewer: User, student_id, range_key: str = 'all'
     for lesson in Lesson.objects.filter(course=course, is_deleted=False, status=Lesson.Status.FINISHED).order_by('-starts_at'):
         record = attendance.get(lesson.pk)
         attended = record is not None and record.joined_at is not None
+        if not attended and not enrollment.member_at(lesson.live_started_at or lesson.starts_at):
+            continue  # guruhda bo'lmagan paytdagi dars: "kelmadi" emas
         lessons.append({
             'lesson_id': str(lesson.pk), 'title': lesson.title or course.title, 'starts_at': lesson.starts_at,
             'attended': attended,
@@ -291,7 +293,7 @@ def student_progress(*, course, viewer: User, student_id, range_key: str = 'all'
     paid = _payments_by_student(course, [student.pk]).get(student.pk, {})
     payments = [
         _payment_view(paid.get(month), period=month, fee=course.monthly_fee, course=course)
-        for month in reversed(_months(_month_floor(joined_at.date()), today))
+        for month in reversed(_months(_month_floor(timezone.localtime(joined_at).date()), today))
     ]
     return {**summary, 'course_id': str(course.pk), 'monthly_fee': course.monthly_fee, 'range': range_key,
             'lessons': lessons, 'assignments': homework, 'payments': payments}

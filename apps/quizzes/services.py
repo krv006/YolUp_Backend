@@ -1,4 +1,5 @@
 """Quizzes service qatlami — barcha yozuvchi biznes-logika shu yerda."""
+import logging
 import random
 import uuid
 from datetime import timedelta
@@ -12,6 +13,7 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied, 
 
 from apps.accounts.models import User
 from apps.core import audit
+from apps.core.text import clean_text
 from apps.lessons.models import Course, Enrollment, Lesson
 
 from . import (
@@ -24,6 +26,8 @@ from . import (
     xlsx_import,
 )
 from .models import AnswerResponse, Option, Question, QuestionGroup, QuestionImage, Quiz, QuizAttempt, QuizSession
+
+logger = logging.getLogger('apps')
 
 _IMPORT_PARSERS = {
     '.docx': docx_import.parse_docx_questions,
@@ -87,16 +91,15 @@ def notify_newly_assigned(quiz: Quiz, students) -> None:
 
 
 def _notify_students(quiz: Quiz, students) -> None:
-    from apps.notifications.models import Notification
-    from apps.notifications.services import send_notification
+    from apps.notifications.services import send_event
 
-    description = f'«{quiz.course.title}»: yangi test qo\'shildi — «{quiz.title or quiz.topic}».'
-    for student in students:
-        send_notification(
-            sender=quiz.course.teacher, description=description,
-            target_type=Notification.Target.USER, user_id=student.id,
-            link_type='quiz', link_id=str(quiz.id), kind='new_quiz',
+    try:
+        send_event(
+            sender=quiz.course.teacher, recipients=students, kind='new_quiz', link_type='quiz', link_id=str(quiz.id),
+            description=f'«{quiz.course.title}»: yangi test qo\'shildi — «{quiz.title or quiz.topic}».',
         )
+    except Exception:  # noqa: BLE001 — xabar testning saqlanishini to'xtatmasin
+        logger.exception('new_quiz bildirishnomasi yuborilmadi: %s', quiz.pk)
 
 
 def _is_owner(quiz: Quiz, teacher: User) -> bool:
@@ -213,7 +216,7 @@ def _create_question(quiz: Quiz, index: int, q_data: dict, groups: list = ()) ->
 
 def display_name(title: str, topic: str = '') -> str:
     """Ro'yxatda ko'rinadigan nom: `title`, bo'sh bo'lsa `topic`."""
-    return (title or '').strip() or (topic or '').strip()
+    return clean_text(title, 'title') or clean_text(topic, 'topic')
 
 
 def ensure_unique_name(*, teacher: User, title: str, topic: str = '', exclude=None) -> None:
@@ -279,9 +282,33 @@ def create_quiz(
     return quiz
 
 
-def _notify_if_open(quiz: Quiz) -> None:
-    if quiz.course_id is not None and (quiz.opens_at is None or quiz.opens_at <= timezone.now()):
-        transaction.on_commit(lambda: _notify_new_quiz(quiz))
+def _notify_if_open(quiz: Quiz) -> bool:
+    """Test ochiq va guruhga hali xabar berilmagan bo'lsa xabar beradi (bir marta, `notified_at`). Qaytaradi: xabar berildimi."""
+    now = timezone.now()
+    if quiz.course_id is None or (quiz.opens_at is not None and quiz.opens_at > now):
+        return False
+    if not Quiz.objects.filter(pk=quiz.pk, notified_at__isnull=True).update(notified_at=now):
+        return False
+    quiz.notified_at = now
+    transaction.on_commit(lambda: _notify_new_quiz(quiz))
+    return True
+
+
+def notify_opened_quizzes() -> int:
+    """Rejalashtiruvchi: ochilish vaqti kelgan, xabari hali yuborilmagan testlar. Imtihonga biriktirilgan test e'lon qilinmaydi."""
+    from apps.exams.models import ExamSection
+
+    now = timezone.now()
+    due = Quiz.objects.filter(
+        status=Quiz.Status.PUBLISHED, course__isnull=False, notified_at__isnull=True, opens_at__lte=now,
+    ).filter(Q(due_at__isnull=True) | Q(due_at__gt=now)).exclude(
+        pk__in=ExamSection.objects.filter(quiz__isnull=False).values('quiz_id'),
+    ).select_related('course__teacher')
+    sent = 0
+    for quiz in due:
+        with transaction.atomic():
+            sent += _notify_if_open(quiz)
+    return sent
 
 
 def incomplete_questions(quiz: Quiz) -> list:
@@ -367,7 +394,8 @@ def import_quiz_file(*, upload) -> dict:
 def import_google_doc(*, url: str) -> dict:
     """Ochiq (public) Google Docs havolasidan preview qaytaradi — `.docx`
     import bilan bir xil format, HECH NARSA DB'ga yozilmaydi."""
-    if not url or not url.strip():
+    url = clean_text(url, 'url')
+    if not url:
         raise ValidationError({'url': _('Havola majburiy.')})
     result = google_docs_import.parse_google_doc(url=url)
     if not result['questions']:
@@ -379,7 +407,8 @@ def import_google_form(*, url: str) -> dict:
     """Ochiq (public) Google Forms havolasidan preview qaytaradi — TO'G'RI
     JAVOBLAR ANIQLANMAYDI (Google buni ochiq sahifaga yubormaydi), barcha
     savol `warnings`da belgilanadi. HECH NARSA DB'ga yozilmaydi."""
-    if not url or not url.strip():
+    url = clean_text(url, 'url')
+    if not url:
         raise ValidationError({'url': _('Havola majburiy.')})
     result = google_forms_scrape.parse_google_form(url=url)
     if not result['questions']:
@@ -393,7 +422,8 @@ MAX_TEXT_IMPORT_CHARS = 100_000
 def import_text(*, text: str) -> dict:
     """Joylangan matndan (masalan ChatGPT yozgan) preview qaytaradi — `.docx` import bilan bir xil format
     ("1. Savol", "A) variant", "Javob: B"). HECH NARSA DB'ga yozilmaydi."""
-    if not text or not text.strip():
+    text = clean_text(text, 'text')
+    if not text:
         raise ValidationError({'text': _('Matn majburiy.')})
     if len(text) > MAX_TEXT_IMPORT_CHARS:
         raise ValidationError({'text': _("Matn juda uzun: %(max)s belgigacha.") % {'max': MAX_TEXT_IMPORT_CHARS}})
@@ -509,13 +539,12 @@ def update_quiz(*, teacher: User, quiz: Quiz, **fields) -> Quiz:
         if complete:
             quiz.status = Quiz.Status.PUBLISHED
             quiz.save(update_fields=['status'])
-            _notify_if_open(quiz)
             published_now = True
         elif requested_status == Quiz.Status.PUBLISHED:
             publish_quiz(teacher=teacher, quiz=quiz)  # tushunarli 400 xabari uchun
-    if moved and quiz.status == Quiz.Status.PUBLISHED and not published_now:
-        _notify_if_open(quiz)  # e'lon qilingan test guruhga endi tushdi — o'quvchilarga xabar
-    elif newly_assigned and not moved and not published_now and quiz.status == Quiz.Status.PUBLISHED:
+    # e'lon qilindi, guruhga tushdi yoki ochilish vaqti oldinga surildi: guruh hali xabar olmagan bo'lsa hammaga
+    announced = quiz.status == Quiz.Status.PUBLISHED and _notify_if_open(quiz)
+    if newly_assigned and not announced and not moved and not published_now and quiz.status == Quiz.Status.PUBLISHED:
         if quiz.opens_at is None or quiz.opens_at <= timezone.now():
             transaction.on_commit(lambda: _notify_students(quiz, newly_assigned))  # keyin qo'shilgan o'quvchilarga xabar
     return quiz
@@ -671,6 +700,12 @@ def attempts_left(quiz: Quiz, used: int):
     return None if not quiz.max_attempts else max(0, quiz.max_attempts - used)
 
 
+def _lock_student(quiz: Quiz, student: User) -> None:
+    """Bitta o'quvchining shu guruhdagi boshlash/topshirish so'rovlarini navbatga qo'yadi (chaqiruvchi atomic ichida): aks holda
+    parallel so'rovlar ikkita seans ochar yoki urinishlar chegarasidan oshib ketar edi."""
+    list(Enrollment.objects.select_for_update().filter(course_id=quiz.course_id, student=student).values_list('pk'))
+
+
 def active_session(quiz: Quiz, student: User):
     """Boshlangan, hali topshirilmagan va vaqti tugamagan seans."""
     now = timezone.now()
@@ -744,6 +779,7 @@ def start_quiz(*, student: User, quiz: Quiz) -> dict:
     """Testni boshlash: taymer shu paytdan serverda hisoblanadi (`ends_at`). Qayta chaqirilsa mavjud faol seansni qaytaradi."""
     if not can_attend(quiz, student):
         raise PermissionDenied(_("Bu test sizga berilmagan."))
+    _lock_student(quiz, student)
     state = take_state(quiz, student)
     if state['closed']:
         _raise_closed()
@@ -785,6 +821,7 @@ def submit_attempt(*, student: User, quiz: Quiz, answers: list, duration_seconds
         raise PermissionDenied(_('Siz bu kursga yozilmagansiz.'))
     if not can_attend(quiz, student):
         raise PermissionDenied(_("Bu test sizga berilmagan."))
+    _lock_student(quiz, student)
     used = attempts_used(quiz, student)
     if quiz.max_attempts and used >= quiz.max_attempts:
         raise ValidationError({'detail': _("Urinishlar tugagan: bu testni yana topshirib bo'lmaydi.")})
@@ -842,13 +879,12 @@ def group_avg_percentage(quiz) -> float | None:
 
 def share_results(*, teacher, quiz, to: str = 'group_chat', parents: bool = False) -> dict:
     """Test natijalarini (har o'quvchining eng yaxshi urinishi) guruh chatiga yuboradi; `parents` — ota-onalarga ham bildirishnoma."""
-    from django.db.models import Max
-
     from apps.accounts.models import ParentChildLink
     from apps.chat import services as chat_services
-    from apps.notifications.models import Notification
-    from apps.notifications.services import send_notification
+    from apps.notifications.services import send_event
 
+    if quiz.course_id is None:
+        raise ValidationError({'detail': _("Test guruhga biriktirilmagan: natijani ulashib bo'lmaydi.")})
     if quiz.course.teacher_id != teacher.id and teacher.role not in ('admin', 'super_admin'):
         raise PermissionDenied(_('Bu test sizga tegishli emas.'))
     if to != 'group_chat':
@@ -861,7 +897,8 @@ def share_results(*, teacher, quiz, to: str = 'group_chat', parents: bool = Fals
     if not best:
         raise ValidationError({'detail': _("Hali hech kim bu testni topshirmagan.")})
     rows = sorted(best.values(), key=lambda row: (-row[1], (row[0].get_full_name() or row[0].username).lower()))
-    lines = [f'📊 «{quiz.title}» natijalari']
+    name = display_name(quiz.title, quiz.topic)
+    lines = [f'📊 «{name}» natijalari']
     lines += [
         f"{index}. {student.get_full_name() or student.username} — {score:g}/{max_score:g} ({percent:.0f}%)"
         for index, (student, percent, score, max_score) in enumerate(rows, 1)
@@ -871,16 +908,14 @@ def share_results(*, teacher, quiz, to: str = 'group_chat', parents: bool = Fals
     message = chat_services.send_message(user=teacher, room_id=room.id, text=text)
     notified = 0
     if parents:
-        parent_ids = list(ParentChildLink.objects.filter(
-            student_id__in=list(best), status=ParentChildLink.Status.APPROVED,
-        ).values_list('student_id', flat=True).distinct())
-        if parent_ids:
-            send_notification(
-                sender=teacher, description=_("«%(title)s» test natijalari e'lon qilindi.") % {'title': quiz.title},
-                target_type=Notification.Target.PARENTS_OF, user_ids=parent_ids, kind='quiz_result', link_type='quiz',
-                link_id=str(quiz.id),
-            )
-            notified = len(parent_ids)
+        recipients = list(User.objects.filter(
+            is_active=True, child_links__student_id__in=list(best), child_links__status=ParentChildLink.Status.APPROVED,
+        ).distinct())
+        send_event(
+            sender=teacher, recipients=recipients, kind='quiz_result', link_type='quiz', link_id=str(quiz.id),
+            description=_("«%(title)s» test natijalari e'lon qilindi.") % {'title': name},
+        )
+        notified = len(recipients)
     return {'ok': True, 'message_id': str(message.id), 'students': len(rows), 'parents_notified': notified}
 
 
@@ -892,7 +927,7 @@ def build_from_bank(*, teacher, topic: str, count: int = 10, course=None, title:
 
     from .models import BankQuestion
 
-    topic = (topic or '').strip()
+    topic = clean_text(topic, 'topic')
     if not topic:
         raise ValidationError({'topic': _('Mavzuni yozing.')})
     try:

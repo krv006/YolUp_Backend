@@ -4,9 +4,10 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import FileResponse
 from rest_framework import generics, status
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.core.permissions import RequirePerm
 
 from . import services
 from .models import Material
@@ -28,7 +29,7 @@ def material_dict(material: Material) -> dict:
 class MaterialListCreateView(generics.ListCreateAPIView):
     """`GET /materials/?course=<id>&kind=pdf|doc|audio|video|image|other&search=` va `POST` (multipart: `course`, `file`, `title`)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RequirePerm('course.view')]
     parser_classes = [MultiPartParser, FormParser]
 
     def get_queryset(self):
@@ -85,7 +86,7 @@ class MaterialListCreateView(generics.ListCreateAPIView):
 class CourseFoldersView(APIView):
     """`GET /materials/courses/` — guruhlar va fayllar soni."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RequirePerm('course.view')]
 
     def get(self, request):
         return Response(services.course_folders(request.user))
@@ -95,7 +96,7 @@ class CourseLessonFoldersView(APIView):
     """`GET /materials/courses/<id>/lessons/[?month=YYYY-MM]` — darslar: `file_count`, `has_recording`, `has_board` (+ `general.file_count`);
     `months` — oylar xulosasi (oyma-oy ro'yxat uchun), `month` berilsa `lessons` faqat shu oyniki."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RequirePerm('course.view')]
 
     def get(self, request, course_id):
         return Response(services.lesson_folders(user=request.user, course_id=course_id, month=request.query_params.get('month')))
@@ -104,7 +105,7 @@ class CourseLessonFoldersView(APIView):
 class LessonFolderView(APIView):
     """`GET /materials/lessons/<id>/` — dars papkasi: fayllar + video yozuv + doska PDF'i (havolalar bilan)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RequirePerm('course.view')]
 
     def get(self, request, lesson_id):
         folder = services.lesson_folder(user=request.user, lesson_id=lesson_id)
@@ -113,7 +114,7 @@ class LessonFolderView(APIView):
 
 
 class LessonBoardPdfView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RequirePerm('course.view')]
 
     def get(self, request, lesson_id):
         resp = FileResponse(open(services.board_pdf_for(user=request.user, lesson_id=lesson_id), 'rb'), content_type='application/pdf')
@@ -124,7 +125,7 @@ class LessonBoardPdfView(APIView):
 
 
 class MaterialDetailView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RequirePerm('course.view')]
 
     def delete(self, request, pk):
         services.delete(user=request.user, material_id=pk)
@@ -132,7 +133,7 @@ class MaterialDetailView(APIView):
 
 
 class MaterialFileView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RequirePerm('course.view')]
 
     def get(self, request, pk):
         path, name, mime = services.file_for(user=request.user, material_id=pk)

@@ -10,6 +10,8 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import Throttled, ValidationError
 
+from apps.core.text import clean_text
+
 from . import ai_usage, llm, mathcheck
 
 logger = logging.getLogger('apps')
@@ -46,7 +48,7 @@ def _refund(user) -> None:
 
 
 def _language(user, language: str) -> str:
-    code = language or getattr(user, 'preferred_language', '') or 'uz'
+    code = clean_text(language, 'language') or getattr(user, 'preferred_language', '') or 'uz'
     return LANGUAGES.get(code, LANGUAGES['uz'])
 
 
@@ -64,10 +66,10 @@ def _call(user, system: str, prompt: str) -> dict:
 
 
 def explain(user, *, question: str, wrong_answer: str = '', correct_answer: str = '', language: str = '') -> dict:
-    question = (question or '').strip()
+    question = clean_text(question, 'question')
     if not question:
         raise ValidationError({'question': _('Savolni yozing.')})
-    prompt = f'Question: {question[:MAX_TEXT]}\nStudent answer: {(wrong_answer or "-")[:500]}\nCorrect answer: {(correct_answer or "-")[:500]}'
+    prompt = f'Question: {question[:MAX_TEXT]}\nStudent answer: {(clean_text(wrong_answer, "wrong_answer") or "-")[:500]}\nCorrect answer: {(clean_text(correct_answer, "correct_answer") or "-")[:500]}'
     system = (
         'You are a patient school tutor. Explain briefly and clearly why the student answer is wrong (if given) and how to reach '
         f'the correct answer, in simple words. Write in {_language(user, language)}. '
@@ -78,8 +80,9 @@ def explain(user, *, question: str, wrong_answer: str = '', correct_answer: str 
 
 
 def practice(user, *, topic: str, count: int = 5, material: str = '', language: str = '') -> dict:
-    topic = (topic or '').strip()
-    if not topic and not (material or '').strip():
+    topic = clean_text(topic, 'topic')
+    material = clean_text(material, 'material')
+    if not topic and not material:
         raise ValidationError({'topic': _('Mavzuni yozing.')})
     try:
         count = max(1, min(int(count or 5), MAX_PRACTICE))
@@ -100,8 +103,11 @@ def practice(user, *, topic: str, count: int = 5, material: str = '', language: 
     prompt = f'Topic: {topic[:300]}\n' + (f'Material / mistakes to reinforce:\n{material[:MAX_TEXT]}' if material else '')
     data = _call(user, system, prompt)
     questions = []
-    for raw in data.get('questions') or []:
-        options = [str(o)[:300] for o in (raw.get('options') or [])][:6]
+    rows = data.get('questions')
+    for raw in rows if isinstance(rows, list) else []:
+        if not isinstance(raw, dict) or not isinstance(raw.get('options'), list):
+            continue  # model shaklni buzgan: bu savol yaroqsiz
+        options = [str(o)[:300] for o in raw['options']][:6]
         try:
             index = int(raw.get('correct_index'))
         except (TypeError, ValueError):

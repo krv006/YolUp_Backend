@@ -18,6 +18,8 @@ uchun `QuizImportView` ikkalasini ham bab-baravar ishlatadi.
 import re
 from pathlib import Path
 
+from .docx_import import parse_answer_letters
+
 MAX_IMPORT_FILE_SIZE_MB = 10
 # Pozitsiyaga bog'liq ustunlar (0-indeksli): 0=Savol, 1-5=A..E variant, 6=javob.
 _OPTION_COLUMN_INDEXES = [1, 2, 3, 4, 5]
@@ -36,6 +38,13 @@ def _row_value(row, index):
         return None
     cell = row[index]
     return cell.value if hasattr(cell, 'value') else cell
+
+
+def _answer_letters(answer: str, options: list) -> list:
+    """"B", "A, C" yoki variantning to'liq matni -> harflar. Boshqa matn — `[]` (ogohlantirish chiqadi): avval uning birinchi
+    harfi olinib, masalan "Boshqa" javobi B variantini to'g'ri qilib qo'yardi."""
+    same = [o['letter'] for o in options if o['text'].casefold() == answer.casefold()]
+    return same[:1] or parse_answer_letters(answer) or []
 
 
 def parse_xlsx_questions(file_obj) -> dict:
@@ -77,22 +86,24 @@ def parse_xlsx_questions(file_obj) -> dict:
                 continue
             options.append({'letter': chr(ord('A') + index), 'text': text})
 
-        answer_letter = _cell_text(_row_value(row, _ANSWER_COLUMN_INDEX)).upper()[:1] or None
+        letters = _answer_letters(_cell_text(_row_value(row, _ANSWER_COLUMN_INDEX)), options)
         order = len(questions)
         questions.append({
             'text': question_text,
             'order': order,
             'options': [{
                 'text': opt['text'],
-                'is_correct': bool(answer_letter) and opt['letter'] == answer_letter,
+                'is_correct': opt['letter'] in letters,
                 'order': i,
             } for i, opt in enumerate(options)],
         })
 
+        if len(letters) > 1:
+            questions[-1]['type'] = 'multiple'
         correct_count = sum(1 for o in questions[-1]['options'] if o['is_correct'])
         if len(options) < 2:
             warnings.append({'question_number': order + 1, 'reason': 'not_enough_options'})
-        elif correct_count != 1:
+        elif not letters or correct_count != len(letters):
             warnings.append({'question_number': order + 1, 'reason': 'answer_not_detected'})
 
     return {'title': '', 'description': '', 'questions': questions, 'warnings': warnings}

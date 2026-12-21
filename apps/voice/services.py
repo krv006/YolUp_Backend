@@ -1,4 +1,6 @@
 """Voice (guruh ichidagi ovozli suhbat) service qatlami."""
+import asyncio
+import logging
 from datetime import timedelta
 
 from django.conf import settings
@@ -6,16 +8,48 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from livekit.api import AccessToken, VideoGrants
+from livekit.api import AccessToken, LiveKitAPI, ServerError, ServerErrorCode, VideoGrants
+from livekit.protocol.room import DeleteRoomRequest, RoomParticipantIdentity
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import User
-from apps.core import audit
+from apps.core import audit, background
 from apps.lessons.models import Course, Enrollment
 
 from .models import VoiceHand, VoiceRoom, VoiceRoomJoinRequest, VoiceRoomParticipant
 
 _ENROLLED = Enrollment.Status.APPROVED
+
+
+def livekit_http_url() -> str:
+    """Server-server chaqiriqlar manzili (`LIVEKIT_API_URL`, bo'lmasa `LIVEKIT_URL` dan)."""
+    return getattr(settings, 'LIVEKIT_API_URL', '') or settings.LIVEKIT_URL.replace('wss://', 'https://').replace('ws://', 'http://')
+
+
+def _livekit(what: str, method: str, message) -> None:
+    """LiveKit xona amali. Xona/ishtirokchi yo'q bo'lsa maqsadga erishilgan; boshqa xato logga yoziladi, asosiy amal saqlangan."""
+    async def call():
+        client = LiveKitAPI(url=livekit_http_url(), api_key=settings.LIVEKIT_API_KEY, api_secret=settings.LIVEKIT_API_SECRET)
+        try:
+            await getattr(client.room, method)(message)
+        finally:
+            await client.aclose()
+
+    try:
+        asyncio.run(call())
+    except Exception as exc:  # noqa: BLE001
+        if not (isinstance(exc, ServerError) and exc.code == ServerErrorCode.NOT_FOUND):
+            logging.getLogger('apps').warning('ovozli xona: %s bajarilmadi', what, exc_info=True)
+
+
+def leave_live_rooms(*, course_id, student_id) -> None:
+    """Guruhdan chiqarilgan o'quvchini shu guruhning ovozli xonasidan ham chiqaradi (tokeni 4 soat amal qiladi)."""
+    for room in VoiceRoom.objects.filter(course_id=course_id, status=VoiceRoom.Status.LIVE):
+        _livekit("o'quvchini chiqarish", 'remove_participant',
+                 RoomParticipantIdentity(room=room.room_name, identity=f'user-{student_id}'))
+        VoiceHand.objects.filter(room=room, user_id=student_id).delete()
+        if VoiceRoomParticipant.objects.filter(room=room, user_id=student_id, left_at__isnull=True).update(left_at=timezone.now()):
+            _maybe_close_if_empty(room.id)
 
 
 def _is_enrolled(course: Course, user: User) -> bool:
@@ -37,12 +71,21 @@ def _hand_dict(hand: VoiceHand) -> dict:
     }
 
 
+def _may_enter(room: VoiceRoom, user: User) -> bool:
+    """Taklif bilan kiriladigan xonaga faqat egasi/o'qituvchi yoki so'rovi tasdiqlangan a'zo kiradi."""
+    if room.access_mode != VoiceRoom.AccessMode.INVITE_ONLY or _is_owner_or_teacher(room, user):
+        return True
+    return VoiceRoomJoinRequest.objects.filter(room=room, user=user, status=VoiceRoomJoinRequest.Status.APPROVED).exists()
+
+
 def raise_hand(*, user: User, room_id) -> dict:
     room = _get_room(room_id)
     if room.status != VoiceRoom.Status.LIVE:
         raise ValidationError({'detail': _('Xona hozir jonli emas.')})
     if not _is_member(room.course, user):
         raise PermissionDenied(_("Bu xonaga kirish huquqingiz yo'q."))
+    if not _may_enter(room, user):
+        raise PermissionDenied(_("Bu xonaga kirish uchun avval so'rov yuboring va tasdiqlanishini kuting."))
     hand, _created = VoiceHand.objects.get_or_create(room=room, user=user)
     if hand.status != VoiceHand.Status.RAISED:
         hand.status = VoiceHand.Status.RAISED
@@ -166,12 +209,8 @@ def join_room(*, user: User, room_id, request=None) -> dict:
         room.started_at = timezone.now()
         room.save(update_fields=['status', 'started_at'])
 
-    if not is_moderator and room.access_mode == VoiceRoom.AccessMode.INVITE_ONLY:
-        approved = VoiceRoomJoinRequest.objects.filter(
-            room=room, user=user, status=VoiceRoomJoinRequest.Status.APPROVED,
-        ).exists()
-        if not approved:
-            raise PermissionDenied(_("Bu xonaga kirish uchun avval so'rov yuboring va tasdiqlanishini kuting."))
+    if not _may_enter(room, user):
+        raise PermissionDenied(_("Bu xonaga kirish uchun avval so'rov yuboring va tasdiqlanishini kuting."))
 
     if not VoiceRoomParticipant.objects.filter(room=room, user=user, left_at__isnull=True).exists():
         VoiceRoomParticipant.objects.create(room=room, user=user)
@@ -200,6 +239,7 @@ def leave_room(*, user: User, room_id, request=None) -> bool:
     return bool(updated)
 
 
+@transaction.atomic
 def close_room(*, user: User, room_id, request=None) -> VoiceRoom:
     room = _get_room(room_id)
     if not _is_owner_or_teacher(room, user):
@@ -210,6 +250,9 @@ def close_room(*, user: User, room_id, request=None) -> VoiceRoom:
         room.save(update_fields=['status', 'ended_at'])
         VoiceRoomParticipant.objects.filter(room=room, left_at__isnull=True).update(left_at=timezone.now())
         audit.record(action='voice.close', actor=user, target=room, request=request)
+        # Bazada yopilgani yetmaydi: xonadagilar LiveKit'da gaplashishda davom etardi
+        name = room.room_name
+        transaction.on_commit(lambda: background.run(_livekit, 'xonani yopish', 'delete_room', DeleteRoomRequest(room=name)))
     return room
 
 
