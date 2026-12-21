@@ -109,6 +109,7 @@ def course_summary(*, course, viewer: User, range_key: str = 'all', now=None) ->
             'attendance_percent': _percent(attended, len(own)) if own else 0,
             'focus_percent': _percent(focused, present),
             'attended_count': attended,
+            'lesson_count': len(own),  # shu o'quvchiga tegishli tugagan darslar (qo'shilgunicha o'tganlari kirmaydi)
             # tanlangan davrdagi barcha tugagan darslar bo'yicha oynadan chiqishlar jami
             'focus_exits': exits,
         })

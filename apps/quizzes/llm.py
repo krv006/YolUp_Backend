@@ -50,9 +50,12 @@ def _strip_fences(text: str) -> str:
 
 def _error_message(response: requests.Response) -> tuple:
     try:
-        body = response.json().get('error') or {}
+        body = response.json()
     except ValueError:
         return '', ''
+    body = body.get('error') if isinstance(body, dict) else body
+    if not isinstance(body, dict):  # OpenAI-mos boshqa xizmat: `{"error": "matn"}`
+        return '', str(body or '')[:300]
     return str(body.get('code') or body.get('type') or ''), str(body.get('message') or '')[:300]
 
 
@@ -113,7 +116,7 @@ def _post(messages: list, max_tokens: int, model: str = '') -> dict:
     if status == 429 and code in ('insufficient_quota', 'billing_not_active'):
         raise LLMError("AI hisobida mablag' yoki limit tugagan (OpenAI billing/quota).", permanent=True)
     if status == 404:
-        raise LLMError(f"AI modeli topilmadi yoki hisobingizda ochiq emas: {settings.OPENAI_MODEL}.", permanent=True)
+        raise LLMError(f"AI modeli topilmadi yoki hisobingizda ochiq emas: {payload['model']}.", permanent=True)
     if status == 400:
         raise LLMError(f"AI so'rovni rad etdi: {message}", permanent=True)
     raise LLMError(f'AI xizmati vaqtincha javob bermadi ({status}) {message}'.strip())

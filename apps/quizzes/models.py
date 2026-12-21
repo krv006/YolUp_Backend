@@ -100,6 +100,9 @@ class Quiz(TimeStampedUUIDModel):
     time_limit_minutes = PositiveSmallIntegerField(null=True, blank=True)
     max_attempts = PositiveSmallIntegerField(null=True, blank=True)
     questions_per_attempt = PositiveSmallIntegerField(null=True, blank=True)
+    # Guruhga "yangi test" xabari yuborilgan payt. `opens_at` kelajakda bo'lsa bo'sh turadi va test ochilganda
+    # `notify_opened_quizzes` to'ldiradi: shu tufayli xabar bir marta, test ko'ringandan keyin boradi.
+    notified_at = DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-created_at']

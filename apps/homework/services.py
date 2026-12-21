@@ -7,7 +7,6 @@ keyin natija o'quvchiga ochiladi. (AI/Gemini tekshiruv olib tashlangan.)
 import json
 import logging
 import math
-import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -16,12 +15,12 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import ParentChildLink, User
 from apps.core import audit
+from apps.core.text import clean_text, parse_moment
 from apps.lessons.models import Course, Enrollment, Lesson
 
 from apps.quizzes import ai_usage, llm
@@ -58,7 +57,7 @@ MAX_BODY_CHARS = 300_000
 def sanitize_html(html: str) -> str:
     """O'qituvchi yozgan HTML'ni tozalaydi (jadval, rasm, kod, formula, rang saqlanadi; script, on* va begona
     manzillar o'chiriladi). Katta matn (masalan base64 rasm joylangan) rad etiladi."""
-    html = (html or '').strip()
+    html = clean_text(html, 'html')
     if len(html) > MAX_BODY_CHARS:
         raise ValidationError({'body': _("Vazifa matni juda katta. Rasmlarni matnga joylamang, ularni yuklang.")})
     return html_clean.clean_rich_html(html)
@@ -140,6 +139,35 @@ def _audience_students(a: Assignment):
     return students
 
 
+def _submitted_ids(a: Assignment) -> set:
+    """Topshirib bo'lgan o'quvchilar: OXIRGI topshirig'i qabul qilingan. Qayta topshirish so'ralgan (yoki texnik xato bilan
+    tugagan) o'quvchi hali topshirmagan hisoblanadi — unga eslatma boradi (`can_submit` bilan bir xil qoida)."""
+    latest: dict = {}
+    for student_id, status in a.submissions.order_by('created_at').values_list('student_id', 'status'):
+        latest[student_id] = status
+    return {student_id for student_id, status in latest.items() if status not in RESUBMITTABLE}
+
+
+def _notify_students(a: Assignment, students, *, kind: str, description: str) -> int:
+    """Har o'quvchiga alohida bildirishnoma: bittasidagi xato qolganlarni ham, asosiy amalni ham to'xtatmaydi.
+    Qaytaradi: nechtasi yuborildi."""
+    from apps.notifications.models import Notification
+    from apps.notifications.services import send_notification
+
+    delivered = 0
+    for student in students:
+        try:
+            send_notification(
+                sender=a.course.teacher, description=description, target_type=Notification.Target.USER, user_id=student.id,
+                kind=kind, link_type='assignment', link_id=str(a.id),
+            )
+        except Exception:  # noqa: BLE001
+            logger.exception('%s bildirishnomasi yuborilmadi: %s/%s', kind, a.id, student.id)
+            continue
+        delivered += 1
+    return delivered
+
+
 def _get_submission(submission_id) -> Submission:
     try:
         return Submission.objects.select_related(
@@ -184,7 +212,7 @@ def _clean_form_url(value) -> str:
     """Google Form havolasi: bo'sh (olib tashlash) yoki `https://docs.google.com/forms/...` / `https://forms.gle/...`."""
     from urllib.parse import urlparse
 
-    url = str(value or '').strip()
+    url = clean_text(value, 'value')
     if not url:
         return ''
     parsed = urlparse(url)
@@ -424,16 +452,7 @@ def _submission_dict(s: Submission, include_result: bool = True, is_teacher: boo
 # ── vazifa (Assignment) ─────────────────────────────────────────────────────
 def _parse_due(due_at):
     """datetime-local ('2026-08-05T14:30') yoki ISO satrni aware datetime'ga."""
-    if not due_at:
-        return None
-    if isinstance(due_at, str):
-        parsed = parse_datetime(due_at)
-        if parsed is None:
-            raise ValidationError({'due_at': _("Muddat formati noto'g'ri.")})
-        due_at = parsed
-    if timezone.is_naive(due_at):
-        due_at = timezone.make_aware(due_at)
-    return due_at
+    return parse_moment(due_at, 'due_at')
 
 
 def _resolve_lesson(*, course: Course, lesson_id) -> Lesson | None:
@@ -449,6 +468,7 @@ def _resolve_lesson(*, course: Course, lesson_id) -> Lesson | None:
     return lesson
 
 
+@transaction.atomic
 def create_assignment(*, teacher: User, course_id, title: str, description: str = '',
                       body: str = '', due_at=None, skill_key: str = '', lesson_id=None,
                       extra_instructions: str = '', attachment=None, voice=None, voice_duration_ms=None, status='active', announce_in_chat=True,
@@ -459,9 +479,9 @@ def create_assignment(*, teacher: User, course_id, title: str, description: str 
     course = None if in_bank else _get_course(course_id)
     if course is not None and course.teacher_id != teacher.id:
         raise PermissionDenied(_("Faqat kurs o'qituvchisi vazifa bera oladi."))
-    if not (title or '').strip():
+    if not clean_text(title, 'title'):
         raise ValidationError({'title': _('Vazifa nomi majburiy.')})
-    skill_key = (skill_key or '').strip().lower()
+    skill_key = clean_text(skill_key, 'skill_key').lower()
     if skill_key and skill_key not in rules.SKILL_KEYS:
         raise ValidationError({
                 'skill_key': _("Noto'g'ri ko'nikma: %(skills)s") % {'skills': sorted(rules.SKILL_KEYS)},
@@ -497,14 +517,14 @@ def create_assignment(*, teacher: User, course_id, title: str, description: str 
         voice=voice, voice_duration_ms=voice_ms, voice_mime=voice_mime or '',
         google_form_url=form_url,
         lesson=lesson,
-        title=title.strip(),
-        description=(description or '').strip(),
+        title=clean_text(title, 'title'),
+        description=clean_text(description, 'description'),
         body=sanitize_html(body),
         attachment=attachment,
         attachment_name=attachment_name,
         due_at=_parse_due(due_at),
         skill_key=skill_key,
-        extra_instructions=(extra_instructions or '').strip(),
+        extra_instructions=clean_text(extra_instructions, 'extra_instructions'),
         status=status,
         announce_in_chat=_bool(announce_in_chat, True),
         allow_late=_bool(allow_late, True),
@@ -527,16 +547,10 @@ def _enrolled_students(course: Course):
 
 def _notify_new_assignment(assignment: Assignment) -> None:
     """Vazifa berilgan zahoti kursga yozilgan hamma o'quvchiga bildirishnoma."""
-    from apps.notifications.models import Notification
-    from apps.notifications.services import send_notification
-
-    description = f'«{assignment.course.title}»: yangi uy vazifasi — «{assignment.title}».'
-    for student in _audience_students(assignment):
-        send_notification(
-            sender=assignment.course.teacher, description=description,
-            target_type=Notification.Target.USER, user_id=student.id,
-            link_type='assignment', link_id=str(assignment.id), kind='new_assignment',
-        )
+    _notify_students(
+        assignment, _audience_students(assignment), kind='new_assignment',
+        description=f'«{assignment.course.title}»: yangi uy vazifasi — «{assignment.title}».',
+    )
 
 
 def _notify_parents_due_soon(assignment: Assignment, pending_students: list, now) -> int:
@@ -580,14 +594,11 @@ def send_deadline_reminders(*, now=None) -> dict:
     Davriy chaqirish uchun mo'ljallangan (management command + tashqi cron —
     loyihada Celery yo'q). Ikki nuqta, ikkalasi ham FAQAT BIR MARTA
     yuboriladi (reminder_*_sent_at bilan belgilanadi):
-      - "yarim vaqt" — vazifa berilgan (created_at) va due_at orasidagi
+      - "yarim vaqt" — vazifa berilgan (published_at) va due_at orasidagi
         oraliqning yarmi o'tganda
       - "1 soat qoldi" — due_at'dan 1 soat oldin
     Faqat hali Submission topshirmagan o'quvchilarga yuboriladi.
     """
-    from apps.notifications.models import Notification
-    from apps.notifications.services import send_notification
-
     now = now or timezone.now()
     sent = {'halfway': 0, '1h': 0, 'parents': 0}
 
@@ -599,11 +610,10 @@ def send_deadline_reminders(*, now=None) -> dict:
         .select_related('course', 'course__teacher')
     )
     for a in assignments:
-        if a.due_at <= a.created_at:
+        given_at = a.published_at or a.created_at  # qoralama uzoq turgan bo'lishi mumkin: o'quvchi uni e'lon qilinganda ko'rgan
+        if a.due_at <= given_at:
             continue  # noto'g'ri/darhol muddat — hisoblash mantiqsiz, o'tkazib yuboriladi
-        submitted_ids = set(
-            Submission.objects.filter(assignment=a).values_list('student_id', flat=True)
-        )
+        submitted_ids = _submitted_ids(a)
         pending = [s for s in _audience_students(a) if s.id not in submitted_ids]
         if not pending:
             continue
@@ -615,10 +625,10 @@ def send_deadline_reminders(*, now=None) -> dict:
                 a.reminder_parents_sent_at = now
                 a.save(update_fields=['reminder_parents_sent_at'])
 
-        halfway_at = a.created_at + (a.due_at - a.created_at) / 2
+        halfway_at = given_at + (a.due_at - given_at) / 2
         if a.reminder_halfway_sent_at is None and now >= halfway_at:
             description = f'«{a.course.title}»: «{a.title}» topshirish muddatining yarmi o\'tdi.'
-            delivered = _remind_students(a, pending, description)
+            delivered = _notify_students(a, pending, kind='homework_reminder', description=description)
             if delivered:  # birortasiga ham yetmasa keyingi ishga tushishda qayta uriniladi
                 a.reminder_halfway_sent_at = now
                 a.save(update_fields=['reminder_halfway_sent_at'])
@@ -626,33 +636,13 @@ def send_deadline_reminders(*, now=None) -> dict:
 
         if a.reminder_1h_sent_at is None and now >= a.due_at - timedelta(hours=1):
             description = f'«{a.course.title}»: «{a.title}» topshirish muddatiga 1 soat qoldi!'
-            delivered = _remind_students(a, pending, description)
+            delivered = _notify_students(a, pending, kind='homework_reminder', description=description)
             if delivered:
                 a.reminder_1h_sent_at = now
                 a.save(update_fields=['reminder_1h_sent_at'])
                 sent['1h'] += delivered
 
     return sent
-
-
-def _remind_students(a: Assignment, students: list, description: str) -> int:
-    """Har o'quvchiga alohida: bittasidagi xato qolganlarni to'xtatmaydi va oldingilarga qayta yuborilishiga sabab bo'lmaydi."""
-    from apps.notifications.models import Notification
-    from apps.notifications.services import send_notification
-
-    delivered = 0
-    for student in students:
-        try:
-            send_notification(
-                sender=a.course.teacher, description=description,
-                target_type=Notification.Target.USER, user_id=student.id,
-                link_type='assignment', link_id=str(a.id),
-            )
-        except Exception:  # noqa: BLE001
-            logger.exception('deadline reminder failed for %s/%s', a.id, student.id)
-            continue
-        delivered += 1
-    return delivered
 
 
 def delete_assignment(*, teacher: User, assignment_id) -> None:
@@ -665,6 +655,7 @@ def delete_assignment(*, teacher: User, assignment_id) -> None:
 _UNSET = object()  # "maydon umuman yuborilmadi" — bo'sh qiymatdan (o'chirish) farqlash uchun
 
 
+@transaction.atomic
 def update_assignment(
     *, teacher: User, assignment_id, title=_UNSET, description=_UNSET, body=_UNSET,
     due_at=_UNSET, skill_key=_UNSET, lesson_id=_UNSET, extra_instructions=_UNSET,
@@ -676,25 +667,30 @@ def update_assignment(
     a = _get_assignment(assignment_id, allow_bank=True)
     if not _is_owner(a, teacher):
         raise PermissionDenied(_("Faqat kurs o'qituvchisi vazifani tahrirlashi mumkin."))
+    a.status = Assignment.objects.select_for_update().values_list('status', flat=True).get(pk=a.pk)  # ikki marta e'lon qilinmasin
     in_bank = a.course_id is None
 
     fields = []
     if title is not _UNSET:
-        if not (title or '').strip():
+        if not clean_text(title, 'title'):
             raise ValidationError({'title': _('Vazifa nomi majburiy.')})
-        a.title = title.strip()
+        a.title = clean_text(title, 'title')
         fields.append('title')
     if description is not _UNSET:
-        a.description = (description or '').strip()
+        a.description = clean_text(description, 'description')
         fields.append('description')
     if body is not _UNSET:
         a.body = sanitize_html(body)
         fields.append('body')
     if due_at is not _UNSET:
-        a.due_at = _parse_due(due_at)
+        new_due = _parse_due(due_at)
+        if new_due != a.due_at:  # muddat ko'chdi: eslatmalar yangi muddat bo'yicha qaytadan yuboriladi
+            a.reminder_halfway_sent_at = a.reminder_1h_sent_at = a.reminder_parents_sent_at = None
+            fields += ['reminder_halfway_sent_at', 'reminder_1h_sent_at', 'reminder_parents_sent_at']
+        a.due_at = new_due
         fields.append('due_at')
     if skill_key is not _UNSET:
-        skill_key = (skill_key or '').strip().lower()
+        skill_key = clean_text(skill_key, 'skill_key').lower()
         if skill_key and skill_key not in rules.SKILL_KEYS:
             raise ValidationError({
                 'skill_key': _("Noto'g'ri ko'nikma: %(skills)s") % {'skills': sorted(rules.SKILL_KEYS)},
@@ -712,7 +708,7 @@ def update_assignment(
             a.lesson = _resolve_lesson(course=a.course, lesson_id=lesson_id)
             fields.append('lesson')
     if extra_instructions is not _UNSET:
-        a.extra_instructions = (extra_instructions or '').strip()
+        a.extra_instructions = clean_text(extra_instructions, 'extra_instructions')
         fields.append('extra_instructions')
     if attachment is not _UNSET and attachment is not None:
         ext = Path(attachment.name or '').suffix.lower()
@@ -872,7 +868,7 @@ def remind_child(*, parent: User, assignment_id, student_id, request=None) -> di
     if (not _is_enrolled(child, assignment.course) or assignment.status != Assignment.Status.ACTIVE
             or not _in_audience(assignment, child)):
         raise NotFound(_('Vazifa topilmadi.'))
-    if Submission.objects.filter(assignment=assignment, student=child).exclude(status=Submission.Status.RESUBMIT_REQUESTED).exists():
+    if not can_submit(child, assignment):
         raise ValidationError({'detail': _("O'quvchi bu vazifani allaqachon topshirgan.")})
     previous = (
         Notification.objects.filter(
@@ -923,11 +919,12 @@ def _list_course_assignments(*, user: User, course: Course, status=None) -> list
         if course.teacher_id == user.id:
             item['submissions_count'] = a.submissions.count()
             # "N / M topshirdi": M — vazifa berilgan o'quvchilar, N — shulardan topshirganlar (bitta o'quvchi ko'p marta topshirsa ham 1)
-            item['students_count'] = _audience_students(a).count()
-            item['submitted_count'] = a.submissions.values('student_id').distinct().count()
+            audience = _audience_students(a)
+            item['students_count'] = audience.count()
+            item['submitted_count'] = a.submissions.filter(student__in=audience).values('student_id').distinct().count()
             item['pending_review_count'] = a.submissions.filter(
                 status__in=(Submission.Status.PENDING_REVIEW, Submission.Status.CHECKING)).values('student_id').distinct().count()
-            item['graded_count'] = a.submissions.filter(status=Submission.Status.DONE).values('student_id').distinct().count()
+            item['graded_count'] = a.submissions.filter(status=Submission.Status.DONE, student__in=audience).values('student_id').distinct().count()
             item['student_ids'] = [str(pk) for pk in a.assigned_students.values_list('pk', flat=True)] or None
         else:
             # O'quvchi (yoki ota-ona — bolasining) oxirgi topshirig'i holati
@@ -979,6 +976,7 @@ def _uuid_list(raw, field: str) -> list:
         raise ValidationError({field: _("Noto'g'ri identifikator.")}) from None
 
 
+@transaction.atomic
 @transaction.atomic
 def assign_from_bank(*, teacher: User, assignment_id, course_ids=None, student_ids=None, due_at=None,
                      allow_late=None, announce_in_chat=None, targets=None) -> dict:
@@ -1180,10 +1178,12 @@ def get_assignment(*, user: User, assignment_id) -> dict:
             _submission_dict(s, include_result=False, is_teacher=True) for s in subs
         ]
         # Statistika: nechta o'quvchidan nechtasi topshirdi, o'rtacha ball
-        scores = [s.overall_score for s in subs if s.overall_score is not None]
+        audience = set(_audience_students(a).values_list('pk', flat=True))
+        latest = {s.student_id: s for s in sorted(subs, key=lambda s: s.created_at) if s.student_id in audience}  # qayta topshirgan — oxirgisi
+        scores = [s.overall_score for s in latest.values() if s.overall_score is not None]
         data['stats'] = {
-            'students_count': _audience_students(a).count(),
-            'submitted_count': len({s.student_id for s in subs}),
+            'students_count': len(audience),
+            'submitted_count': len(latest),  # guruhdan chiqib ketganlar sanalmaydi
             'avg_score': round(sum(scores) / len(scores), 1) if scores else None,
         }
     else:
@@ -1216,6 +1216,12 @@ def can_submit(student: User, assignment: Assignment) -> bool:
     return last is None or last.status in RESUBMITTABLE
 
 
+def _resubmit_open(student: User, assignment: Assignment) -> bool:
+    """O'quvchining oxirgi topshirig'i qaytarilganmi: o'qituvchi so'ragan qayta topshirish muddat o'tgan bo'lsa ham qabul qilinadi."""
+    last = Submission.objects.filter(assignment=assignment, student=student).order_by('-created_at').only('status').first()
+    return last is not None and last.status in RESUBMITTABLE
+
+
 def _heic_to_jpeg(item):
     """iPhone rasmi (.heic/.heif) JPEG'ga o'tkaziladi: o'qituvchi brauzerda ocha oladi va AI o'qiy oladi. Boshqa fayl o'zgarmaydi."""
     name = item.name or ''
@@ -1232,18 +1238,26 @@ def _heic_to_jpeg(item):
     return SimpleUploadedFile(f'{Path(name).stem or "rasm"}.jpg', data, content_type='image/jpeg')
 
 
+def ensure_can_draft(*, student: User, assignment_id) -> None:
+    """Topshirish qoralamasi: faqat shu guruh o'quvchisi va faqat unga ko'rinadigan vazifa."""
+    a = _get_assignment(assignment_id)
+    if not _is_enrolled(student, a.course):
+        raise PermissionDenied(_("Bu kursga yozilmagansiz — vazifa topshira olmaysiz."))
+    _ensure_visible(student, a)
+
+
 def submit(*, student: User, assignment_id, upload, extra_uploads=(), comment: str = '', answers=None) -> dict:
     a = _get_assignment(assignment_id)
     if not _is_enrolled(student, a.course):
         raise PermissionDenied(_("Bu kursga yozilmagansiz — vazifa topshira olmaysiz."))
     _ensure_visible(student, a)
-    if a.due_at and not a.allow_late and timezone.now() > a.due_at:
+    if a.due_at and not a.allow_late and timezone.now() > a.due_at and not _resubmit_open(student, a):
         raise ValidationError({'detail': _("Topshirish muddati tugagan — bu vazifaga endi topshirib bo'lmaydi.")})
     has_questions = a.questions.exists()
     if answers not in (None, '', []) and not has_questions:
         raise ValidationError({'answers': _("Bu vazifada savollar yo'q.")})
     parsed_answers = hw_questions.parse_answers(a, answers) if has_questions else []
-    if upload is None and not has_questions and not extra_uploads and not (comment or '').strip():
+    if upload is None and not has_questions and not extra_uploads and not clean_text(comment, 'comment'):
         # Fayl majburiy emas (2026-11-10): faqat matnli javob (izoh) ham topshiriq bo'ladi
         raise ValidationError({'file': _('Fayl yuklang yoki javobingizni izohga yozing.')})
     if upload is None and not parsed_answers and has_questions:
@@ -1296,7 +1310,7 @@ def submit(*, student: User, assignment_id, upload, extra_uploads=(), comment: s
             student=student,
             file=upload if upload is not None else '',
             original_name=(upload.name or 'homework')[:255] if upload is not None else '',
-            comment=(comment or '').replace('\x00', '').strip()[:MAX_SUBMISSION_COMMENT],  # NUL belgisi Postgresda 500 beradi
+            comment=clean_text(comment, 'comment')[:MAX_SUBMISSION_COMMENT],
             status=Submission.Status.PENDING_REVIEW,
         )
         for order, extra in enumerate(extra_uploads, start=1):
@@ -1465,10 +1479,11 @@ def submission_file(*, user: User, submission_id, index=None) -> tuple:
     if not s.file and index in (None, '', '0', 0) and not s.extra_files.exists():
         raise NotFound(_("Bu topshiriqda fayl yo'q (faqat matnli javob)."))
     if index not in (None, '', '0', 0):
-        try:
-            extra = s.extra_files.all()[int(index) - 1]
-        except (ValueError, IndexError):
+        files = list(s.extra_files.all())
+        position = int(index) if str(index).isdecimal() else 0
+        if not 1 <= position <= len(files):
             raise NotFound(_('Fayl topilmadi.'))
+        extra = files[position - 1]
         return extra.file.path, extra.original_name
     return s.file.path, s.original_name
 
@@ -1567,6 +1582,7 @@ def sync_ai_results(*, now=None, batch: int = 50) -> dict:
 
 
 # ── o'qituvchi baholashi/tasdiqlashi ────────────────────────────────────────
+@transaction.atomic
 def review_submission(*, teacher: User, submission_id, overall_score=None,
                       grade: str = '', result=None, grade_value=None, share_with_parent=None,
                       teacher_comment=None, answer_scores=None) -> dict:
@@ -1655,8 +1671,10 @@ def request_resubmit(*, teacher: User, submission_id, comment: str = '') -> dict
         raise PermissionDenied(_("Faqat kurs o'qituvchisi qayta topshirishni so'rashi mumkin."))
     if s.status in (Submission.Status.CHECKING, Submission.Status.RESUBMIT_REQUESTED):
         raise ValidationError({'detail': _("Bu topshiriq hozir qayta topshirishga qaytarib bo'lmaydigan holatda.")})
+    if s.assignment.submissions.filter(student_id=s.student_id, created_at__gt=s.created_at).exists():
+        raise ValidationError({'detail': _("O'quvchi bu vazifani keyinroq qayta topshirgan: oxirgi topshiriqni qaytaring.")})
     s.status = Submission.Status.RESUBMIT_REQUESTED
-    s.resubmit_comment = (comment or '').strip()[:2000]
+    s.resubmit_comment = clean_text(comment, 'comment')[:2000]
     s.resubmit_requested_at = timezone.now()
     s.save(update_fields=['status', 'resubmit_comment', 'resubmit_requested_at', 'updated_at'])
     note = f' Izoh: {s.resubmit_comment}' if s.resubmit_comment else ''
@@ -1777,7 +1795,7 @@ def ask_teacher(*, student: User, submission_id, text: str, request=None) -> dic
     teacher = a.course.teacher
     if not _is_enrolled(student, a.course):
         raise PermissionDenied(_("Bu kursga yozilmagansiz."))
-    body = (text or '').strip() if isinstance(text, str) else ''
+    body = clean_text(text, 'text')
     if not body:
         raise ValidationError({'text': _("Xabar bo'sh bo'lishi mumkin emas.")})
     body = body[:ASK_TEACHER_MAX]
@@ -1826,20 +1844,15 @@ def remind_missing(*, teacher: User, assignment_id, message=None, notify_parents
         raise ValidationError({'detail': _("Qoralama vazifaga eslatma yuborib bo'lmaydi.")})
     if message is not None and not isinstance(message, str):
         raise ValidationError({'message': _("Matn bo'lishi kerak.")})
-    custom = (message or '').strip()
+    custom = clean_text(message, 'message')
     if len(custom) > 500:
         raise ValidationError({'message': _('Xabar 500 belgidan oshmasligi kerak.')})
     if not cache.add(f'hw:remind:{a.id}', 1, REMIND_COOLDOWN):
         raise ValidationError({'detail': _("Eslatma yaqinda yuborilgan. Birozdan keyin qayta urinib ko'ring."), 'retry_after': REMIND_COOLDOWN})
-    submitted = set(Submission.objects.filter(assignment=a).values_list('student_id', flat=True))
+    submitted = _submitted_ids(a)
     description = custom or f'«{a.course.title}»: «{a.title}» vazifasini hali topshirmadingiz.'
     missing = [student for student in _audience_students(a) if student.id not in submitted]
-    for student in missing:
-        send_notification(
-            sender=teacher, description=description, target_type=Notification.Target.USER, user_id=student.id,
-            kind='homework_reminder', link_type='assignment', link_id=str(a.id),
-        )
-    result = {'notified': len(missing)}
+    result = {'notified': _notify_students(a, missing, kind='homework_reminder', description=description)}
     if _bool(notify_parents, False):
         parents_notified = 0
         if missing:

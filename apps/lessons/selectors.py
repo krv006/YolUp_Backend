@@ -4,7 +4,7 @@ Ota-ona faqat TASDIQLANGAN bog'lanishdagi bolasining ma'lumotini ko'radi —
 bu rozilik modelining texnik kafolati.
 """
 from django.db.models import (
-    Avg, Case, Count, F, FloatField, IntegerField, OuterRef, Prefetch, Q, QuerySet, Subquery, Value, When,
+    Avg, Case, Count, Exists, F, FloatField, IntegerField, OuterRef, Prefetch, Q, QuerySet, Subquery, Value, When,
 )
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -141,6 +141,19 @@ def with_enrolled_at_lesson(qs: QuerySet[Lesson], name: str) -> QuerySet[Lesson]
         Enrollment.objects.filter(course=OuterRef('course_id'), status=_ENROLLED).filter(joined_by(lesson_moment()))
         .order_by().values('course').annotate(c=Count('pk')).values('c')[:1],
         output_field=IntegerField(),
+    ), 0)})
+
+
+def with_attended_members(qs: QuerySet[Lesson], name: str) -> QuerySet[Lesson]:
+    """`name` — darsga kirganlar soni, `with_enrolled_at_lesson` bilan BIR XIL tarkibdan: guruhdan chiqib ketgan o'quvchi
+    davomati sanalmaydi, aks holda foiz 100 dan oshib ketadi."""
+    member = Enrollment.objects.filter(
+        joined_by(Coalesce(OuterRef('lesson__live_started_at'), OuterRef('lesson__starts_at'))),
+        course=OuterRef('lesson__course_id'), student=OuterRef('student_id'), status=_ENROLLED,
+    )
+    attended = Attendance.objects.filter(Exists(member), lesson=OuterRef('pk'), joined_at__isnull=False)
+    return qs.annotate(**{name: Coalesce(Subquery(
+        attended.order_by().values('lesson').annotate(c=Count('pk')).values('c')[:1], output_field=IntegerField(),
     ), 0)})
 
 

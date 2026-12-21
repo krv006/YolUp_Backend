@@ -5,7 +5,7 @@ Limitlar (`max_students`...) HISOBOT va ogohlantirish uchun; ular o'qituvchining
 """
 from django.conf import settings
 from django.db.models import (
-    CASCADE, PROTECT, SET_NULL, CharField, DateField, ForeignKey, JSONField, OneToOneField, PositiveIntegerField,
+    CASCADE, PROTECT, SET_NULL, CharField, DateField, ForeignKey, OneToOneField, PositiveIntegerField,
     PositiveSmallIntegerField, TextChoices, TextField, UniqueConstraint,
 )
 

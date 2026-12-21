@@ -70,7 +70,8 @@ def suggest_answers(*, quiz) -> dict:
             for _number, question, options in chunk
         ]}
         data = llm.chat_json(_SYSTEM, json.dumps(payload, ensure_ascii=False), max_tokens=min(settings.OPENAI_MAX_OUTPUT_TOKENS, 2000))
-        by_id = {str(item.get('id')): item for item in data.get('answers') or [] if isinstance(item, dict)}
+        answers = data.get('answers') if isinstance(data.get('answers'), list) else []
+        by_id = {str(item.get('id')): item for item in answers if isinstance(item, dict)}
         for number, question, options in chunk:
             cleaned = _clean(by_id.get(str(question.id)), question, options)
             if cleaned:

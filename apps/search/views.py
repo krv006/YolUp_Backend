@@ -3,15 +3,14 @@ from urllib.parse import urlencode
 
 from django.db.models import Q
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts import selectors as account_selectors
 from apps.accounts.models import User
 from apps.chat import contacts as chat_contacts
 from apps.chat import selectors as chat_selectors
 from apps.chat.models import Message
+from apps.core.permissions import RequirePerm
 from apps.lessons import selectors as lesson_selectors
 from apps.quizzes import selectors as quiz_selectors
 
@@ -106,7 +105,7 @@ class SearchView(APIView):
     `type=all` (standart) — har turdan 5 tadan (`counts` — har turdagi jami). Bitta tur — sahifalangan ro'yxat. Ikki harfdan
     qisqa so'rov — bo'sh natija."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RequirePerm('course.view')]
 
     def get(self, request):
         q = (request.query_params.get('q') or '').strip()

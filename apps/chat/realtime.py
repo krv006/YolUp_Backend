@@ -285,15 +285,19 @@ def broadcast_member_removed(course_id, student_id) -> None:
     consumer o'zini "bu men emasmi?" deb tekshirib, agar o'zi bo'lsa — ulanishni
     o'zi yopadi (apps.chat.consumers.ChatConsumer.chat_member_removed).
     """
+    from .models import ChatRoom
+
+    room_id = ChatRoom.objects.filter(kind=ChatRoom.Kind.COURSE, course_id=course_id).values_list('pk', flat=True).first()
+    if room_id:
+        broadcast_room_member_removed(room_id, student_id)
+
+
+def broadcast_room_member_removed(room_id, user_id) -> None:
+    """Istalgan xonadan (kurs guruhi yoki kanal) chiqarilgan odamning ochiq ulanishini yopadi."""
     from channels.layers import get_channel_layer
 
+    from .consumers import group_name
+
     layer = get_channel_layer()
-    if layer is None:
-        return
-    group = _course_room_group(course_id)
-    if group is None:
-        return
-    _group_send(layer, group, {
-        'type': 'chat.member_removed',
-        'user_id': str(student_id),
-    })
+    if layer is not None:
+        _group_send(layer, group_name(room_id), {'type': 'chat.member_removed', 'user_id': str(user_id)})

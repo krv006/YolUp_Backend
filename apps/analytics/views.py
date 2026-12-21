@@ -34,6 +34,8 @@ class DashboardTrendsView(APIView):
 class TeacherDashboardView(APIView):
     """O'qituvchi bosh sahifasi: to'rtta ko'rsatkich bitta javobda (`/dashboard/teacher/`)."""
 
+    permission_classes = [RequirePerm('stats.view_own')]
+
     def get(self, request):
         if request.user.role != User.Role.TEACHER:
             raise PermissionDenied(_("Faqat o'qituvchi uchun."))

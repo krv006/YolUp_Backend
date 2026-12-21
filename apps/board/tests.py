@@ -65,7 +65,7 @@ class BoardTests(TestCase):
             course=self.course, student=self.student, status=Enrollment.Status.APPROVED,
         )
         self.lesson = Lesson.objects.create(
-            course=self.course, starts_at=timezone.now(), duration_min=45,
+            course=self.course, starts_at=timezone.now(), duration_min=45, status=Lesson.Status.LIVE,
         )
         self.client = APIClient()
 
@@ -360,7 +360,7 @@ class BoardWebSocketTests(TransactionTestCase):
             course=self.course, student=self.student, status=Enrollment.Status.APPROVED,
         )
         self.lesson = Lesson.objects.create(
-            course=self.course, starts_at=timezone.now(), duration_min=45,
+            course=self.course, starts_at=timezone.now(), duration_min=45, status=Lesson.Status.LIVE,
         )
 
     def ws(self, user):

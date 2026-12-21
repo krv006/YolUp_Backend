@@ -1,7 +1,5 @@
 """Admin panel mobil versiyasi uchun qo'shimcha maydonlar va endpointlar (2026-12-04 so'rovi)."""
-import io
 from datetime import timedelta
-from unittest import mock
 
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile

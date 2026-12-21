@@ -1,6 +1,5 @@
 import json
 import logging
-from datetime import datetime
 
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q
@@ -9,12 +8,14 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
-from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.core.parsers import JSONParser
+from apps.core.text import clean_text
 from apps.notifications.models import Notification
 from apps.notifications.services import send_notification
 
@@ -39,6 +40,11 @@ def _is_staff(user) -> bool:
     """Support xodimi: admin / super admin roli YOKI Django superuser (`createsuperuser` bilan yaratilgan hisobning roli
     standart "student" bo'ladi — 2026-12-05 gacha u murojaat va fayllarni ko'ra olmasdi)."""
     return user.role in STAFF or user.is_superuser
+
+
+def _staff_users():
+    """Murojaat haqida xabar oladigan xodimlar (`_is_staff` bilan bir xil qoida)."""
+    return User.objects.filter(Q(role__in=STAFF) | Q(is_superuser=True), is_active=True)
 
 
 def _name(user) -> str:
@@ -206,9 +212,9 @@ class TicketListCreateView(APIView):
         return Response([ticket_dict(t, viewer=request.user, queue=queue, reply_minutes=minutes) for t in qs[:100]])
 
     def post(self, request):
-        subject = (request.data.get('subject') or '').strip()
-        message = (request.data.get('message') or '').strip()
-        category = (request.data.get('category') or SupportTicket.Category.TECH).strip()
+        subject = clean_text(request.data.get('subject'), 'subject')
+        message = clean_text(request.data.get('message'), 'message')
+        category = clean_text(request.data.get('category'), 'category') or SupportTicket.Category.TECH
         if not subject:
             raise ValidationError({'subject': _('Mavzuni yozing.')})
         if not message:
@@ -220,7 +226,7 @@ class TicketListCreateView(APIView):
         ticket = self._create(request.user, subject, category, device_info, message, files)
         realtime.broadcast_ticket(ticket, 'created')
         _notify(
-            sender=request.user, recipients=User.objects.filter(role__in=STAFF, is_active=True),
+            sender=request.user, recipients=_staff_users(),
             text=_('Yangi murojaat #%(n)s: %(subject)s') % {'n': ticket.number, 'subject': ticket.subject}, ticket=ticket, kind='support_new',
         )
         return Response(_render(ticket, request.user, with_messages=True), status=status.HTTP_201_CREATED)
@@ -262,14 +268,15 @@ class TicketReplyView(APIView):
 
     def post(self, request, pk):
         ticket = _get_ticket(request.user, pk)
-        body = (request.data.get('message') or '').strip()
+        body = clean_text(request.data.get('message'), 'message')
         if not body:
             raise ValidationError({'message': _('Xabarni yozing.')})
-        if ticket.status == SupportTicket.Status.CLOSED:
-            raise ValidationError({'detail': _('Murojaat yopilgan.')})
         files = _validate_attachments(request.FILES.getlist('attachments'))
         staff = _is_staff(request.user)
         with transaction.atomic():
+            ticket = SupportTicket.objects.select_for_update().get(pk=ticket.pk)  # fayl yuklanguncha yopilgan bo'lishi mumkin
+            if ticket.status == SupportTicket.Status.CLOSED:
+                raise ValidationError({'detail': _('Murojaat yopilgan.')})
             message = SupportMessage.objects.create(ticket=ticket, author=request.user, body=body[:5000], from_staff=staff)
             _save_attachments(message, files)
             ticket.status = SupportTicket.Status.ANSWERED if staff else SupportTicket.Status.OPEN
@@ -284,7 +291,7 @@ class TicketReplyView(APIView):
                 title=_('Murojaat #%(n)s ga javob keldi') % {'n': ticket.number},
             )
         else:
-            _notify(sender=request.user, recipients=User.objects.filter(role__in=STAFF, is_active=True),
+            _notify(sender=request.user, recipients=_staff_users(),
                     text=_('Murojaat #%(n)s ga yangi xabar: %(subject)s') % {'n': ticket.number, 'subject': ticket.subject},
                     ticket=ticket, kind='support_new')
         realtime.broadcast_ticket(ticket, 'message')
@@ -321,7 +328,7 @@ class TicketRateView(APIView):
         tags = request.data.get('tags') or []
         if not isinstance(tags, list) or any(tag not in RATING_TAGS for tag in tags):
             raise ValidationError({'tags': _("Ruxsat etilgan qiymatlar: %(values)s") % {'values': ', '.join(RATING_TAGS)}})
-        comment = (request.data.get('comment') or '').strip()
+        comment = clean_text(request.data.get('comment'), 'comment')
         if len(comment) > 500:
             raise ValidationError({'comment': _('500 belgidan oshmasin.')})
         ticket.rating_stars, ticket.rating_tags, ticket.rating_comment = stars, list(dict.fromkeys(tags)), comment
@@ -409,10 +416,10 @@ class ArticleFeedbackView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        article = (request.data.get('article') or '').strip()
+        article = clean_text(request.data.get('article'), 'article')
         helpful = request.data.get('helpful')
-        reason = (request.data.get('reason') or '').strip()
-        comment = (request.data.get('comment') or '').strip()
+        reason = clean_text(request.data.get('reason'), 'reason')
+        comment = clean_text(request.data.get('comment'), 'comment')
         if not article or len(article) > 64 or not all(c.isalnum() or c in '_-' for c in article):
             raise ValidationError({'article': _("Maqola kaliti noto'g'ri.")})
         if not isinstance(helpful, bool):
@@ -423,6 +430,6 @@ class ArticleFeedbackView(APIView):
             raise ValidationError({'comment': _('500 belgidan oshmasin.')})
         HelpArticleFeedback.objects.update_or_create(
             user=request.user, article=article,
-            defaults={'helpful': helpful, 'reason': '' if helpful else reason, 'comment': comment, 'language': (request.data.get('language') or '')[:5]},
+            defaults={'helpful': helpful, 'reason': '' if helpful else reason, 'comment': comment, 'language': clean_text(request.data.get('language'), 'language')[:5]},
         )
         return Response(status=status.HTTP_201_CREATED)

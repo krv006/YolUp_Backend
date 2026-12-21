@@ -59,6 +59,9 @@ def rooms_for(user: User):
     )
 
 
+EDITABLE_TYPES = (Message.Type.TEXT, Message.Type.FILE, Message.Type.IMAGE, Message.Type.VIDEO)
+
+
 def can_read(user: User, room: ChatRoom) -> bool:
     if room.kind == ChatRoom.Kind.DIRECT:
         return user.id in (room.teacher_id, room.student_id)
@@ -105,6 +108,19 @@ def can_comment(user: User, room: ChatRoom) -> bool:
     return room.kind == ChatRoom.Kind.CHANNEL and can_read(user, room)
 
 
+def can_edit(user: User, room: ChatRoom, message: Message) -> bool:
+    """O'z xabarini tahrirlash: yozish huquqi hozir ham bo'lsa (bloklangan odam eski xabarini o'zgartirib yozaverolmaydi).
+    Kanal izohida `can_comment`."""
+    if message.sender_id != user.id or message.kind != Message.Kind.USER or message.message_type not in EDITABLE_TYPES:
+        return False
+    # ro'yxatda har bir xabar uchun so'raladi, shuning uchun natija xona ob'ektida eslab qolinadi
+    memo = room.__dict__.setdefault('_can_edit_memo', {})
+    key = (user.id, message.thread_root_id is not None)
+    if key not in memo:
+        memo[key] = can_comment(user, room) if key[1] else can_write(user, room)
+    return memo[key]
+
+
 def is_room_teacher(user: User, room: ChatRoom) -> bool:
     """Kurs guruhining (yoki kanalning) o'qituvchisi — guruhni boshqarish huquqi shunda."""
     if room.kind == ChatRoom.Kind.CHANNEL:
@@ -138,7 +154,7 @@ def capabilities(user: User, room: ChatRoom, message: Message) -> dict:
     own = message.sender_id == user.id
     has_file, downloadable = bool(message.file), can_download(user, room, message)
     return {
-        'edit': own and user_message and message.message_type in (Message.Type.TEXT, Message.Type.FILE, Message.Type.IMAGE, Message.Type.VIDEO),
+        'edit': can_edit(user, room, message),
         'delete': True,
         'delete_everyone': own or is_room_teacher(user, room),
         'pin': can_pin(user, room),

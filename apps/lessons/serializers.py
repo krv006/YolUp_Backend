@@ -1,13 +1,12 @@
 from datetime import timedelta
 
-from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from apps.core.uploads import check_picture
 from apps.accounts.models import User
-from apps.accounts.serializers import UserSerializer
+from apps.accounts.serializers import ContactUserSerializer, UserSerializer
 from apps.quizzes.models import Quiz
 
 from . import selectors
@@ -392,7 +391,7 @@ class ScheduleLessonsSerializer(serializers.Serializer):
 
 
 class EnrollmentSerializer(serializers.ModelSerializer):
-    student = UserSerializer(read_only=True)
+    student = ContactUserSerializer(read_only=True)
     course_title = serializers.CharField(source='course.title', read_only=True)
     # `invited: true` + `status: pending` — o'qituvchi taklifi, o'quvchi/ota-ona javobini kutyapti
     invited = serializers.SerializerMethodField()
@@ -402,12 +401,18 @@ class EnrollmentSerializer(serializers.ModelSerializer):
         model = Enrollment
         fields = ['id', 'course', 'course_title', 'student', 'status', 'invited', 'invited_by', 'created_at']
 
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        if obj.invited_by_id and obj.status != Enrollment.Status.APPROVED:
+            data['student'].update(phone=None, invite_code=None)  # taklif qilingan begona o'quvchi hali rozi bo'lmagan
+        return data
+
     def get_invited(self, obj) -> bool:
         return obj.invited_by_id is not None
 
 
 class AttendanceSerializer(serializers.ModelSerializer):
-    student = UserSerializer(read_only=True)
+    student = ContactUserSerializer(read_only=True)
     lesson_title = serializers.SerializerMethodField()
     minutes = serializers.IntegerField(read_only=True)
     attention_total = serializers.SerializerMethodField()

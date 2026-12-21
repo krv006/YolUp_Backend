@@ -11,6 +11,7 @@ kadrda (5 daqiqa) cron orqali ishga tushirilishi kifoya.
 """
 import asyncio
 import logging
+from datetime import timedelta
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
@@ -19,15 +20,14 @@ from livekit.api import LiveKitAPI, ServerError, ServerErrorCode
 from livekit.protocol.room import ListParticipantsRequest
 
 from apps.voice.models import VoiceRoom, VoiceRoomParticipant
+from apps.voice.services import livekit_http_url
 
 logger = logging.getLogger('apps')
 
-
-def _livekit_http_url() -> str:
-    api_url = getattr(settings, 'LIVEKIT_API_URL', '')
-    if api_url:
-        return api_url
-    return settings.LIVEKIT_URL.replace('wss://', 'https://').replace('ws://', 'http://')
+# Hozirgina ochilgan (yoki hozirgina kirilgan) xonada LiveKit ulanishi hali o'rnatilmagan bo'lishi mumkin: "bo'sh" deb yopilmasin
+GRACE = timedelta(minutes=2)
+# Rejalashtirilgan, lekin hech kim boshlamagan xona guruhda yangi xona ochishni to'sib turmasin
+UNSTARTED_LIMIT = timedelta(hours=24)
 
 
 def _is_confirmed_empty(room: VoiceRoom) -> bool:
@@ -38,7 +38,7 @@ def _is_confirmed_empty(room: VoiceRoom) -> bool:
     """
     async def _check():
         client = LiveKitAPI(
-            url=_livekit_http_url(), api_key=settings.LIVEKIT_API_KEY, api_secret=settings.LIVEKIT_API_SECRET,
+            url=livekit_http_url(), api_key=settings.LIVEKIT_API_KEY, api_secret=settings.LIVEKIT_API_SECRET,
         )
         try:
             result = await client.room.list_participants(ListParticipantsRequest(room=room.room_name))
@@ -63,8 +63,12 @@ class Command(BaseCommand):
     help = "Haqiqatda bo'shab qolgan, lekin DB'da 'live' bo'lib qolgan ovozli xonalarni yopadi."
 
     def handle(self, *args, **options):
-        closed = 0
-        for room in VoiceRoom.objects.filter(status=VoiceRoom.Status.LIVE):
+        now = timezone.now()
+        closed = VoiceRoom.objects.filter(
+            status=VoiceRoom.Status.SCHEDULED, scheduled_at__lt=now - UNSTARTED_LIMIT,
+        ).update(status=VoiceRoom.Status.ENDED, ended_at=now)
+        fresh = VoiceRoomParticipant.objects.filter(left_at__isnull=True, created_at__gt=now - GRACE).values('room_id')
+        for room in VoiceRoom.objects.filter(status=VoiceRoom.Status.LIVE).exclude(started_at__gt=now - GRACE).exclude(pk__in=fresh):
             if not _is_confirmed_empty(room):
                 continue
             updated = VoiceRoom.objects.filter(pk=room.pk, status=VoiceRoom.Status.LIVE).update(

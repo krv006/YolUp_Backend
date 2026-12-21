@@ -33,8 +33,11 @@ def _partial(points: int, correct: int, total: int) -> float:
     return round_points(Decimal(points) * correct / total)
 
 
+_APOSTROPHES = str.maketrans(dict.fromkeys('‘’ʻʼ`´', "'"))  # o‘ / oʻ / o' — bitta harf, klaviaturalar turlicha yozadi
+
+
 def normalize_text(value, case_sensitive: bool = False) -> str:
-    text = ' '.join(str(value).split())
+    text = ' '.join(str(value).translate(_APOSTROPHES).split())
     return text if case_sensitive else text.casefold()
 
 
@@ -106,13 +109,14 @@ def _grade_numeric(question, answer) -> Graded:
     if raw is None or not str(raw).strip():
         return _unanswered()
     key = question.answer_key
-    tolerance = float(key.get('tolerance') or 0)
+    tolerance = Decimal(str(key.get('tolerance') or 0))
     given = parse_number(raw)
     earned = 0.0
     if given is not None:
         for accepted in key.get('accepted_answers', []):
             target = parse_number(accepted)
-            if target is not None and abs(given - target) <= tolerance:
+            # O'nlik hisob: float'da 2.1 - 2 > 0.1 chiqib, chegaradagi to'g'ri javob xato sanalardi
+            if target is not None and abs(Decimal(str(given)) - Decimal(str(target))) <= tolerance:
                 earned = float(question.points)
                 break
     return Graded(earned, {'value_text': str(raw)}, str(raw).strip())
@@ -173,8 +177,8 @@ def _grade_ordering(question, answer) -> Graded:
     text_of = {str(o.id): o.text for o in options}
     if any(x not in text_of for x in order):
         raise _bad_answer()
-    correct_order = [str(o.id) for o in options]
-    earned = float(question.points) if order == correct_order else 0.0
+    # Matn bo'yicha: bir xil ikki element o'rin almashsa ham tartib to'g'ri
+    earned = float(question.points) if [text_of[x] for x in order] == [o.text for o in options] else 0.0
     return Graded(earned, {'order': order}, ARROW.join(text_of[x] for x in order))
 
 

@@ -27,6 +27,7 @@ JOBS = [
     ('auto_finish_expired_lessons', 'auto_finish_expired_lessons', (), 300),
     ('recover_recordings', 'recover_recordings', (), 300),
     ('send_deadline_reminders', 'send_deadline_reminders', (), 300),
+    ('notify_opened_quizzes', 'notify_opened_quizzes', (), 60),  # ochilish vaqti kelgan test haqida guruhga xabar
     ('close_stale_voice_rooms', 'close_stale_voice_rooms', (), 300),
     ('close_finished_lesson_rooms', 'close_finished_lesson_rooms', (), 60),  # tugagan darsga eski token bilan qayta kirib xona qayta ochilsa yopadi
     ('sync_ai_quizzes', 'sync_ai_quizzes', (), 30),

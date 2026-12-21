@@ -923,3 +923,72 @@ msgstr "This message has no file."
 #: apps/accounts/services.py
 msgid "1 dan 20 gacha butun son kerak."
 msgstr "Enter a whole number from 1 to 20."
+
+#: apps/adminpanel/services.py
+msgid "1 dan 1000000 gacha butun son yoki null."
+msgstr "Enter a whole number from 1 to 1000000, or null."
+
+#: apps/lessons/services.py
+msgid "Dars hozir jonli: avval uni yakunlang."
+msgstr "The lesson is live now: end it first."
+
+#: apps/lessons/services.py
+msgid "Faqat rejalashtirilgan darsni boshqa guruhga ko'chirish mumkin."
+msgstr "Only a scheduled lesson can be moved to another group."
+
+#: apps/lessons/services.py
+msgid "Faqat rejalashtirilgan darsning vaqtini o'zgartirish mumkin."
+msgstr "Only a scheduled lesson can be rescheduled."
+
+#: apps/adminpanel/services.py
+msgid "Ism yoki familiya juda uzun (ko'pi bilan 150 belgi)."
+msgstr "The first or last name is too long (150 characters at most)."
+
+#: apps/adminpanel/services.py
+msgid "Ko'pi bilan 100 belgi."
+msgstr "100 characters at most."
+
+#: apps/lessons/services.py
+msgid "O'quvchi allaqachon guruhda. Uni guruh a'zolari ro'yxatidan chiqaring."
+msgstr "The student is already in the group. Remove them from the member list."
+
+#: apps/homework/services.py
+msgid "O'quvchi bu vazifani keyinroq qayta topshirgan: oxirgi topshiriqni qaytaring."
+msgstr "The student has submitted this homework again since then: return the latest submission."
+
+#: apps/live/services.py
+msgid "O'quvchi hozir dars xonasida emas yoki jonli dars serveri javob bermadi."
+msgstr "The student is not in the lesson right now, or the lesson server did not respond."
+
+#: apps/core/parsers.py
+msgid "So'rov tanasi JSON obyekt bo'lishi kerak."
+msgstr "The request body must be a JSON object."
+
+#: apps/quizzes/services.py
+msgid "Test guruhga biriktirilmagan: natijani ulashib bo'lmaydi."
+msgstr "The quiz is not attached to a group, so the result cannot be shared."
+
+#: apps/core/text.py
+msgid "Vaqt formati noto'g'ri."
+msgstr "Invalid time format."
+
+#: apps/chat/services.py
+msgid "Vazifa faqat ayrim o'quvchilarga berilgan, uni butun guruhga yuborib bo'lmaydi."
+msgstr "This homework was assigned to selected students only and cannot be sent to the whole group."
+
+#: apps/chat/services.py
+msgid "Vazifa hali e'lon qilinmagan."
+msgstr "This homework has not been published yet."
+
+#: apps/lessons/services.py
+#, python-format
+msgid "«%(title)s» guruhi o'qituvchi tomonidan yopildi."
+msgstr "The teacher closed the group “%(title)s”."
+
+#: apps/core/text.py
+msgid "Matn bo'lishi kerak."
+msgstr "Must be text."
+
+#: apps/adminpanel/services.py
+msgid "1 dan 365 gacha butun son bo'lishi kerak."
+msgstr "Enter a whole number from 1 to 365."

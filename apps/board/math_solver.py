@@ -13,6 +13,8 @@ from sympy.parsing.sympy_parser import (
     standard_transformations,
 )
 
+from apps.core.text import clean_text
+
 _TRANSFORMS = standard_transformations + (implicit_multiplication_application, convert_xor)
 
 MAX_LEN = 300
@@ -57,7 +59,7 @@ def _quadratic_steps(poly: Poly, var) -> list[str]:
 
 def solve_math(text: str) -> dict:
     """Kirish: '2x^2 - 5x + 3 = 0' yoki 'x^2 - 9' kabi matn. Chiqish: natija + qadamlar."""
-    text = (text or '').strip()
+    text = clean_text(text, 'text')
     if not text:
         raise MathError('Formula kiriting.')
     if len(text) > MAX_LEN:

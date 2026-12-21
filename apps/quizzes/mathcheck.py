@@ -115,7 +115,7 @@ def stated_answers(raw: dict) -> list:
         options, index = raw.get('options'), raw.get('answer')
         try:
             value = number_in(options[int(index)])
-        except (TypeError, ValueError, IndexError, KeyError):
+        except (TypeError, ValueError, IndexError, KeyError, OverflowError):
             return []
         return [value] if value is not None else []
     return []
@@ -184,7 +184,7 @@ def contradicts(raw: dict) -> bool:
         # tenglama savoli: belgilangan variant tenglamani qanoatlantirmasa — kalit xato
         try:
             index = int(raw.get('answer'))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             index = None
         good = satisfying_options(equation_of(raw), raw.get('options'))
         if good is not None and index is not None and index not in good:

@@ -6,12 +6,13 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
-from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.accounts.models import User
 from apps.accounts.serializers import UserSerializer
+from apps.core.parsers import JSONParser
 from apps.core.permissions import RequirePerm
 
 from apps.accounts import consent
@@ -68,7 +69,7 @@ class CourseViewSet(viewsets.ModelViewSet):
             return [RequirePerm('course.edit')()]  # faqat o'qituvchi (o'z kurslari service'da tekshiriladi)
         if self.action == 'schedule':
             return [RequirePerm('lesson.schedule')()]
-        return [IsAuthenticated()]
+        return [RequirePerm('course.view')()]
 
     def get_queryset(self):
         if self.action == 'catalog':
@@ -213,7 +214,7 @@ class CourseViewSet(viewsets.ModelViewSet):
         """O'qituvchi kurslariga kelgan kutilayotgan yozilish so'rovlari — panel xabarnomasi."""
         qs = (
             Enrollment.objects
-            .filter(course__teacher=request.user, status=Enrollment.Status.PENDING, invited_by__isnull=True)
+            .filter(course__teacher=request.user, course__is_active=True, status=Enrollment.Status.PENDING, invited_by__isnull=True)
             .select_related('student', 'course')
             .order_by('created_at')
         )
@@ -380,7 +381,7 @@ class LessonViewSet(viewsets.ModelViewSet):
             # Video oqimi / doska rasmi imzolangan muddatli token bilan himoyalangan —
             # <video src> Authorization header yubora olmaydi
             return [AllowAny()]
-        return [IsAuthenticated()]
+        return [RequirePerm('lesson.view')()]
 
     def get_queryset(self):
         qs = selectors.lessons_for(self.request.user)
@@ -480,18 +481,31 @@ class LessonViewSet(viewsets.ModelViewSet):
         if new_course is not None and new_course.id != serializer.instance.course_id                 and new_course.teacher_id != self.request.user.id:
             # darsni faqat o'z kursingizga ko'chirish mumkin (2026-12-06 audit)
             raise ValidationError({'course': _("Darsni faqat o'z kursingizga ko'chira olasiz.")})
-        old_start = serializer.instance.starts_at
+        old_start, old_course_id = serializer.instance.starts_at, serializer.instance.course_id
+        services.check_lesson_move(
+            lesson=serializer.instance, course=new_course, starts_at=serializer.validated_data.get('starts_at'))
         lesson = serializer.save()
+        moved = [lesson]
         if scope == 'series' and lesson.recurrence_id:
             changes = {
                 field: getattr(lesson, field) for field in ('title', 'note', 'duration_min')
                 if field in serializer.validated_data
             }
-            services.apply_to_series(lesson=lesson, changes=changes, shift=lesson.starts_at - old_start)
+            if lesson.course_id != old_course_id:
+                changes['course'] = lesson.course
+            moved += services.apply_to_series(
+                lesson=lesson, course_id=old_course_id, changes=changes, shift=lesson.starts_at - old_start)
+        if lesson.course_id != old_course_id:
+            services.detach_foreign_work(moved)
+        if lesson.starts_at != old_start:
+            services.lesson_rescheduled(teacher=self.request.user, lesson=lesson, old_start=old_start, moved=moved)
         if has_quiz:
             services.update_lesson_quiz(
                 teacher=self.request.user, lesson=lesson, quiz=quiz, request=self.request,
             )
+
+    def perform_destroy(self, instance):
+        services.delete_lesson(teacher=self.request.user, lesson=instance, request=self.request)
 
     @action(detail=False, methods=['get'])
     def conflicts(self, request):
@@ -750,7 +764,7 @@ class _FileSlice:
         self._f.close()
 
 
-_VIDEO_CONTENT_TYPES = {'.mp4': 'video/mp4', '.webm': 'video/webm', '.m4a': 'audio/mp4'}
+_VIDEO_CONTENT_TYPES = {'.mp4': 'video/mp4', '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.m4a': 'audio/mp4'}
 # Bir javobda beriladigan eng ko'p bayt. Brauzer o'tkazib yuborganda `bytes=X-` (fayl oxirigacha) so'raydi; ASGI (uvicorn)
 # ostida Django sinxron oqimni to'liq xotiraga yig'ib, keyin yuboradi — butun qoldiq RAMga tushib, birinchi bayt kechikadi
 # va shu ishchi jarayondagi boshqa so'rovlar ham sekinlashadi. Qisqa 206 bo'lak so'rab, pleer qolganini o'zi qayta so'raydi.
@@ -770,6 +784,8 @@ def _ranged_video_response(request, path):
     size = path.stat().st_size
     range_header = request.META.get('HTTP_RANGE', '')
     match = re.match(r'bytes=(\d+)-(\d*)', range_header)
+    if match and match.group(2) and int(match.group(2)) < int(match.group(1)):  # teskari oraliq (RFC 9110): e'tiborga olinmaydi
+        match = None
     if size == 0:  # bo'sh fayl: `seek(-1)` 500 bermasin
         response = HttpResponse(b'', content_type=content_type)
         response['Content-Length'] = '0'

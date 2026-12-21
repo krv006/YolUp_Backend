@@ -14,11 +14,12 @@ from apps.accounts.models import User
 from apps.chat import spam
 from apps.chat.models import ChatRoom, SpamReport
 from apps.core import audit
+from apps.core.text import clean_text
 from apps.homework.models import Assignment
-from apps.lessons.models import Attendance, Course, Enrollment, Lesson, LessonRating, LessonRecording
+from apps.lessons.models import Course, Enrollment, Lesson, LessonRating, LessonRecording
 from apps.monitoring import client_health, selectors as monitoring
 from apps.monitoring.models import ClientHealthReport
-from apps.notifications.models import Notification, NotificationRecipient
+from apps.notifications.models import Notification
 from apps.notifications.services import send_notification, strip_html
 from apps.support import realtime as support_realtime
 from apps.quizzes.models import Quiz, QuizAttempt
@@ -105,14 +106,12 @@ def _approved_students_by_course(teacher: User) -> dict:
 
 def _attendance_rate(teacher: User):
     """O'quvchilarning o'rtacha davomati (%): darsga kirganlar / (tugagan darslar x guruhdagi o'quvchilar). Dars yo'q bo'lsa `None`."""
-    from apps.lessons.selectors import with_enrolled_at_lesson
+    return _rate(services.with_attendance(Lesson.objects.filter(course__teacher=teacher, status=Lesson.Status.FINISHED)).aggregate(
+        came=Sum('attended'), possible=Sum('enrolled')))
 
-    lessons = Lesson.objects.filter(course__teacher=teacher, status=Lesson.Status.FINISHED)
-    possible = with_enrolled_at_lesson(lessons, 'enrolled_now').aggregate(total=Sum('enrolled_now'))['total'] or 0  # dars paytidagi tarkib
-    if not possible:
-        return None
-    attended = Attendance.objects.filter(lesson__in=lessons, joined_at__isnull=False).count()
-    return round(min(attended / possible, 1) * 100, 1)
+
+def _rate(row: dict):
+    return round((row['came'] or 0) / row['possible'] * 100, 1) if row['possible'] else None
 
 
 def _homework_submit_rate(teacher: User):
@@ -145,7 +144,7 @@ def reject_applicant(*, admin: User, applicant_id, reason, request=None) -> None
     """Arizani rad etadi: akkaunt faolsizlantiriladi (kira olmaydi, ro'yxatdan chiqadi), sabab saqlanadi. Tasdiqlangan o'qituvchiga 409."""
     if reason is not None and not isinstance(reason, str):
         raise ValidationError({'reason': _("Matn bo'lishi kerak.")})
-    reason = (reason or '').strip()
+    reason = clean_text(reason, 'reason')
     if len(reason) > 500:
         raise ValidationError({'reason': _("Ko'pi bilan 500 belgi.")})
     teacher = services.get_teacher(applicant_id)
@@ -187,19 +186,17 @@ def dashboard_summary() -> dict:
     month_start = timezone.make_aware(month_start)
     teachers = list(services.teachers_qs())
     avg, count = _rating(LessonRating.objects.all())
-    done_by_course = {r['course_id']: r for r in Lesson.objects.filter(status=Lesson.Status.FINISHED).values('course_id').annotate(n=Count('id'))}
-    attended = {r['lesson__course_id']: r['n'] for r in Attendance.objects.filter(joined_at__isnull=False).values('lesson__course_id').annotate(
-        n=Count('id'))}
-    enrolled = {r['course_id']: r['n'] for r in Enrollment.objects.filter(status=Enrollment.Status.APPROVED).values('course_id').annotate(n=Count('id'))}
     course_ratings = {r['lesson__course_id']: r for r in LessonRating.objects.values('lesson__course_id').annotate(avg=Avg('stars'))}
     top_courses = []
-    for course in Course.objects.select_related('teacher').annotate(n=Count('enrollments', filter=Q(enrollments__status='approved'))).order_by('-n')[:5]:
-        lessons_done = (done_by_course.get(course.pk) or {}).get('n', 0)
-        possible = lessons_done * enrolled.get(course.pk, 0)
+    popular = list(Course.objects.select_related('teacher').annotate(n=Count('enrollments', filter=Q(enrollments__status='approved'))).order_by('-n')[:5])
+    attendance = {r['course_id']: r for r in services.with_attendance(
+        Lesson.objects.filter(status=Lesson.Status.FINISHED, course__in=popular),
+    ).order_by().values('course_id').annotate(came=Sum('attended'), possible=Sum('enrolled'))}
+    for course in popular:
         top_courses.append({
             'id': str(course.pk), 'title': course.title, 'teacherName': full_name(course.teacher), 'studentCount': course.n,
             'avgRating': round(course_ratings[course.pk]['avg'], 1) if course.pk in course_ratings else None,
-            'attendanceRate': round(attended.get(course.pk, 0) / possible * 100, 1) if possible else None,
+            'attendanceRate': _rate(attendance[course.pk]) if course.pk in attendance else None,
         })
     this_month = {r['course__teacher_id']: r['n'] for r in Lesson.objects.filter(
         status=Lesson.Status.FINISHED, starts_at__gte=month_start).values('course__teacher_id').annotate(n=Count('id'))}
@@ -274,19 +271,16 @@ def dashboard_trends(period: str) -> dict:
     for created in Enrollment.objects.filter(status=Enrollment.Status.APPROVED, created_at__gte=start_dt, created_at__lt=end_dt).values_list('created_at', flat=True):
         if (i := index_of(created)) is not None:
             enroll[i] += 1
-    enrolled = {r['course_id']: r['n'] for r in Enrollment.objects.filter(status=Enrollment.Status.APPROVED).values('course_id').annotate(n=Count('id'))}
-    attended_by_lesson = {r['lesson_id']: r['n'] for r in Attendance.objects.filter(
-        joined_at__isnull=False, lesson__starts_at__gte=start_dt, lesson__starts_at__lt=end_dt).values('lesson_id').annotate(n=Count('id'))}
     attended, possible = [0] * n, [0] * n
-    for lid, course_id, status, starts in Lesson.objects.filter(starts_at__gte=start_dt, starts_at__lt=end_dt).values_list(
-            'id', 'course_id', 'status', 'starts_at'):
+    for status, starts, came, expected in services.with_attendance(Lesson.objects.filter(
+            starts_at__gte=start_dt, starts_at__lt=end_dt)).values_list('status', 'starts_at', 'attended', 'enrolled'):
         i = index_of(starts)
         if i is None:
             continue
         if status == Lesson.Status.FINISHED:
             done[i] += 1
-            attended[i] += attended_by_lesson.get(lid, 0)
-            possible[i] += enrolled.get(course_id, 0)
+            attended[i] += came
+            possible[i] += expected
         elif status == Lesson.Status.CANCELLED:
             cancelled[i] += 1
     scores = [[] for _i in range(n)]
@@ -473,7 +467,7 @@ def reply_ticket(*, admin: User, pk, text, files=None) -> dict:
     from apps.support.views import _notify, _save_attachments, _validate_attachments
 
     ticket = _get_ticket(pk)
-    text = (text or '').strip() if isinstance(text, str) else ''
+    text = clean_text(text, 'text')
     validated = _validate_attachments(files or [], allow_voice=True)
     if not text and not validated:
         raise ValidationError({'text': _("Bo'sh bo'lmasin.")})
@@ -597,10 +591,10 @@ def _recipient(user: User) -> dict:
 
 
 def _announcement_dict(note: Notification) -> dict:
-    recipients = list(note.recipients.select_related('user'))
-    read = [r for r in recipients if r.read_at]
     single = note.target_type == Notification.Target.USER
     group = (note.data or {}).get('audience')
+    # Hammaga yuborilgan e'londa minglab qabul qiluvchi bor: ular yuklanmaydi, faqat sanaladi (`_announcements`)
+    recipients = list(note.recipients.select_related('user')) if single or group == 'users' else []
     if single and recipients:
         audience = {'kind': 'user', 'user': _recipient(recipients[0].user)}
     elif group == 'users':
@@ -612,9 +606,14 @@ def _announcement_dict(note: Notification) -> dict:
     return {
         'id': str(note.pk), 'title': (note.data or {}).get('title') or None,
         'audience': audience,
-        'audienceSize': len(recipients), 'text': strip_html(note.description), 'sentAt': iso(note.created_at), 'readCount': len(read),
-        'readAt': iso(read[0].read_at) if single and read else None,
+        'audienceSize': note.audience_size, 'text': strip_html(note.description), 'sentAt': iso(note.created_at), 'readCount': note.read_count,
+        'readAt': iso(recipients[0].read_at) if single and recipients else None,
     }
+
+
+def _announcements():
+    return Notification.objects.filter(kind=KIND).annotate(
+        audience_size=Count('recipients'), read_count=Count('recipients', filter=Q(recipients__read_at__isnull=False)))
 
 
 def _active_audience():
@@ -622,7 +621,7 @@ def _active_audience():
 
 
 def announcements() -> dict:
-    notes = Notification.objects.filter(kind=KIND).order_by('-created_at')[:200]
+    notes = _announcements().order_by('-created_at')[:200]
     return {'items': [_announcement_dict(n) for n in notes],
             'activeUsers': {'teachers': _active_audience().filter(role=User.Role.TEACHER).count(),
                             'students': _active_audience().filter(role=User.Role.STUDENT).count()}}
@@ -630,7 +629,7 @@ def announcements() -> dict:
 
 def announcement_readers(pk) -> dict:
     try:
-        note = Notification.objects.get(pk=pk, kind=KIND)
+        note = _announcements().get(pk=pk)
     except (Notification.DoesNotExist, ValueError, TypeError):
         raise NotFound(_("E'lon topilmadi."))
     rows = note.recipients.filter(read_at__isnull=False).select_related('user').order_by('read_at')
@@ -652,12 +651,12 @@ def recipient_search(q: str, role: str = '') -> list:
 
 
 def send_announcement(*, admin: User, audience, text, title=None) -> dict:
-    text = (text or '').strip() if isinstance(text, str) else ''
+    text = clean_text(text, 'text')
     if not text:
         raise ValidationError({'text': _("Bo'sh bo'lmasin.")})
     if title is not None and not isinstance(title, str):
         raise ValidationError({'title': _("Matn bo'lishi kerak.")})
-    title = (title or '').strip()
+    title = clean_text(title, 'title')
     if len(title) > 120:
         raise ValidationError({'title': _("Ko'pi bilan 120 belgi.")})
     data = {'title': title} if title else None  # push va ilova ro'yxatida sarlavha shu (`announce_title`)
@@ -694,7 +693,7 @@ def send_announcement(*, admin: User, audience, text, title=None) -> dict:
                                  data={**(data or {}), 'audience': kind})
     else:
         raise ValidationError({'audience': _("all, teachers, students, users yoki user bo'lishi kerak.")})
-    return _announcement_dict(note)
+    return _announcement_dict(_announcements().get(pk=note.pk))
 
 
 # ── Sidebar ──────────────────────────────────────────────────────────────────

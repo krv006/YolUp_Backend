@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.accounts.serializers import UserSerializer
+from apps.accounts.serializers import ContactUserSerializer, UserSerializer
 
 from .models import Notification, NotificationRecipient, PushDevice
 
@@ -28,7 +28,7 @@ def category_of(kind: str, link_type: str = '') -> str:
         return 'submission'
     if kind.startswith('payment'):
         return 'payment'
-    if kind in ('lesson.finished', 'lesson.scheduled'):
+    if kind in ('lesson.finished', 'lesson.scheduled', 'lesson.scheduled_today', 'lesson.started', 'lesson.rescheduled'):
         return 'lesson_reminder'
     return 'announcement'
 
@@ -39,11 +39,12 @@ CATEGORY_TITLES = {
 }
 KIND_TITLES = {
     'homework_pending_review': 'Tekshiruv kutmoqda', 'new_assignment': 'Yangi vazifa', 'new_quiz': 'Yangi test',
-    'link.approved': "Bog'lanish tasdiqlandi", 'enrollment.removed': 'Guruhdan chiqarildingiz', 'homework_submitted': 'Vazifa topshirildi',
+    'link.approved': "Bog'lanish tasdiqlandi", 'enrollment.removed': 'Guruhdan chiqarildingiz', 'course_deleted': 'Guruh yopildi', 'homework_submitted': 'Vazifa topshirildi',
     'enrollment.requested': "Qo'shilish so'rovi", 'lesson.scheduled': 'Yangi dars', 'homework_reviewed': 'Yangi baho',
     'homework_resubmit': 'Qayta topshirish', 'homework_reminder': 'Vazifa eslatmasi',
     'ai_quiz_ready': 'AI test tayyor', 'ai_quiz_failed': 'AI test yaratilmadi',
     'lesson_cancelled': 'Dars bekor qilindi', 'lesson.finished': 'Dars tugadi', 'lesson_invite': 'Darsga taklif', 'exam_scheduled': 'Imtihon belgilandi',
+    'exam_rescheduled': "Imtihon vaqti o'zgardi", 'exam_cancelled': 'Imtihon bekor qilindi',
     'teacher_approved': 'Hisob tasdiqlandi', 'teacher_pending_approval': 'Tasdiq kutilmoqda',
     'chat_message': 'Yangi xabar',
     'certificate_verified': 'Sertifikat tasdiqlandi', 'certificate_rejected': 'Sertifikat rad etildi',
@@ -52,6 +53,14 @@ KIND_TITLES = {
     'security.new_device': 'Yangi qurilmadan kirish', 'attendance.joined': 'Darsga kirdi', 'attendance.late': 'Darsga kechikdi',
     'attendance.missed': 'Darsga kelmadi', 'focus.alert': 'Darsdan chiqib ketdi', 'link.revoked': "Bog'lanish uzildi", 'consent.changed': "Rozilik o'zgardi",
     'security.session_ended': 'Seans tugatildi', 'homework_due_soon': 'Vazifa muddati yaqin', 'link.request': "Bog'lanish so'rovi", 'link.remind': "Bog'lanish eslatmasi",
+    'enrollment.approved': 'Guruhga qabul', 'enrollment.declined': "Qo'shilish so'rovi rad etildi", 'enrollment.invited': 'Guruhga taklif',
+    'enrollment.invitation_accepted': 'Taklif qabul qilindi', 'enrollment.invitation_declined': 'Taklif rad etildi',
+    'member_joined': "Qo'shilish so'rovi", 'club_added': "Klubga qo'shildingiz", 'lesson.started': 'Dars boshlandi', 'lesson.rescheduled': "Dars vaqti o'zgardi",
+    'lesson.scheduled_today': 'Bugungi dars', 'lesson_reminder': 'Dars eslatmasi', 'exam_reminder': 'Imtihon eslatmasi',
+    'payment_reminder': "To'lov eslatmasi", 'quiz_result': 'Test natijasi', 'mention': 'Sizni eslatishdi',
+    'chat.direct_request': "Yozish so'rovi", 'chat.direct_open': 'Yangi suhbat', 'chat.direct_accept': "Yozish so'rovi qabul qilindi",
+    'spam_report': 'Shikoyat', 'support_new': 'Yangi murojaat', 'support_reply': 'Murojaatga javob', 'push_test': 'Sinov xabari',
+    'system': 'Tizim xabari',
 }
 
 
@@ -112,7 +121,7 @@ class InboxItemSerializer(serializers.ModelSerializer):
 class RecipientStatusSerializer(serializers.ModelSerializer):
     """Admin uchun: aynan kim o'qidi, kim o'qimadi."""
 
-    user = UserSerializer(read_only=True)
+    user = ContactUserSerializer(read_only=True)
 
     class Meta:
         model = NotificationRecipient

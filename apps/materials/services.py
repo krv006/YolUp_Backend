@@ -308,10 +308,4 @@ def board_pdf_for(*, user: User, lesson_id):
     from apps.board import services as board_services
 
     lesson = lesson_folder(user=user, lesson_id=lesson_id)['lesson']  # ruxsatni tekshiradi
-    obj = Lesson.objects.get(pk=lesson['id'])
-    path = board_services._pdf_path(obj)
-    if not path.exists():
-        path = board_services.generate_pdf(obj)
-        if path is None:
-            raise NotFound(_("Doska bo'sh — PDF yo'q."))
-    return path
+    return board_services.fresh_pdf(Lesson.objects.get(pk=lesson['id']))

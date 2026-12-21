@@ -7,21 +7,23 @@ import secrets
 import string
 from collections import defaultdict
 from contextvars import ContextVar
-from datetime import date, datetime, time, timedelta
+from datetime import date, timedelta
 
 from django.db import transaction
-from django.db.models import Avg, Count, Q, Sum
+from django.db.models import Count, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException, NotFound, ValidationError
 
 from apps.accounts.models import User
-from apps.lessons.models import Attendance, Course, Enrollment, Lesson, LessonRating
+from apps.core.text import clean_text
+from apps.lessons.models import Course, Enrollment, Lesson
 
 from .models import (
     PAID_PLANS, PLAN_ORDER, AdminNotificationRead, Plan, PlanPayment, PlanSnapshot, TeacherSubscription,
 )
 
+MAX_LIMIT = 1_000_000  # tarif chegarasi (o'quvchi, guruh, guruh sig'imi)
 SOURCES = ('instagram', 'telegram', 'referral', 'other')
 
 
@@ -97,10 +99,16 @@ def ensure_subscription(teacher: User, *, plans=None, source: str = 'other', tri
         return sub
     plans = plans or plans_by_key()
     start = trial_from or timezone.localtime(teacher.date_joined).date()
-    return TeacherSubscription.objects.create(
-        teacher=teacher, plan=plans['demo'], source=source, joined_at=timezone.localtime(teacher.date_joined).date(),
-        trial_started_at=start, trial_ends_at=start + timedelta(days=demo_trial_days(plans)),
-    )
+    return TeacherSubscription.objects.get_or_create(teacher=teacher, defaults={  # parallel so'rov bo'lsa ikkinchisi tayyorini oladi
+        'plan': plans['demo'], 'source': source, 'joined_at': timezone.localtime(teacher.date_joined).date(),
+        'trial_started_at': start, 'trial_ends_at': start + timedelta(days=demo_trial_days(plans)),
+    })[0]
+
+
+def _locked_subscription(teacher: User) -> TeacherSubscription:
+    """To'lov va muddat amallari uchun (chaqiruvchi atomic ichida): ikki admin (yoki ikki marta bosish) bir-birining oyini yo'qotmasin."""
+    ensure_subscription(teacher)
+    return TeacherSubscription.objects.select_for_update(of=('self',)).select_related('plan').get(teacher=teacher)
 
 
 def teachers_qs(*, approved: bool | None = True):
@@ -132,6 +140,13 @@ def teacher_metrics() -> dict:
         metrics[row['course__teacher_id']]['lessons'] = row['n']
         metrics[row['course__teacher_id']]['minutes'] = row['minutes'] or 0
     return metrics
+
+
+def with_attendance(lessons):
+    """Har darsga `enrolled` (dars paytidagi tarkib) va `attended` (shu tarkibdan kirganlar): platformadagi yagona davomat qoidasi."""
+    from apps.lessons.selectors import with_attended_members, with_enrolled_at_lesson
+
+    return with_attended_members(with_enrolled_at_lesson(lessons, 'enrolled'), 'attended')
 
 
 def hours(minutes) -> float:
@@ -345,7 +360,7 @@ def move_plan(*, teacher_id, plan_id, months) -> dict:
         raise ValidationError({'planId': _("start, pro yoki business bo'lishi kerak.")})
     if months not in (1, 3, 6) or isinstance(months, bool):
         raise ValidationError({'months': _("1, 3 yoki 6 bo'lishi kerak.")})
-    sub = ensure_subscription(teacher)
+    sub = _locked_subscription(teacher)
     plan = plans_by_key()[plan_id]
     start = today()
     sub.plan, sub.activated_at, sub.paid_until = plan, start, add_months(start, months)
@@ -365,7 +380,7 @@ def extend_subscription(*, teacher_id, months) -> dict:
     teacher = get_teacher(teacher_id)
     if isinstance(months, bool) or months not in (1, 3, 6):
         raise ValidationError({'months': _("1, 3 yoki 6 bo'lishi kerak.")})
-    sub = ensure_subscription(teacher)
+    sub = _locked_subscription(teacher)
     if sub.plan.key not in PAID_PLANS:
         raise Conflict(_("Demo o'qituvchi obunasini uzaytirib bo'lmaydi: avval tarifga o'tkazing."))
     start = today()
@@ -384,7 +399,7 @@ def extend_trial(*, teacher_id, days) -> dict:
     teacher = get_teacher(teacher_id)
     if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 365:
         raise ValidationError({'days': _("1 dan 365 gacha butun son bo'lishi kerak.")})
-    sub = ensure_subscription(teacher)
+    sub = _locked_subscription(teacher)
     if sub.plan.key != 'demo':
         raise Conflict(_('Faqat demo muddatini uzaytirish mumkin.'))
     base = sub.trial_ends_at if sub.trial_ends_at and sub.trial_ends_at >= today() else today()  # tugagan bo'lsa — bugundan
@@ -417,11 +432,13 @@ def create_demo_teacher(*, data: dict) -> tuple:
     """Demo o'qituvchi yaratadi. Qaytaradi: (PlanTeacher dict, login, parol) — parol faqat SMS uchun, javobga kirmaydi."""
     name = data.get('name') if isinstance(data.get('name'), str) else ''
     subject = data.get('subject') if isinstance(data.get('subject'), str) else ''
-    name, subject = name.strip(), subject.strip()
+    name, subject = clean_text(name, 'name'), clean_text(subject, 'subject')
     if len(name) < 3:
         raise ValidationError({'name': _("Kamida 3 belgi.")})
     if len(subject) < 2:
         raise ValidationError({'subject': _("Kamida 2 belgi.")})
+    if len(subject) > 100:
+        raise ValidationError({'subject': _("Ko'pi bilan 100 belgi.")})
     phone = _normalize_phone(data.get('phone'))
     trial_days = data.get('trialDays')
     if isinstance(trial_days, bool) or not isinstance(trial_days, int) or not 1 <= trial_days <= 90:
@@ -430,6 +447,8 @@ def create_demo_teacher(*, data: dict) -> tuple:
     if User.objects.filter(phone=phone).exists():
         raise Conflict(_('Bu telefon raqami band.'))
     first, _sep, last = name.partition(' ')
+    if max(len(first), len(last)) > 150:
+        raise ValidationError({'name': _("Ism yoki familiya juda uzun (ko'pi bilan 150 belgi).")})
     password = ''.join(secrets.choice(string.ascii_letters + string.digits) for _i in range(10))
     username = _username_for(first)
     teacher = User.objects.create_user(
@@ -511,8 +530,8 @@ def update_plans(payload) -> None:
             raise ValidationError({f'{key}.priceMonthly': _("0 dan 99999 gacha butun son.")})
         trial = data.get('trialDays')
         if key == 'demo':
-            if isinstance(trial, bool) or not isinstance(trial, int) or trial < 1:
-                raise ValidationError({f'{key}.trialDays': _("Musbat butun son bo'lishi kerak.")})
+            if isinstance(trial, bool) or not isinstance(trial, int) or not 1 <= trial <= 365:
+                raise ValidationError({f'{key}.trialDays': _("1 dan 365 gacha butun son bo'lishi kerak.")})
         elif trial is not None:
             raise ValidationError({f'{key}.trialDays': _("Faqat demo uchun; boshqalarda null.")})
         limits = data.get('limits')
@@ -524,8 +543,8 @@ def update_plans(payload) -> None:
             if src not in limits:  # yuborilmagan limit o'zgarmaydi (avval null bo'lib o'chib ketardi)
                 continue
             v = limits.get(src)
-            if v is not None and (isinstance(v, bool) or not isinstance(v, int) or v < 1):
-                raise ValidationError({f'{key}.limits.{src}': _("Musbat butun son yoki null.")})
+            if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= MAX_LIMIT):
+                raise ValidationError({f'{key}.limits.{src}': _("1 dan 1000000 gacha butun son yoki null.")})
             values[field] = v
         changes.append((plan, price, trial, values))
     with transaction.atomic():
@@ -577,14 +596,14 @@ def teacher_detail(teacher_id) -> dict:
     attendance_ratio = None
     if demo:
         start = sub.trial_started_at or sub.joined_at
-        qs = Lesson.objects.filter(course__teacher=teacher, status=Lesson.Status.FINISHED, starts_at__date__gte=start).order_by('-starts_at')[:20]
+        qs = with_attendance(Lesson.objects.filter(
+            course__teacher=teacher, status=Lesson.Status.FINISHED, starts_at__date__gte=start,
+        ).select_related('course')).order_by('-starts_at')[:20]
         attended_total = enrolled_total = 0
         for lesson in qs:
-            enrolled = lesson.course.enrollments.filter(status=Enrollment.Status.APPROVED).count()
-            attended = Attendance.objects.filter(lesson=lesson, joined_at__isnull=False).count()
-            attended_total, enrolled_total = attended_total + attended, enrolled_total + enrolled
+            attended_total, enrolled_total = attended_total + lesson.attended, enrolled_total + lesson.enrolled
             lessons.append({'id': str(lesson.pk), 'title': lesson.title or lesson.course.title, 'startsAt': iso(lesson.starts_at),
-                            'durationMinutes': lesson.duration_min, 'attended': attended, 'enrolled': enrolled})
+                            'durationMinutes': lesson.duration_min, 'attended': lesson.attended, 'enrolled': lesson.enrolled})
         attendance_ratio = attended_total / enrolled_total if enrolled_total else None
     trial = None
     if demo and sub.trial_started_at and sub.trial_ends_at:

@@ -190,11 +190,11 @@ def _resolve_group(target_type: str, user_ids) -> list:
     if not ids:
         raise ValidationError({'user_ids': _("Foydalanuvchilar ro'yxati kerak.")})
     if target_type == Notification.Target.USERS:
-        return list(User.objects.filter(pk__in=ids))
+        return list(User.objects.filter(pk__in=ids, is_active=True))
     parent_ids = ParentChildLink.objects.filter(
         student_id__in=ids, status=ParentChildLink.Status.APPROVED,
     ).values('parent_id')
-    return list(User.objects.filter(pk__in=parent_ids))
+    return list(User.objects.filter(pk__in=parent_ids, is_active=True))
 
 
 def _resolve_course(course_id, include_parents: bool) -> list:
@@ -214,7 +214,7 @@ def _resolve_course(course_id, include_parents: bool) -> list:
         ids |= set(ParentChildLink.objects.filter(
             student_id__in=student_ids, status=ParentChildLink.Status.APPROVED,
         ).values_list('parent_id', flat=True))
-    return list(User.objects.filter(pk__in=ids))
+    return list(User.objects.filter(pk__in=ids, is_active=True))
 
 
 def authorize_teacher_targets(*, teacher: User, target_type: str, user_ids, course_id=None) -> None:
@@ -247,7 +247,8 @@ def send_email_notification(notification: Notification, recipients: list[User]) 
 
     if not mailer.configured():
         return
-    emails = [u.email for u in recipients if getattr(u, 'notify_email', False) and u.email]
+    # Tasdiqlanmagan manzil begona odamniki bo'lishi mumkin (`email_exempt` — tekshiruvdan ozod qilingan eski hisob)
+    emails = [u.email for u in recipients if u.notify_email and u.email and (u.email_verified or u.email_exempt)]
     if len(emails) > MAX_EMAILS:
         logger.warning('notification %s: email faqat %d tadan %d tasiga yuboriladi', notification.pk, len(emails), MAX_EMAILS)
         emails = emails[:MAX_EMAILS]

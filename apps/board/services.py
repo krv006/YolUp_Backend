@@ -5,13 +5,14 @@ import uuid
 from django.conf import settings
 from django.core.cache import cache
 from django.db import connection, transaction
+from django.db.models import Max
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import User
 from apps.core import audit
-from apps.lessons.models import Course, Enrollment, Lesson
+from apps.lessons.models import Course, Enrollment, Lesson, LessonBan
 
 from . import realtime
 from .code_highlight import CODE_LANGUAGE_IDS, CODE_LANGUAGES
@@ -58,15 +59,21 @@ def _is_teacher(user: User, lesson: Lesson) -> bool:
 def can_view(user: User, lesson: Lesson) -> bool:
     if _is_teacher(user, lesson):
         return True
+    if lesson.status == Lesson.Status.LIVE and LessonBan.objects.filter(lesson=lesson, student=user).exists():
+        return False  # jonli darsdan chetlatilgan; dars tugagach doska materiallarda ochiladi
     return Enrollment.objects.filter(
         course=lesson.course, student=user, status=Enrollment.Status.APPROVED,
     ).exists()
 
 
 def can_draw(user: User, lesson: Lesson) -> bool:
+    """O'quvchi: ruxsat berilgan, hali guruhda, darsdan chetlatilmagan va dars tugamagan bo'lsa. Ruxsat yozuvining o'zi yetmaydi:
+    u guruhdan chiqqanda va dars tugaganda ham bazada qoladi."""
     if _is_teacher(user, lesson):
         return True
-    return BoardGrant.objects.filter(lesson=lesson, student=user).exists()
+    if lesson.status in (Lesson.Status.FINISHED, Lesson.Status.CANCELLED):
+        return False
+    return BoardGrant.objects.filter(lesson=lesson, student=user).exists() and can_view(user, lesson)
 
 
 # Matematik vosita (MathLive formulalar, SymPy yechuvchi) FAQAT matematika
@@ -140,7 +147,8 @@ def get_board(*, user: User, lesson_id) -> dict:
         raise PermissionDenied(_("Doskani ko'rish huquqingiz yo'q."))
     sheets = list(lesson.board_sheets.all())
     if not sheets:
-        sheets = [BoardSheet.objects.create(lesson=lesson, index=0)]
+        # dars boshida hamma birdan ochadi: birinchisi yaratadi, qolganlari o'shani oladi
+        sheets = [BoardSheet.objects.get_or_create(lesson=lesson, index=0)[0]]
     is_teacher = _is_teacher(user, lesson)
     result = {
         'sheets': [{'index': s.index, 'title': s.title, 'strokes': s.strokes} for s in sheets],
@@ -206,6 +214,8 @@ def _box_width(stroke: dict, x: float):
 
 
 def _validate_stroke(stroke: dict) -> dict:
+    if not isinstance(stroke, dict):
+        raise ValidationError({'stroke': _("Obyekt bo'lishi kerak.")})
     # Kod bloki (Notepad++ uslubi): boshidagi probellar (indent) saqlanadi, til ro'yxatdan; ranglashni frontend qiladi
     if stroke.get('type') == 'code':
         text = str(stroke.get('text') or '').replace('\r\n', '\n').rstrip()
@@ -460,6 +470,7 @@ def add_sheet(*, user: User, lesson_id, title: str = '') -> int:
     if not _is_teacher(user, lesson):
         raise PermissionDenied(_("Yangi sheet'ni faqat o'qituvchi ochadi."))
     title = _clean_title(title)
+    Lesson.objects.select_for_update().only('pk').get(pk=lesson.pk)  # parallel so'rovlar bir xil raqam olmasin
     last = lesson.board_sheets.order_by('-index').first()
     index = (last.index + 1) if last else 0
     if index >= MAX_SHEETS:
@@ -626,6 +637,8 @@ def grant_draw(*, teacher: User, lesson_id, student_id) -> bool:
         student = User.objects.get(pk=student_id, role=User.Role.STUDENT)
     except (User.DoesNotExist, ValueError, TypeError):
         raise NotFound(_("O'quvchi topilmadi."))
+    if not can_view(student, lesson):
+        raise NotFound(_("O'quvchi topilmadi yoki bu kursda emas."))
     BoardGrant.objects.get_or_create(lesson=lesson, student=student)
     audit.record(action='board.grant', actor=teacher, target=lesson, meta={'student_id': str(student_id)})
     # WebSocket'ga darhol xabar — aks holda o'quvchi sahifani yangilamaguncha
@@ -789,7 +802,8 @@ def generate_pdf(lesson: Lesson):
     from reportlab.lib.colors import HexColor
     from reportlab.pdfgen import canvas as pdf_canvas
 
-    path = _pdf_path(lesson)
+    target = _pdf_path(lesson)
+    path = target.with_name(f'{target.stem}.{uuid.uuid4().hex[:8]}.tmp')  # o'qilayotgan fayl ustidan yozilmasin
     page_w, page_h = 842, 595  # A4 landshaft (pt)
     scale = min(page_w / SHEET_W, page_h / SHEET_H)
     c = pdf_canvas.Canvas(str(path), pagesize=(page_w, page_h))
@@ -894,6 +908,19 @@ def generate_pdf(lesson: Lesson):
                 c.setStrokeAlpha(1)
         c.showPage()
     c.save()
+    path.replace(target)
+    return target
+
+
+def fresh_pdf(lesson: Lesson):
+    """Doska PDF'i: tayyor fayl doskaning oxirgi o'zgarishidan yangi bo'lsa o'sha, aks holda qayta yasaladi. Bo'sh doska -> 404."""
+    path = _pdf_path(lesson)
+    changed = lesson.board_sheets.aggregate(at=Max('updated_at'))['at']
+    if path.exists() and (changed is None or path.stat().st_mtime >= changed.timestamp()):
+        return path
+    path = generate_pdf(lesson)
+    if path is None:
+        raise NotFound(_("Doska bo'sh — PDF yo'q."))
     return path
 
 
@@ -962,9 +989,4 @@ def pdf_file(*, user: User, lesson_id):
     lesson = _get_lesson(lesson_id)
     if not can_view(user, lesson):
         raise PermissionDenied(_("Ruxsat yo'q."))
-    path = _pdf_path(lesson)
-    if not path.exists():
-        path = generate_pdf(lesson)
-        if path is None:
-            raise NotFound(_("Doska bo'sh — PDF yo'q."))
-    return path
+    return fresh_pdf(lesson)

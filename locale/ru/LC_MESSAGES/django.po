@@ -923,3 +923,72 @@ msgstr "В этом сообщении нет файла."
 #: apps/accounts/services.py
 msgid "1 dan 20 gacha butun son kerak."
 msgstr "Укажите целое число от 1 до 20."
+
+#: apps/adminpanel/services.py
+msgid "1 dan 1000000 gacha butun son yoki null."
+msgstr "Целое число от 1 до 1000000 или null."
+
+#: apps/lessons/services.py
+msgid "Dars hozir jonli: avval uni yakunlang."
+msgstr "Урок сейчас идёт: сначала завершите его."
+
+#: apps/lessons/services.py
+msgid "Faqat rejalashtirilgan darsni boshqa guruhga ko'chirish mumkin."
+msgstr "В другую группу можно перенести только запланированный урок."
+
+#: apps/lessons/services.py
+msgid "Faqat rejalashtirilgan darsning vaqtini o'zgartirish mumkin."
+msgstr "Изменить время можно только у запланированного урока."
+
+#: apps/adminpanel/services.py
+msgid "Ism yoki familiya juda uzun (ko'pi bilan 150 belgi)."
+msgstr "Имя или фамилия слишком длинные (не более 150 символов)."
+
+#: apps/adminpanel/services.py
+msgid "Ko'pi bilan 100 belgi."
+msgstr "Не более 100 символов."
+
+#: apps/lessons/services.py
+msgid "O'quvchi allaqachon guruhda. Uni guruh a'zolari ro'yxatidan chiqaring."
+msgstr "Ученик уже в группе. Удалите его в списке участников группы."
+
+#: apps/homework/services.py
+msgid "O'quvchi bu vazifani keyinroq qayta topshirgan: oxirgi topshiriqni qaytaring."
+msgstr "Ученик сдал это задание ещё раз позже: верните последнюю работу."
+
+#: apps/live/services.py
+msgid "O'quvchi hozir dars xonasida emas yoki jonli dars serveri javob bermadi."
+msgstr "Ученика сейчас нет на уроке или сервер урока не ответил."
+
+#: apps/core/parsers.py
+msgid "So'rov tanasi JSON obyekt bo'lishi kerak."
+msgstr "Тело запроса должно быть объектом JSON."
+
+#: apps/quizzes/services.py
+msgid "Test guruhga biriktirilmagan: natijani ulashib bo'lmaydi."
+msgstr "Тест не привязан к группе: поделиться результатом нельзя."
+
+#: apps/core/text.py
+msgid "Vaqt formati noto'g'ri."
+msgstr "Неверный формат времени."
+
+#: apps/chat/services.py
+msgid "Vazifa faqat ayrim o'quvchilarga berilgan, uni butun guruhga yuborib bo'lmaydi."
+msgstr "Задание выдано только некоторым ученикам, его нельзя отправить всей группе."
+
+#: apps/chat/services.py
+msgid "Vazifa hali e'lon qilinmagan."
+msgstr "Задание ещё не опубликовано."
+
+#: apps/lessons/services.py
+#, python-format
+msgid "«%(title)s» guruhi o'qituvchi tomonidan yopildi."
+msgstr "Учитель закрыл группу «%(title)s»."
+
+#: apps/core/text.py
+msgid "Matn bo'lishi kerak."
+msgstr "Должен быть текст."
+
+#: apps/adminpanel/services.py
+msgid "1 dan 365 gacha butun son bo'lishi kerak."
+msgstr "Целое число от 1 до 365."
