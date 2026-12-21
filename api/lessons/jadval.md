@@ -10,6 +10,8 @@ Darslar va guruhga berilgan testlar bitta jadvalda.
 |---|---|---|---|
 | GET | `/api/v1/schedule/?from=&to=` | kirgan | `from` va `to` shart, oraliq 100 kundan oshmaydi; `?course=`, `?student=` (ota-ona). Javob `{from, to, count, results}`, `results[].type`: `lesson` yoki `quiz` |
 
+> Admin tasdig'i olib tashlangan o'qituvchi bu endpointlarni o'qiy ham olmaydi (`403`, 2026-12-22).
+
 ## Xatolar
 
 | HTTP | Qachon |

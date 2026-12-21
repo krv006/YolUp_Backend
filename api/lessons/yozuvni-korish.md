@@ -18,6 +18,9 @@ Yozuv holati asosiy maydonlari: `lesson_id, title, status, ready, post_to_chat, 
 - `status: "converting"` bo'lsa yozuv hali tayyorlanmoqda: `stream_url` `null`.
 - `stream_url` imzolangan va muddatli (3 soat), to'g'ridan-to'g'ri `<video src>` ga qo'yiladi. Eskirsa `recording/` ni qayta so'rang.
 
+- Telefonda yozilgan dars ham shu tartibda tayyorlanadi va hamma qurilmada ochiladigan MP4 bo'ladi (2026-12-22).
+- Serverga bitta ham bo'lak kelmagan bo'lsa `status: "failed"` va `error` da sababi keladi. Materiallar papkasida bunday darsda faqat doska PDF'i ko'rinadi.
+
 ## Xatolar
 
 | HTTP | Qachon |

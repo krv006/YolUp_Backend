@@ -33,11 +33,28 @@ Boshqa filtrlar (`course`, `starts_at__gte` va hokazo) bilan birga ishlaydi. `or
 
 Dars maydonlari: `id, course, course_title, title, note, starts_at, duration_min, status, room_name, created_at, avg_rating, rating_count, quiz (faqat yozishda), quiz_id, recurrence, recurrence_id, students_count, participants_count, attendance_rate, joined_count, focus_exits, assignment, my_rating, attended, recording_active, recording_started_at, post_recording, attendance_opens_at, has_reminder, reminder_minutes, number, is_missed, blocks_slot` ([dars raqami va belgilari](dars-raqami-va-holat-belgilari.md)).
 
+## Boshlangan dars (2026-12-22)
+
+- Vaqt va guruhni faqat **rejalashtirilgan** (`scheduled`) darsda o'zgartirish mumkin. Boshlangan, tugagan yoki bekor qilingan darsda `400` (`details.starts_at` yoki `details.course`). Nom va izoh o'zgaradi.
+- Jonli dars o'chirilmaydi (`400`): avval [yakunlang](darsni-yakunlash-va-bekor-qilish.md).
+- Dars boshqa guruhga ko'chirilsa, eski guruhga berilgan test, vazifa va materiallar o'sha guruhda qoladi, darsdan esa ajratiladi (`quiz_id` va `assignment` `null` bo'ladi).
+
+## Guruhga xabar
+
+| Amal | `kind` | Kimga |
+|---|---|---|
+| Vaqt o'zgardi (seriyada ham bitta xabar) | `lesson.rescheduled` | o'quvchilar va tasdiqlangan ota-onalar |
+| Kelgusi dars o'chirildi yoki bekor qilindi | `lesson_cancelled` | o'quvchilar va tasdiqlangan ota-onalar |
+
+Ikkalasida `link_type: "lesson"`, `data: {lesson_id, course_id}`. Vaqt ko'chsa dars eslatmalari yangi vaqt bo'yicha qaytadan yuboriladi.
+
+> Admin tasdig'i olib tashlangan o'qituvchi bu endpointlarni o'qiy ham olmaydi (`403`, 2026-12-22).
+
 ## Xatolar
 
 | HTTP | Qachon |
 |---|---|
-| 400 | `scope` `one` yoki `series` emas; `starts_at` o'tgan vaqt; maydon xatosi |
+| 400 | `scope` `one` yoki `series` emas; `starts_at` o'tgan vaqt; maydon xatosi; boshlangan darsning vaqti yoki guruhi o'zgartirilmoqda; jonli dars o'chirilmoqda |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Faqat guruh egasi dars qo'sha yoki tahrirlay oladi |
 | 404 | Dars topilmadi |

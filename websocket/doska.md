@@ -36,6 +36,10 @@ Ruxsat va tekshiruv REST (`stroke/`) bilan bir xil.
 | `media_mode` | `open_mic, open_camera` |
 | `error` | `detail`; faqat yuboruvchiga |
 
+## Yopilish (2026-12-22)
+
+O'quvchi guruhdan chiqarilsa yoki darsdan chetlatilsa ochiq ulanish `4403` bilan yopiladi. Qayta ulanmang.
+
 ## Bog'liq hujjatlar
 
 - [Doska REST hujjatlari](../api/board/README.md)

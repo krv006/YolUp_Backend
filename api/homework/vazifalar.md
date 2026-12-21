@@ -32,6 +32,12 @@ Javob maydonlari: `id, status, published, announce_in_chat, allow_late, ai_check
 
 AI taklif qilgan bahoni o'qituvchi tasdiqlaydi (faqat test savollaridan iborat vazifa o'zi tasdiqlanadi). Baholash faqat **5 ballik** yoki **bahosiz**.
 
+## Sonlar qoidasi (2026-12-22)
+
+`submitted_count` va `graded_count` faqat vazifa berilgan **hozirgi** o'quvchilarni sanaydi, har biri bir marta: guruhdan chiqqan o'quvchi kirmaydi, son `students_count` dan oshmaydi. O'rtacha ball har o'quvchining **oxirgi** topshirig'idan olinadi.
+
+Muddat o'zgarsa muddat eslatmalari yangi vaqt bo'yicha qaytadan yuboriladi. Qayta topshirishi kutilayotgan o'quvchi ham "topshirmagan" hisoblanadi va eslatma oladi.
+
 ## Xatolar
 
 | HTTP | Qachon |

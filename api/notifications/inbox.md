@@ -45,6 +45,19 @@ Qo'shimcha turlar (2026-12-18):
 
 `description` HTML bo'lishi mumkin.
 
+Yangi turlar (2026-12-22):
+
+| `kind` | Kimga | `title` | `link_type` / `link_id` |
+|---|---|---|---|
+| `lesson.rescheduled` | o'quvchilar va tasdiqlangan ota-onalar | Dars vaqti o'zgardi | `lesson` / dars id (kategoriya `lesson_reminder`) |
+| `exam_rescheduled` | guruh o'quvchilari | Imtihon vaqti o'zgardi | `exam` / imtihon id |
+| `exam_cancelled` | guruh o'quvchilari | Imtihon bekor qilindi | - |
+| `course_deleted` | a'zolar va tasdiqlangan ota-onalar | Guruh yopildi | - (`data.course_id`) |
+
+Havolasiz bildirishnoma bosilganda sahifa ochilmaydi. Hamma tur endi o'z sarlavhasi bilan keladi: `title` ni ilovada qo'lda yozmang.
+
+Email bildirishnoma (`notify_email`) faqat **tasdiqlangan** manzilga yuboriladi. `email_verified: false` bo'lsa sozlama yonida emailni tasdiqlash taklifini ko'rsating.
+
 ## Foydalanuvchi sozlamalari
 
 Foydalanuvchi sozlamalari `me` orqali: `notify_messages, notify_email, notify_child_absent, notify_child_new_device, notify_homework_due, muted_kinds` ([profil](../auth/profil.md)).

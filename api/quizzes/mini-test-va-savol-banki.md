@@ -9,6 +9,8 @@ Mavjud natija yoki bankdan tez test yig'ish.
 | POST | `/api/v1/quizzes/ai-generate/mini/` | `quiz.create` + xizmat | `{quiz_id, wrong_question_ids}` (1-30 ta) -> `202` |
 | POST | `/api/v1/quizzes/ai-generate/bank/` | `quiz.create` + xizmat | `{topic, count?, course?, title?}` -> `201` |
 
+Mini test guruhga biriktirilmagan o'z testingizdan ham yaratiladi (2026-12-22).
+
 ## Test yaratish xizmati
 
 **Test yaratish xizmati:** `POST` bilan test yaratadigan endpointlar (qo'lda, import, AI, nusxa berish) `quiz.create` dan tashqari yoqilgan xizmatni ham talab qiladi (`me.can_create_tests`). Quyida bu "+ xizmat" deb belgilangan. Yoqilmagan bo'lsa `403 permission_denied`.

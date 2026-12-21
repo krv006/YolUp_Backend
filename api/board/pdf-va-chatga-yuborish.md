@@ -9,6 +9,8 @@ Dars davomida doskani yuklab olish yoki guruh chatiga yuborish.
 | GET | `/api/v1/board/<lesson_id>/pdf/` | `room.token` | PDF |
 | POST | `/api/v1/board/<lesson_id>/send-to-chat/` | `room.moderate` | `201 {message_id}` |
 
+PDF doskaning oxirgi holatini ko'rsatadi: doska o'zgargan bo'lsa fayl qayta yasaladi. Materiallardagi doska fayli ham shunday (2026-12-22).
+
 ## Xatolar
 
 | HTTP | Qachon |

@@ -12,6 +12,8 @@ Admin panel shartnomasi: maydonlar camelCase, URL oxirida `/` yo'q ([umumiy qoid
 
 ## Maydonlar
 
+`subject` 100 belgigacha, ism va familiya har biri 150 belgigacha; uzunroq bo'lsa `400` (2026-12-22).
+
 `smsSent`: `true` — SMS yuborildi; `false` — akkaunt yaratildi, lekin SMS ketmadi (parol boshqa joyda ko'rinmaydi, adminga ogohlantirish ko'rsating); `null` — SMS so'ralmagan.
 
 `credentials` (2026-12-06): `smsSent` `true` bo'lmasa — `{username, password}`, aks holda `null`. Parol faqat shu javobda va bir marta keladi (saqlanmaydi, log'ga yozilmaydi, javob `Cache-Control: no-store`). Oynani yopmasdan ko'rsating va nusxalash tugmasini bering. Birinchi kirishda o'qituvchidan parolni almashtirish so'raladi.

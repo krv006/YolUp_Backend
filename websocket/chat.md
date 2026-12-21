@@ -40,6 +40,8 @@ Manzil: `wss://<API_DOMENI>/ws/chat/<room_id>/?token=<access>`. Yo'nalish: ikki 
 
 Ba'zi o'zgarishlar ikki shaklda keladi (masalan `message_updated` va `message_edited`, `reaction` va `message_reaction`). Mijozda bittasini ishlating yoki takror qo'llashga chidamli qiling.
 
+Yozish huquqi yo'q a'zoning `typing` hodisasi boshqalarga yuborilmaydi (2026-12-22). Yozish maydoni yopiq bo'lsa uni yubormang.
+
 ## Bog'liq hujjatlar
 
 - [Chat REST hujjatlari](../api/chat/README.md)

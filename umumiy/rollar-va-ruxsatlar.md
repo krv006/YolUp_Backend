@@ -15,6 +15,17 @@ Rollar: `student`, `teacher`, `parent`, `admin`, `super_admin`. Ro'yxatdan o'tis
 
 Ota-ona faqat bog'lanishi **tasdiqlangan** farzandining ma'lumotlarini ko'radi.
 
+## Telefon va taklif kodini kim ko'radi (2026-12-22)
+
+Foydalanuvchi obyektidagi `phone` va `invite_code` maydonlari doim keladi, lekin qiymati faqat quyidagilarga qaytadi, qolganlarga `null`:
+
+- foydalanuvchining o'zi;
+- administrator;
+- uning guruhi o'qituvchisi;
+- tasdiqlangan bog'lanishdagi ota-ona va farzand.
+
+Guruhdoshlar, katalogdagi o'qituvchi, qidiruv natijasi, taklif qilingan lekin hali qo'shilmagan o'quvchi va kutilayotgan bog'lanishda `null`. Ilova `null` bo'lsa telefon qatori va qo'ng'iroq tugmasini yashirsin.
+
 ## Bog'liq hujjatlar
 
 - [Umumiy shartnoma indeksi](README.md)

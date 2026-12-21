@@ -18,7 +18,7 @@ Qatnashchi qo'l ko'taradi, xona egasi ruxsat beradi yoki rad etadi.
 |---|---|
 | 400 | Xona hozir jonli emas |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
-| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Xonaga kirish huquqi yo'q; boshqarish faqat xona egasiga |
+| 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Xonaga kirish huquqi yo'q; boshqarish faqat xona egasiga; taklif bilan kiriladigan xonada so'rovi hali tasdiqlanmagan |
 | 404 | Xona topilmadi yoki a'zo qo'l ko'tarmagan |
 
 ## Bog'liq hujjatlar

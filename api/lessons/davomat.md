@@ -12,6 +12,10 @@ O'quvchi faqat guruhga **qabul qilingandan keyin** o'tgan darslar bo'yicha hisob
 - Eski yozilganlar uchun qabul vaqti sifatida yozilish sanasi olinadi.
 - Shu qoida HAMMA davomat ko'rsatkichida bir xil: o'qituvchi dashboardi va tahlili (`GET /analytics/me/`, `GET /dashboard/teacher/`), o'quvchining o'z tahlili (`lessons_attended`, `lessons_missed`, `attendance_rate_month`) va ota-ona uchun farzand tahlili (`GET /analytics/child/<id>/summary/`, `/analytics/children/summary/`). Bir o'quvchi uchun turli ekranlarda raqam farq qilmaydi.
 
+### Xulosadagi `lesson_count` (2026-12-22)
+
+`GET /courses/<id>/attendance/summary/` da har o'quvchi qatorida ham `lesson_count` bor: shu o'quvchiga tegishli tugagan darslar soni. "8/10 dars" kabi yozuvda maxraj sifatida shuni oling, yuqoridagi umumiy `lesson_count` ni emas.
+
 ## Endpointlar
 
 | Method | Yo'l | Kim | So'rov va javob |

@@ -11,6 +11,7 @@ O'quvchi fayl, matn yoki savollarga javob yuboradi.
 ## Qoidalar
 
 - **Vazifa bir marta topshiriladi.** Yangi topshiriq faqat o'qituvchi qayta topshirishni so'raganda (oxirgi topshiriq `resubmit_requested`) yoki oldingisi texnik xato (`error`) bilan tugaganda qabul qilinadi; aks holda 400. Topshirish tugmasini vazifadagi `can_submit` bo'yicha ko'rsating ([vazifalar](vazifalar.md)), qayta topshirish tugmasini topshiriqdagi `can_resubmit` bo'yicha ([maydonlar](topshiriqlar.md)).
+- O'qituvchi qayta topshirishni so'ragan bo'lsa, muddat o'tgan bo'lsa ham qabul qilinadi (2026-12-22): `can_submit` ga qarang, `due_at` ni o'zingiz solishtirmang.
 - Topshirish chegarasi: bitta vazifaga soatiga 5 marta, jami soatiga 20 marta.
 - Audio fayl faqat `speaking` ko'nikmasidagi vazifada qabul qilinadi. HEIC rasm JPEG ga o'giriladi.
 - `answers[].answer`: test savolida variant indeksi (yoki indekslar massivi), ochiq savolda matn (10000 belgigacha).

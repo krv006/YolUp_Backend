@@ -19,6 +19,12 @@ O'quvchini yozish va chiqarish, ro'yxat va qidiruv.
 - Kamida 2 belgi. Tartib: login aniq mos kelgan birinchi, keyin ism bo'yicha topilganlar, keyin qolgan login mosliklari.
 - `enroll_status`: o'quvchining shu guruhdagi holati (`approved`, `pending`, ...) yoki `null`.
 
+## Guruhdan chiqarilganda (2026-12-22)
+
+O'quvchi shu guruhning jonli darsidan va ovozli xonasidan darhol chiqariladi, doska (`4403`) va chat (`removed`, keyin `4403`) ulanishlari yopiladi. Ilova bunday uzilishda qayta ulanmasin, guruhlar ro'yxatini yangilasin.
+
+Guruhda bo'lmagan qidiruv natijasida `phone` va `invite_code` `null` ([kim ko'radi](../../umumiy/rollar-va-ruxsatlar.md)).
+
 ## Xatolar
 
 | HTTP | Qachon |

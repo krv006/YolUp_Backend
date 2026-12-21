@@ -12,6 +12,8 @@ Topshirishdan oldin izohni saqlab turish.
 
 Izoh 10000 belgigacha saqlanadi.
 
+Qoralama faqat shu guruh o'quvchisiga va unga ko'rinadigan vazifada ochiladi: boshqa guruh o'quvchisiga `403`, e'lon qilinmagan vazifada `404` (2026-12-22).
+
 ## Xatolar
 
 | HTTP | Qachon |

@@ -35,6 +35,11 @@ Har bir testda `is_closed`: muddat (`due_at`) o'tgan va test endi yechilmaydi. O
 
 **Test yaratish xizmati:** `POST` bilan test yaratadigan endpointlar (qo'lda, import, AI, nusxa berish) `quiz.create` dan tashqari yoqilgan xizmatni ham talab qiladi (`me.can_create_tests`). Quyida bu "+ xizmat" deb belgilangan. Yoqilmagan bo'lsa `403 permission_denied`.
 
+## Guruhga xabar va ko'rinish (2026-12-22)
+
+- `opens_at` kelajakda bo'lsa `new_quiz` xabari yaratilganda emas, test **ochilganda** bir marta boradi. O'qituvchi testni oldinroq ochsa xabar o'sha payt ketadi.
+- Imtihonga biriktirilgan test imtihon tugaguncha o'quvchi va ota-onaga ko'rinmaydi (`404`): [imtihonlar](../exams/imtihonlar.md).
+
 ## Xatolar
 
 | HTTP | Qachon |

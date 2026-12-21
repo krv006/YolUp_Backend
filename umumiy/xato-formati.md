@@ -53,6 +53,12 @@ Filtr yoki so'rov parametridagi noto'g'ri id (masalan `?course=abc`) ham `400 in
 
 Har bir funksiya faylida shu funksiyaga xos holatlar sanalgan. Maydon tekshiruvi xatolari (`400 invalid`) va chastota cheklovi (`429 throttled`, [cheklovlar](cheklovlar.md)) istalgan endpointda kelishi mumkin.
 
+## Noto'g'ri turdagi qiymat (2026-12-22)
+
+- Matn kutilgan maydonga obyekt, ro'yxat yoki `true`/`false` yuborilsa `400`, sabab shu maydon nomi ostida (`details.<maydon>`): "Matn bo'lishi kerak."
+- Mavjud bo'lmagan sana (`2026-13-40`) yoki boshqa ko'rinish: `400`, "Vaqt formati noto'g'ri."
+- JSON tana obyekt (`{}`) bo'lishi shart, ro'yxat yoki matn bo'lsa `400`.
+
 ## Bog'liq hujjatlar
 
 - [Umumiy shartnoma indeksi](README.md)

@@ -9,6 +9,8 @@ O'qituvchi va o'quvchining ko'rsatkichlari.
 | GET | `/api/v1/analytics/me/` | `stats.view_own` | O'z statistikasi |
 | GET | `/api/v1/analytics/me/trends/?period=` | `stats.view_own` | |
 
+Qayta topshirilgan vazifada baho **oxirgi** topshiriqdan, "o'z vaqtida" ko'rsatkichi esa **birinchisidan** olinadi. O'qituvchi davomatida guruhdan chiqqan o'quvchilar sanalmaydi (2026-12-22).
+
 ## Xatolar
 
 | HTTP | Qachon |

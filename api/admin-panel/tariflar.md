@@ -16,7 +16,7 @@ Admin panel shartnomasi: maydonlar camelCase, URL oxirida `/` yo'q ([umumiy qoid
 
 Tarif kalitlari: `start`, `pro`, `business`, `demo`.
 
-Tarif limitlari hisobot va ogohlantirish uchun.
+Tarif limitlari hisobot va ogohlantirish uchun. Limit 1 dan 1000000 gacha butun son yoki `null`, `trialDays` 1 dan 365 gacha (2026-12-22).
 
 ## Xatolar
 

@@ -6,6 +6,10 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-22 | Mobil ilovadan dars yozuvi: MP4 va M4A bo'laklari qabul qilinadi | main | [ochish](changelog/2026-12-22-mobil-dars-yozuvi.md) |
+| 2026-12-22 | Ruxsatlar: telefon raqami kimga ko'rinadi, guruhdan chiqarilganda ulanishlar yopiladi, jonli dars va doska shartlari | main | [ochish](changelog/2026-12-22-ruxsat-qoidalari.md) |
+| 2026-12-22 | Yangi bildirishnomalar: dars va imtihon vaqti o'zgardi, imtihon bekor qilindi, guruh yopildi; test xabari ochilganda | main | [ochish](changelog/2026-12-22-yangi-bildirishnomalar.md) |
+| 2026-12-22 | Hisob va tekshiruvlar: davomat maxraji, vazifa sonlari, test baholash, imtihon testi yashirin, noto'g'ri qiymatga aniq 400 | main | [ochish](changelog/2026-12-22-hisob-va-tekshiruvlar.md) |
 | 2026-12-20 | O'quvchi bosh sahifasi: "Muddati yaqin vazifalar" kartasi va ichidagi ro'yxat bir xil bo'lishi; tanlangan o'quvchilarga berilgan vazifa hamma joyda bir xil | main | [ochish](changelog/2026-12-20-vazifa-karta-va-royxat-bir-xil.md) |
 | 2026-12-20 | Kuzatuvchi: farzandi va o'qituvchisiga chat, darsdan chiqish xabari chegarasi (`focus_alert_after`), real vaqtdagi oxirgi faollik | main | [ochish](changelog/2026-12-20-kuzatuvchi-chati-va-ogohlantirish.md) |
 | 2026-12-20 | Chatda fayl yuborayotganda "Yuklab olishga ruxsat" tanlovi (`allow_download`) | main | [ochish](changelog/2026-12-20-fayl-yuklab-olish-tanlovi.md) |

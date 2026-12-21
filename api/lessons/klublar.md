@@ -19,6 +19,10 @@ O'qituvchi klub ochadi va a'zolarni boshqaradi.
 
 Klub guruh infratuzilmasidan foydalanadi: darslar, davomat, chat va yozuvlar shu guruh endpointlari orqali.
 
+- Kutilayotgan so'rovi bor o'quvchini o'qituvchi qo'shsa u a'zo bo'ladi va `club_added` xabarini oladi.
+- Klub o'chirilsa a'zolik va mashg'ulotlari ham jadval va hisobotlardan ketadi, a'zolarga `course_deleted` xabari boradi (2026-12-22).
+- A'zo chiqarilganda [guruhdagi kabi](guruh-oquvchilari.md) ochiq ulanishlari yopiladi.
+
 ## Xatolar
 
 | HTTP | Qachon |

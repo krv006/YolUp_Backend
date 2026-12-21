@@ -17,6 +17,8 @@ Login yoki ism bo'yicha odam qidirish.
 - Tartib: login aniq mos kelgan odam birinchi, keyin ism bo'yicha topilgan suhbatdoshlar, keyin qolgan login mosliklari (avval boshlanishi, keyin ichida). 20 tagacha.
 - Kimga yozish mumkinligi `can_message` da qaytadi: `write` (darhol yozadi), `request` (avval so'rov), `none` (yozib bo'lmaydi). O'qituvchiga hamma natija `write`; istisno: spam chat va uni bloklagan o'qituvchi.
 
+Natijada `phone` va `invite_code` faqat haqli ko'ruvchiga keladi, qolganlarga `null`: [qoida](../../umumiy/rollar-va-ruxsatlar.md).
+
 ## Xatolar
 
 | HTTP | Qachon |

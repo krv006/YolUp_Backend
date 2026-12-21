@@ -9,6 +9,10 @@ O'qituvchi chizish huquqini beradi va qaytarib oladi.
 | POST | `/api/v1/board/<lesson_id>/grant/` | `room.moderate` | `{student_id}` yoki `{student_ids}` yoki `{mode: all \| none}` |
 | POST | `/api/v1/board/<lesson_id>/revoke/` | `room.moderate` | `{student_id}` |
 
+## Ruxsat qachon tugaydi (2026-12-22)
+
+O'quvchi quyidagilarning hammasi bajarilsa chizadi: ruxsat berilgan, hali guruhda, darsdan chetlatilmagan, dars tugamagan. Dars tugasa yoki o'quvchi guruhdan chiqsa ruxsat o'z-o'zidan ishlamaydi (`403`), `revoke` yuborish shart emas. O'qituvchi dars tugagach ham tahrirlay oladi.
+
 ## Xatolar
 
 | HTTP | Qachon |

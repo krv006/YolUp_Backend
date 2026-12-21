@@ -15,6 +15,12 @@ Xona ro'yxati, yaratish, ko'rish va yopish.
 
 Xona maydonlari: `id, course, created_by, created_by_name, title, access_mode, status, scheduled_at, started_at, ended_at, participant_count, created_at, host_id, host_identity ("user-<id>")`.
 
+## Yopilish (2026-12-22)
+
+- `close` xonadagi hammani darhol chiqaradi: media ulanishi uziladi, ilova xona oynasini yopsin.
+- Rejalashtirilgan, lekin hech kim boshlamagan xona keyinroq o'zi yopiladi va yangi xona ochishga xalaqit bermaydi.
+- Guruhdan chiqarilgan o'quvchi ovozli xonadan ham chiqariladi.
+
 ## Xatolar
 
 | HTTP | Qachon |

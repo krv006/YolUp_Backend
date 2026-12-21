@@ -28,6 +28,8 @@ mobil push):
 - Bitta dars uchun har kuzatuvchiga bir marta. `muted_kinds` ga `focus.alert` qo'shsa yoki `analytics` roziligi o'chiq bo'lsa kelmaydi.
 - `POST /live/focus/` javobidagi `threshold` — kuzatuvchilar tanlagan eng kichik qiymat (kuzatuvchi bo'lmasa 3).
 
+Hodisa faqat dars **jonli** paytida va faqat shu guruh o'quvchisidan hisobga olinadi. Dars tugagach sahifani yopish "darsdan chiqdi" emas, kuzatuvchiga xabar ketmaydi (2026-12-22).
+
 ## Xatolar
 
 | HTTP | Qachon |

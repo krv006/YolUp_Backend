@@ -20,6 +20,8 @@ Murojaat maydonlari: `id, number, category, subject, status, created_at, updated
 
 Biriktirma: PNG, JPG, PDF; son va hajm chegarasi [`help/config/`](../help/sozlamalar.md) da. Admin javobida ovozli xabar ham bo'lishi mumkin (audio mime).
 
+Javob yozilayotganda murojaat yopilib qolsa `400` keladi ("Murojaat yopilgan."): yozishmani qayta so'rang (2026-12-22).
+
 ## Xatolar
 
 | HTTP | Qachon |

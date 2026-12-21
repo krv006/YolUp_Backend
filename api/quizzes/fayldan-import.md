@@ -17,6 +17,10 @@ Import endpointlari avval **preview** (`200`) qaytaradi; `topic` (+ `course` yok
 
 **Test yaratish xizmati:** `POST` bilan test yaratadigan endpointlar (qo'lda, import, AI, nusxa berish) `quiz.create` dan tashqari yoqilgan xizmatni ham talab qiladi (`me.can_create_tests`). Quyida bu "+ xizmat" deb belgilangan. Yoqilmagan bo'lsa `403 permission_denied`.
 
+## Excel'dagi to'g'ri javob ustuni (2026-12-22)
+
+Qabul qilinadi: bitta harf (`B`), bir nechta harf (`A, C`: savol `multiple` bo'ladi) yoki variantning to'liq matni. Boshqa matn bo'lsa savol javobsiz qoladi va `warnings` da ko'rsatiladi: o'qituvchi to'g'ri javobni o'zi belgilasin.
+
 ## Xatolar
 
 | HTTP | Qachon |

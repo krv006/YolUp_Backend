@@ -52,11 +52,15 @@ tanlay olmaydi.
 
 Xabar maydonlari: `id, room, sender, text, file_url, allow_download, created_at, kind, system_key, system_params, message_type, type (text | file | image | voice | homework | system), reply_to, client_message_id, status (sent | delivered | read), edited_at, forwarded_from_name, forwarded_from, file_name, file_type, file_size, page_count, duration, waveform, attachment, attachments, reactions [{emoji, count, reacted}], assignment, my_submission, mentions, mentioned_users, thread_root, comment_count, capabilities {edit, delete, delete_everyone, pin, react, forward}`.
 
+## Vazifa kartasi (2026-12-22)
+
+`{type: "homework"}` bilan faqat e'lon qilingan va **butun guruhga** berilgan vazifa yuboriladi, aks holda `400` (`details.assignment_id`). Kartadagi `submitted_count` hozirgi guruh a'zolari bo'yicha.
+
 ## Xatolar
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Xabar bo'sh yoki juda uzun; fayllar soni, ovoz fayli yoki davomiyligi mos emas; `client_message_id` 64 belgidan uzun; javob xabari topilmadi; mention 20 tadan ko'p; vazifa bu guruhga tegishli emas |
+| 400 | Xabar bo'sh yoki juda uzun; fayllar soni, ovoz fayli yoki davomiyligi mos emas; `client_message_id` 64 belgidan uzun; javob xabari topilmadi; mention 20 tadan ko'p; vazifa bu guruhga tegishli emas; vazifa e'lon qilinmagan yoki faqat ayrim o'quvchilarga berilgan |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Yozish huquqi yo'q; kanalga post faqat o'qituvchidan; shaxsiy chat hali ochiq emas; vazifa kartasini faqat guruh o'qituvchisi yuboradi |
 | 404 | Chat yoki post topilmadi |

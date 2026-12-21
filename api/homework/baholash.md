@@ -23,7 +23,7 @@ O'qituvchi payload'ida `can_review` (bool) keladi. `true` bo'lsa (`pending_revie
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Topshiriq baholanadigan holatda emas; baho 1-5 emas yoki kiritilmagan; `overall_score` 0-100 emas; qayta topshirishga qaytarib bo'lmaydigan holat |
+| 400 | Topshiriq baholanadigan holatda emas; baho 1-5 emas yoki kiritilmagan; `overall_score` 0-100 emas; qayta topshirishga qaytarib bo'lmaydigan holat; o'quvchi keyinroq qayta topshirgan (faqat oxirgi topshiriq qaytariladi) |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Faqat guruh o'qituvchisi |
 | 404 | Topshiriq topilmadi |

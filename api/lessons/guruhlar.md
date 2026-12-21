@@ -17,6 +17,12 @@ Guruh ro'yxati, yaratish, tahrirlash, o'chirish va fanlar.
 
 Guruh maydonlari: `id, teacher, title, subject, subject_label, description, is_active, student_count, my_status, is_language_subject, created_at, lessons_per_week (1-14), monthly_fee, avatar (multipart), kind, payment_day (1-28), payment_reminder_days, unpaid_count, overdue_count`.
 
+> Admin tasdig'i olib tashlangan o'qituvchi bu endpointlarni o'qiy ham olmaydi (`403`, 2026-12-22).
+
+## Guruh o'chirilganda (2026-12-22)
+
+A'zolar va tasdiqlangan ota-onalarga bittadan `course_deleted` xabari boradi (`data: {course_id}`, havolasiz: guruh endi ochilmaydi). Jonli darsi bo'lsa xonasi yopiladi.
+
 ## Xatolar
 
 | HTTP | Qachon |

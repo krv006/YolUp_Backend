@@ -23,6 +23,13 @@ O'quvchi testni boshlaydi, qoralama saqlaydi va javob topshiradi.
 
 O'quvchi uchun `is_closed` maydoni (ro'yxatda ham, test sahifasida ham): `true` bo'lsa "Yechish" va "Davom etish" tugmalari ko'rsatilmaydi, ro'yxatdagi `session_ends_at` esa `null`.
 
+## Baholash qoidalari (2026-12-22)
+
+- `numeric`: xatolik chegarasidagi javob to'g'ri (`2 ± 0.1` da `2.1`).
+- Matnli javobda o'zbekcha apostrofning hamma ko'rinishi bir xil: `o'`, `o‘`, `oʻ`.
+- `ordering`: matni bir xil ikki element o'rin almashsa javob to'g'ri.
+- `start` yoki `attempts` bir vaqtda ikki marta yuborilsa ham bitta seans ochiladi va urinishlar chegarasidan oshmaydi.
+
 ## Xatolar
 
 | HTTP | Qachon |

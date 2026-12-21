@@ -28,6 +28,8 @@ Yangi so'rov (yoki rad etilgandan keyin qayta yuborilgan so'rov) o'quvchiga bild
 
 Taklif kodi (`FK-XXXX`) har o'quvchida alohida va takrorlanmas; o'quvchi profilida (`GET /api/v1/auth/me/`, `invite_code`) keladi, ilovada o'quvchiga ko'rsating.
 
+So'rovni bekor qilib qayta yuborish yangi bildirishnoma bermaydi: o'quvchiga xabar va eslatma birgalikda sutkasiga bir marta boradi. Bog'lanish tasdiqlanguncha farzandning `phone` va `invite_code` si `null` (2026-12-22).
+
 ## Qoida
 
 Ota-ona faqat bog'lanishi **tasdiqlangan** farzandining ma'lumotlarini ko'radi.
