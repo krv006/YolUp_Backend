@@ -12,6 +12,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from apps.accounts.models import User
 from apps.core import audit
+from apps.core.limits import limited_text
 from apps.lessons.models import Course, Enrollment, Lesson, LessonBan
 
 from . import realtime
@@ -40,6 +41,8 @@ def _width(stroke: dict) -> int:
     except (TypeError, ValueError, OverflowError):
         raise ValidationError({'stroke': _("Chiziq qalinligi son bo'lishi kerak.")}) from None
 MAX_CODE_CHARS = 6000
+MAX_TEXT_CHARS = 2000  # matn va formula
+MAX_TITLE_CHARS = 120
 
 
 def _get_lesson(lesson_id) -> Lesson:
@@ -239,12 +242,13 @@ def _validate_stroke(stroke: dict) -> dict:
         text = str(stroke.get('text') or '').replace('\r\n', '\n').rstrip()
         if not text.strip():
             raise ValidationError({'stroke': _("Kod bo'sh.")})
+        limited_text(text, 'stroke', MAX_CODE_CHARS)
         language = str(stroke.get('language') or 'auto').strip().lower()
         if language not in CODE_LANGUAGE_IDS:
             raise ValidationError({'language': _("Noma'lum dasturlash tili.")})
         x, y = _xy(stroke)
         clean = {
-            'type': 'code', 'text': text[:MAX_CODE_CHARS], 'language': language, 'x': x, 'y': y,
+            'type': 'code', 'text': text, 'language': language, 'x': x, 'y': y,
             'size': _text_size(stroke, 20), 'color': str(stroke.get('color', '#1c1e3a'))[:9],
         }
         width = _box_width(stroke, x)
@@ -260,6 +264,7 @@ def _validate_stroke(stroke: dict) -> dict:
         latex = str(stroke.get('latex') or '').strip()
         if not latex:
             raise ValidationError({'stroke': _("Formula bo'sh.")})
+        limited_text(latex, 'stroke', MAX_TEXT_CHARS)
         try:
             x = float(stroke.get('x', 60))
             y = float(stroke.get('y', 60))
@@ -267,7 +272,7 @@ def _validate_stroke(stroke: dict) -> dict:
             raise ValidationError({'stroke': _("Koordinata noto'g'ri.")})
         return {
             'type': 'math',
-            'latex': latex[:2000],
+            'latex': latex,
             'x': round(max(0, min(SHEET_W - 40, x)), 1),
             'y': round(max(0, min(SHEET_H - 20, y)), 1),
             'size': _text_size(stroke),
@@ -278,6 +283,7 @@ def _validate_stroke(stroke: dict) -> dict:
         text = str(stroke.get('text') or '').strip()
         if not text:
             raise ValidationError({'stroke': _("Matn bo'sh.")})
+        limited_text(text, 'stroke', MAX_TEXT_CHARS)
         try:
             x = float(stroke.get('x', 60))
             y = float(stroke.get('y', 60))
@@ -285,7 +291,7 @@ def _validate_stroke(stroke: dict) -> dict:
             raise ValidationError({'stroke': _("Koordinata noto'g'ri.")})
         clean = {
             'type': 'text',
-            'text': text[:2000],
+            'text': text,
             'x': round(max(0, min(SHEET_W - 40, x)), 1),
             'y': round(max(0, min(SHEET_H - 20, y)), 1),
             'size': _text_size(stroke),
@@ -503,7 +509,7 @@ def _clean_title(title) -> str:
         return ''
     if not isinstance(title, str):
         raise ValidationError({'title': _("Matn bo'lishi kerak.")})
-    return title.strip()[:120]
+    return limited_text(title, 'title', MAX_TITLE_CHARS)
 
 
 @transaction.atomic

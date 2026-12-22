@@ -63,7 +63,7 @@ class RegisterView(APIView):
             request=request, require_email=settings.REGISTER_REQUIRES_EMAIL, **serializer.validated_data,
         )
         refresh = sessions.issue_refresh(user, request)
-        services.record_login(user=user, request=request)
+        services.record_login(user=user, request=request, session_id=refresh.get('sid'))
         return Response({
             **RegisterSerializer(user).data,
             'access': str(refresh.access_token),
@@ -108,7 +108,7 @@ class SocialLoginView(APIView):
         if state == 'login' and user.two_factor_enabled:
             return Response(services.two_factor_challenge(user))
         refresh = sessions.issue_refresh(user, request)
-        services.record_login(user=user, request=request)
+        services.record_login(user=user, request=request, session_id=refresh.get('sid'))
         tokens = {'access': str(refresh.access_token), 'refresh': str(refresh)}
         if state == 'created':
             return Response({**RegisterSerializer(user).data, **tokens}, status=status.HTTP_201_CREATED)
@@ -628,7 +628,7 @@ class TwoFactorLoginView(APIView):
             challenge_token=request.data.get('challenge_token') or '', code=request.data.get('code'), request=request,
         )
         refresh = sessions.issue_refresh(user, request)
-        services.record_login(user=user, request=request)
+        services.record_login(user=user, request=request, session_id=refresh.get('sid'))
         return Response({'access': str(refresh.access_token), 'refresh': str(refresh)})
 
 

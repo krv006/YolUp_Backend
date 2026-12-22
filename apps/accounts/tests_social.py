@@ -6,7 +6,7 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from django.test import SimpleTestCase, override_settings
 from rest_framework.exceptions import AuthenticationFailed
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from . import social
 from .models import SocialIdentity, User
@@ -121,6 +121,19 @@ class SocialLoginFlowTests(APITestCase):
         self.assertIn('access', response.json())
         self.assertEqual(User.objects.count(), 1)
         self.assertEqual(first.status_code, 201)
+
+    def test_the_device_is_shown_as_active(self):
+        """Kirish tarixi seans bilan bog'lanadi: aks holda hozir ishlatilayotgan qurilma "faol emas" ko'rinardi."""
+        social_user = [self.post(role='student'), self.post()]
+        registered = self.client.post('/api/v1/auth/register/', {
+            'username': 'royxat', 'password': 'Parol-9753x', 'role': 'student'}, format='json')
+        for response in (*social_user, registered):
+            self.assertIn('access', response.json(), response.content)
+            api = APIClient()
+            api.credentials(HTTP_AUTHORIZATION=f"Bearer {response.json()['access']}")
+            row = api.get('/api/v1/auth/logins/').json()[0]
+            self.assertEqual((row['session_active'], bool(row['session_id'])), (True, True))
+            self.assertTrue(api.get('/api/v1/auth/logins/?group=device').json()[0]['session_active'])
 
     def test_username_collision_gets_suffix(self):
         User.objects.create_user(username='ali', password='x')

@@ -42,6 +42,10 @@ class MaterialTests(TestCase):
         data = {'course': str(self.course.id), 'file': upload(), **extra}
         return self.api(user or self.teacher).post('/api/v1/materials/', data, format='multipart')
 
+    def test_a_long_title_is_refused_not_cut(self):
+        self.assertEqual(self.post(title='x' * 201).status_code, 400)
+        self.assertEqual(self.post(title='x' * 200).status_code, 201)
+
     def post_in_lesson(self, **extra):
         """Dars papkasiga yuklaydi (o'quvchi/ota-ona faqat dars papkasidagi fayllarni ko'radi; "Umumiy" papka faqat o'qituvchiga)."""
         from django.utils import timezone

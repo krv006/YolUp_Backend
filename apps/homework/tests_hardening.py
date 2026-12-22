@@ -277,6 +277,21 @@ class ReviewValidationTests(HomeworkBase):
         seen = self.api(self.student).get(f'/api/v1/homework/submissions/{submission_id}/')
         self.assertEqual(seen.data['overall_score'], 55.0)
 
+    def test_a_long_grade_label_is_refused_not_cut(self):
+        response = self.review(self.pending(), {'overall_score': 80, 'grade': 'x' * 41})
+        self.assertEqual(response.status_code, 400, response.content)
+
+    def test_saving_the_same_review_again_sends_nothing(self):
+        from apps.notifications.models import NotificationRecipient
+
+        submission_id = self.pending()
+        for _attempt in range(2):
+            self.assertEqual(self.review(submission_id, {'overall_score': 80, 'teacher_comment': 'Yaxshi'}).status_code, 200)
+        told = NotificationRecipient.objects.filter(user=self.student, notification__kind='homework_reviewed')
+        self.assertEqual(told.count(), 1)
+        self.review(submission_id, {'overall_score': 80, 'teacher_comment': "Izoh o'zgardi"})
+        self.assertEqual(told.count(), 2)
+
     def test_checking_and_error_submissions_cannot_be_reviewed(self):
         submission_id = self.pending()
         for status in (Submission.Status.CHECKING, Submission.Status.ERROR):

@@ -1596,7 +1596,7 @@ def maybe_start_merge(lesson_id) -> None:
         return
     updated = LessonRecording.objects.filter(
         pk=recording.pk, status=LessonRecording.Status.RECORDING,
-    ).update(status=LessonRecording.Status.MERGING)
+    ).update(status=LessonRecording.Status.MERGING, updated_at=timezone.now())  # `MERGE_STUCK_AFTER` shu paytdan sanaladi
     if not updated:
         return  # allaqachon merge boshlangan/tugagan
     _merge_executor.submit(_run_merge_in_pool, recording.pk)

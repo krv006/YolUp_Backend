@@ -247,3 +247,31 @@ class RecoveryTests(RecordingBase):
             out = StringIO()
             call_command('recover_recordings', '--limit', '5', stdout=out)
         self.assertIn('Birlashtirildi: 1', out.getvalue())  # qolgan bittasi
+
+
+class LongMergeTests(RecordingBase):
+    """Uzun darsni birlashtirish bir necha daqiqa oladi: shu payt yozuv sahifasini ochish ishni "xato" demasin."""
+
+    def merging(self, minutes):
+        self.lesson.status = Lesson.Status.FINISHED
+        self.lesson.save(update_fields=['status'])
+        (self.tmp / 'v.webm').write_bytes(b'v')
+        (self.tmp / 'a.webm').write_bytes(b'a')
+        recording = LessonRecording.objects.create(
+            lesson=self.lesson, status=LessonRecording.Status.MERGING, video_file_name='v.webm', audio_file_name='a.webm',
+            ended_at=timezone.now() - timedelta(minutes=minutes),
+        )
+        LessonRecording.objects.filter(pk=recording.pk).update(updated_at=timezone.now() - timedelta(minutes=minutes))
+        return recording
+
+    def opened(self, recording):
+        response = self.api(self.teacher).get(f'/api/v1/lessons/{self.lesson.id}/recording/')
+        self.assertEqual(response.status_code, 200, response.content)
+        recording.refresh_from_db()
+        return recording.status
+
+    def test_opening_the_page_does_not_fail_a_running_merge(self):
+        self.assertEqual(self.opened(self.merging(10)), LessonRecording.Status.MERGING)
+
+    def test_a_merge_that_died_is_still_reported(self):
+        self.assertEqual(self.opened(self.merging(25)), LessonRecording.Status.FAILED)

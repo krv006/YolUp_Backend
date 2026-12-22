@@ -12,6 +12,7 @@ from django.core.management import call_command
 from django.test import override_settings
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.notifications.models import Notification
 
 from . import tc_client
@@ -378,6 +379,32 @@ class AiQuizJobTests(QuizTestBase):
         job = AiQuizJob.objects.get(pk=job_id)
         self.assertEqual(job.status, 'failed')
         self.assertIn('Vaqt tugadi', job.error)
+
+    def test_a_busy_or_restarting_service_does_not_kill_the_job(self):
+        """429 (navbat to'la) yoki qayta ishga tushayotganda proksi bergan HTML — vaqtinchalik: ish keyingi siklda davom etadi."""
+        html = reply(200, {})
+        html.json = lambda: json.loads('<html>')
+        for broken in (reply(429, {'detail': 'busy'}), html, reply(200, {'kutilmagan': 1})):
+            job_id = self.start().json()['id']
+            tc_client._state['token'] = 'tok'
+            with patch('apps.quizzes.tc_client.requests.request', return_value=broken):
+                self.sync()
+            job = AiQuizJob.objects.get(pk=job_id)
+            self.assertEqual((job.status, job.error), ('queued', ''))
+            job.delete()
+
+    @override_settings(OPENAI_API_KEY='sk-test')
+    def test_jobs_waiting_for_one_service_do_not_hold_up_the_other(self):
+        from apps.quizzes import ai_jobs
+
+        owner = User.objects.create_user(username='aq_owner', password='x', role='teacher')
+        for _n in range(6):
+            AiQuizJob.objects.create(teacher=owner, topic='Kutmoqda', standard='sat', question_count=5)
+        plain = AiQuizJob.objects.create(teacher=owner, topic='Oddiy', question_count=5)
+        for url in ('', 'http://tc-api:8000/api/v1'):  # tashqi xizmat o'chirilgan; ishlayapti, lekin band
+            with override_settings(TEST_CREATOR_URL=url), patch.object(ai_jobs, '_advance') as advance:
+                ai_jobs.sync_jobs()
+            self.assertIn(plain, [call.args[0] for call in advance.call_args_list], url)
 
     def test_empty_export_fails_with_helpful_message(self):
         self.fake.export = json.dumps({'title': 'x', 'questions': []}).encode()

@@ -190,8 +190,8 @@ class SafetyTests(ExportBase):
         rows = export._rows({'questions': [{'type': 'text', 'text': '=1+1', 'order': 0, 'accepted_answers': ['@x']}],
                              'groups': []}, 'teacher')
         self.assertEqual(rows[1][2], '=1+1')  # xom qator o'zgarmaydi...
-        self.assertEqual(export._safe_cell(rows[1][2]), "'=1+1")  # ...Excel/CSV ga yozishda esa neytrallanadi
-        self.assertEqual(export._safe_cell('oddiy'), 'oddiy')
+        self.assertEqual(export.safe_cell(rows[1][2]), "'=1+1")  # ...Excel/CSV ga yozishda esa neytrallanadi
+        self.assertEqual(export.safe_cell('oddiy'), 'oddiy')
 
     def test_the_plain_json_is_valid(self):
         payload = json.loads(self.get('json', 'student').content)

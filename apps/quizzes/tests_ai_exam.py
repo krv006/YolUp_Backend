@@ -145,6 +145,10 @@ class LlmClientTests(SimpleTestCase):
         self.assertEqual(kwargs['headers']['Authorization'], 'Bearer sk-test')
         self.assertEqual([m['role'] for m in kwargs['json']['messages']], ['system', 'user'])
 
+    def test_symbols_the_database_refuses_are_removed(self):
+        data, _ = self.call(completion('{"a": ["x\\u0000y\\ud83d"]}'))
+        self.assertEqual(data, {'a': ['xy']})
+
     def test_markdown_fences_are_stripped(self):
         data, _ = self.call(completion('```json\n{"a": 2}\n```'))
         self.assertEqual(data, {'a': 2})

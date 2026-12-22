@@ -234,6 +234,8 @@ class TwoFactorTests(SmsTestCase):
         self.assertEqual(ok.status_code, 200, ok.content)
         tokens = ok.json()
         authed = APIClient()
+        authed.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        self.assertTrue(authed.get('/api/v1/auth/logins/').json()[0]['session_active'])
         authed.credentials(HTTP_AUTHORIZATION=f'Bearer {tokens["access"]}')
         self.assertEqual(authed.get('/api/v1/auth/me/').status_code, 200)
         self.assertEqual(UserSession.objects.filter(user=self.user).count(), 1)

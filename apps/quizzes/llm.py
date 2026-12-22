@@ -17,6 +17,8 @@ from decimal import Decimal
 import requests
 from django.conf import settings
 
+from apps.core.text import map_text, xml_safe
+
 from . import ai_usage
 from .tc_client import TestCreatorError
 
@@ -218,6 +220,7 @@ def chat_json(system: str, user: str, *, max_tokens: int = 0, images: tuple = ()
             data = json.loads(_strip_fences(text))
             if not isinstance(data, dict):
                 raise ValueError('JSON object expected')
+            data = map_text(data, xml_safe)  # NUL yoki yarim emoji bazaga yozilmaydi
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             last = str(exc)
             if (body.get('choices') or [{}])[0].get('finish_reason') == 'length':

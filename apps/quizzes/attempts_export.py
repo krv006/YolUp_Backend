@@ -4,6 +4,10 @@ import io
 
 from django.utils import timezone
 
+from apps.core.text import map_text, xml_safe
+
+from .export import safe_cell
+
 FORMATS = {
     'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'csv': 'text/csv; charset=utf-8',
@@ -50,11 +54,12 @@ def build_attempts_export(quiz, attempts, fmt: str) -> tuple:
     if fmt not in FORMATS:
         raise ValueError(f"Format qo'llab-quvvatlanmaydi: {fmt}. Mumkin: {', '.join(FORMATS)}.")
     header, rows, questions = _attempt_rows(quiz, attempts)
+    rows = map_text(rows, xml_safe)
     if fmt == 'csv':
         buffer = io.StringIO()
         writer = csv.writer(buffer)
         writer.writerow(header)
-        writer.writerows(rows)
+        writer.writerows([safe_cell(cell) for cell in row] for row in rows)
         return buffer.getvalue().encode('utf-8-sig'), FORMATS['csv']  # BOM — Excel o'zbekcha harflarni to'g'ri ochadi
 
     import openpyxl
@@ -67,7 +72,7 @@ def build_attempts_export(quiz, attempts, fmt: str) -> tuple:
     for cell in sheet[1]:
         cell.font = Font(bold=True)
     for row in rows:
-        sheet.append(row)
+        sheet.append([safe_cell(cell, starts=('=',)) for cell in row])
     for column, width in zip('ABCDEFGH', (5, 28, 18, 9, 17, 8, 14, 8)):
         sheet.column_dimensions[column].width = width
     sheet.freeze_panes = 'C2'
@@ -76,7 +81,7 @@ def build_attempts_export(quiz, attempts, fmt: str) -> tuple:
     for cell in legend[1]:
         cell.font = Font(bold=True)
     for index, question in enumerate(questions, 1):
-        legend.append([f'S{index}', question.text, question.points])
+        legend.append([f'S{index}', safe_cell(xml_safe(question.text), starts=('=',)), question.points])
     legend.column_dimensions['B'].width = 80
     for row in legend.iter_rows(min_row=2):
         row[1].alignment = Alignment(wrap_text=True, vertical='top')

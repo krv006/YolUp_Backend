@@ -222,7 +222,7 @@ class BoardDesignTests(ScheduleBase):
         self.assertEqual(self.api(self.teacher).patch(f'{url}0/', {'title': ''}, format='json').json()['title'], '')
         self.assertEqual(self.api(self.student).patch(f'{url}0/', {'title': 'x'}, format='json').status_code, 403)
         self.assertEqual(self.api(self.teacher).patch(f'{url}0/', {'title': ['x']}, format='json').status_code, 400)
-        self.assertEqual(self.api(self.teacher).post(url, {'title': 'a' * 500}, format='json').json()['title'], 'a' * 120)
+        self.assertEqual(self.api(self.teacher).post(url, {'title': 'a' * 121}, format='json').status_code, 400)  # jim qirqilmaydi
 
     def test_alias_paths_and_pdf_after_the_lesson_ended(self):
         BoardSheet.objects.create(lesson=self.the_lesson, index=0, strokes=[STROKE])

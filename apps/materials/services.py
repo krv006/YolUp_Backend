@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import ParentChildLink, User
+from apps.core.limits import limited_text
 from apps.core.text import clean_text
 from apps.core.uploads import original_file_name
 from apps.lessons import selectors as lesson_selectors
@@ -98,8 +99,9 @@ def upload(*, teacher: User, course_id, file, title: str = '', lesson_id=None) -
             'allowed': ', '.join(sorted(ALLOWED))}})
     if file.size > MAX_SIZE_MB * 1024 * 1024:
         raise ValidationError({'file': _('Fayl %(size).1f MB; chegara %(max)s MB.') % {'size': file.size / 1024 / 1024, 'max': MAX_SIZE_MB}})
+    title = limited_text(title, 'title', 200)
     return Material.objects.create(
-        course=course, lesson=lesson, uploaded_by=teacher, title=(title or Path(name).stem).strip()[:200], file=file,
+        course=course, lesson=lesson, uploaded_by=teacher, title=title or Path(name).stem.strip()[:200], file=file,
         original_name=name[:255], size=file.size, kind=kind_of(name),
     )
 

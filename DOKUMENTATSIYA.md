@@ -6873,3 +6873,18 @@ Yozuv yig'uvchi faqat brauzer yuboradigan WebM'ni tanir edi, shuning uchun telef
 | Testlar | `PATCH` da savollar yaratishdagi kabi to'liq tekshiriladi; avtomatik nom band bo'lsa raqam qo'shiladi |
 | Imtihon | guruh o'rtachasi hozirgi a'zolar bo'yicha; qo'lda baholash qatorni qulflaydi |
 | Admin panel | tarif, obuna va test yaratish ruxsati o'zgarishi audit jurnaliga yoziladi; javob va e'lon 5000 belgigacha |
+
+## 2026-12-23 — Emulator sinovi va qo'shimcha audit
+
+Android ilova (0.1.6) emulatorda shu backend va haqiqiy LiveKit serveri bilan sinaldi; ilgari to'liq o'qilmagan fayllar o'qildi.
+
+| Modul | Endi |
+|---|---|
+| Matn | yarim emoji (`\ud83d`) JSON va WebSocket kirishida olib tashlanadi, ilgari chat xabari `500` berardi (`core/text.py`: `drop_half_emoji`, `map_text`) |
+| Eksport | xlsx/docx ga yozishdan oldin `xml_safe` (boshqaruv belgilari); natijalar jadvalida `safe_cell` matnni formulaga aylantirmaydi |
+| Qiymatlar | doska matni, bank testi nomi, AI `exam_name`, qoralama va shikoyat izohi, `recording_title`, baho yozuvi, sertifikat sababi, material va imtihon shabloni bandi nomi qirqilmaydi, `400` qaytadi |
+| Dars yozuvi | `recording_info` ishlayotgan birlashtirishni `failed` qilmaydi, faqat `MERGE_STUCK_AFTER` (20 daqiqa) dan keyin |
+| AI test | `tc_client`: 408/425/429 va buzuq javob vaqtinchalik xato, ish `queued` da qoladi; ikki xizmat navbati alohida (`sync_jobs`), biri band bo'lsa ikkinchisini to'smaydi; model javobi bazaga yozishdan oldin tozalanadi |
+| Bildirishnoma | natija, o'qituvchi yoki sertifikat tasdig'i o'zgarmasdan qayta saqlansa xabar takrorlanmaydi |
+| Kirish tarixi | Google/Apple, 2FA va ro'yxatdan o'tishda ham `session_id` yoziladi, qurilma "faol emas" ko'rinmaydi |
+| Telefon | SMS yuborib bo'lmaydigan qisqa raqam `400` (ilgari `502`) |

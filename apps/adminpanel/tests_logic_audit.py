@@ -21,6 +21,10 @@ class AttendanceTests(APITestCase):
     def setUp(self):
         now = timezone.now()
         self.teacher = User.objects.create_user('ad_t', password='x', role=User.Role.TEACHER, is_approved=True)
+        # sinov davri darsdan oldin boshlangan: aks holda yarim tundan keyingi 50 daqiqada (dars "kecha") test yiqilardi
+        User.objects.filter(pk=self.teacher.pk).update(date_joined=now - timedelta(days=5))
+        self.teacher.refresh_from_db()
+        services.ensure_subscription(self.teacher)
         stays, gone = (User.objects.create_user(name, password='x', role=User.Role.STUDENT) for name in ('ad_1', 'ad_2'))
         course = Course.objects.create(teacher=self.teacher, title='K')
         Enrollment.objects.create(

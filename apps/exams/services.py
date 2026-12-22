@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import User
+from apps.core.limits import limited_text
 from apps.quizzes import ai_usage, grading, ielts_writing, llm
 from apps.quizzes.models import Question, Quiz
 
@@ -61,7 +62,7 @@ def normalize_items(items) -> list:
         if key in seen:
             raise _items_error(_("Kalit takrorlangan: %(key)s.") % {'key': key})
         seen.add(key)
-        title = str(raw.get('title') or '').strip()[:200]
+        title = limited_text(raw.get('title'), 'items', 200)
         if not title:
             raise _items_error(_("%(n)s-elementning nomi bo'sh.") % {'n': index})
         try:
@@ -82,7 +83,7 @@ def normalize_items(items) -> list:
             raise _items_error(_("%(n)s-element og'irligi 0 dan katta, 100 dan oshmasligi kerak.") % {'n': index})
         item = {
             'type': kind, 'key': key, 'title': title, 'minutes': minutes,
-            'group': str(raw.get('group') or '')[:50],
+            'group': limited_text(raw.get('group'), 'items', 50),
             'manual': bool(raw.get('manual')) or kind == Kind.OFFLINE,
             'weight': weight,
         }
