@@ -44,7 +44,8 @@ python manage.py compilemessages                                      # gettext 
 - Linter/formatter sozlanmagan.
 - Lokal `.venv` da `ModuleNotFoundError` (masalan `apps.accounts.tests_email_check` da `dns`) chiqsa, venv `requirements.txt` dan orqada qolgan: `pip install` ni qayta yuriting.
 - `DJANGO_SETTINGS_MODULE=root.settings.stagetest` — `DEBUG=False` + manifest static bilan lokal diagnostika.
-- `Makefile` target'lari (`make up/migrate/fake/shell/...`) lokal dev uchun emas: hammasi `docker-compose.prod.yml` stack'ida ishlaydi.
+- `Makefile` target'lari (`make up/migrate/fake/shell/...`) lokal dev uchun emas: ular production stack'larida (`docker-compose.prod.yml` yoki `deploy/app_server`) ishlaydi. `make reset-db` va `make wipe-data` server ma'lumotini qaytarib bo'lmaydigan qilib o'chiradi.
+- `python scripts/smoke_test.py` — asosiy oqimning tez tekshiruvi (ro'yxatdan o'tish, bog'lanish, dars, davomat). Test bazasida emas, `.env` dagi bazada ishlaydi va `smoke_` bilan boshlanadigan foydalanuvchilarni o'chirib qayta yaratadi: faqat lokal bazada yuriting.
 
 ## Sozlamalar
 
@@ -77,6 +78,10 @@ Katta modullarda qo'shimcha mantiq alohida fayllarda (masalan `lessons/{schedule
 - **Guruhdan chiqarish:** a'zolikni o'chiradigan har qanday yo'l `lessons/services.after_member_removed` ni chaqirsin: jonli dars, ovozli xona, doska va chat ulanishlari shu yerda yopiladi (ruxsat WebSocket'da faqat ulanish paytida tekshiriladi, LiveKit tokeni esa o'zi bekor bo'lmaydi).
 - **Telefon va taklif kodi:** `UserSerializer` ularni `null` qaytaradi. Faqat haqli ko'ruvchi uchun (admin, tasdiqlangan ota-ona/farzand, guruh o'qituvchisi) `ContactUserSerializer` ishlating.
 - **Imtihonga biriktirilgan test** imtihon tugaguncha o'quvchi va ota-onaga ko'rinmaydi. `opens_at` kelajakda bo'lgan test haqidagi xabarni `notify_opened_quizzes` ochilganda bir marta yuboradi (`Quiz.notified_at`).
+- **Imtihon vaqti sinxron:** bo'lim chegaralari saqlanmaydi, `starts_at` va bo'limlar davomiyligidan server soati bo'yicha hisoblanadi (`exams/services.timeline`; bo'limni oldin tugatgan o'quvchi uchun `student_timeline`). Kech kirgan o'quvchi faqat qolgan vaqtni oladi, qayta topshirish yo'q (`ExamAttempt` bitta).
+- **Ovozli xona** (`apps/voice`): guruhda bir vaqtda faqat bitta faol xona bo'ladi (bazadagi cheklov `unique_active_voice_room_per_course`), oxirgi ishtirokchi chiqsa o'zi yopiladi. Xonani faqat o'qituvchi ochadi; taklif qilingan a'zo (`voice/services.invite`) so'rovsiz kiradi.
+- **Kanalda izoh yo'q:** kanalga faqat o'qituvchi post yozadi, `thread_root_id` `400` qaytaradi. Eski izohlar bazada qoladi, lekin ko'rsatilmaydi.
+- **Doskani ochish:** o'quvchi faqat jonli yoki tugagan dars doskasini ochadi (`board/services.not_open_reason`; REST `403`, WebSocket `4409`), o'qituvchi istalgan payt, ota-ona ochmaydi (`403`).
 - **Doska:** o'quvchi faqat ruxsat berilgan, hali guruhda, chetlatilmagan va dars tugamagan bo'lsa chizadi (`board/services.can_draw`); ruxsat yozuvining o'zi yetmaydi. PDF ni `fresh_pdf` orqali oling (doska o'zgargan bo'lsa qayta yasaydi).
 - **Email bildirishnoma** faqat `email_verified` yoki `email_exempt` manzilga ketadi.
 
@@ -102,13 +107,13 @@ Auth: `apps/accounts/authentication.py::SessionJWTAuthentication` — JWT dagi `
 
 ### Real-time
 
-`root/asgi.py`: chat, doska va bildirishnoma consumer'lari `JWTAuthMiddleware` ortida (`?token=<access>`; yopilish kodlari `4401` token yaroqsiz, `4403` a'zo emas). REST va WS bir xil service'ni chaqiradi; broadcast `realtime.py` modullari orqali `transaction.on_commit` dan keyin ketadi. `REDIS_URL` bo'lmasa channel layer va cache xotirada.
+`root/asgi.py`: chat, doska va bildirishnoma consumer'lari `JWTAuthMiddleware` ortida (`?token=<access>`; yopilish kodlari `4401` token yaroqsiz, `4403` a'zo emas, `4409` dars boshlanmagan). REST va WS bir xil service'ni chaqiradi; broadcast `realtime.py` modullari orqali `transaction.on_commit` dan keyin ketadi. `REDIS_URL` bo'lmasa channel layer va cache xotirada.
 
 Bildirishnoma yuborish uchun `apps/notifications/services.py` dagi `send_notification` / `send_event` — WS, web push, FCM va email shu yerdan tarqaladi.
 
 ### Fon ishlari
 
-Celery yo'q. Davriy ishlar — management command'lar, ularni bitta jarayon yurgizadi: `python manage.py run_scheduler` (ro'yxat `apps/core/management/commands/run_scheduler.py` dagi `JOBS`). Yangi davriy buyruqni shu ro'yxatga qo'shmasangiz, productionda hech qachon ishlamaydi. Fayl o'chiradigan vazifalar `OPTIONAL_JOBS` da turadi va faqat `--only` bilan aniq so'ralganda yuradi. Uzoq tashqi ishlar (AI test, uy vazifasi AI, imtihon Writing) `queued → ...` holatli yozuv sifatida saqlanadi va `sync_*` buyruqlari bilan bosqichma-bosqich yuritiladi.
+Celery yo'q. Davriy ishlar — management command'lar, ularni bitta jarayon yurgizadi: `python manage.py run_scheduler` (ro'yxat `apps/core/management/commands/run_scheduler.py` dagi `JOBS`). Yangi davriy buyruqni shu ro'yxatga qo'shmasangiz, productionda hech qachon ishlamaydi. Fayl o'chiradigan vazifalar `OPTIONAL_JOBS` da turadi va faqat `--only` bilan aniq so'ralganda yuradi. `record_resource_sample` ataylab scheduler'da emas: backend konteynerining o'z CPU/RAM holatini o'lchagani uchun shu konteyner ichida yuradi (compose fayllari). Uzoq tashqi ishlar (AI test, uy vazifasi AI, imtihon Writing) `queued → ...` holatli yozuv sifatida saqlanadi va `sync_*` buyruqlari bilan bosqichma-bosqich yuritiladi.
 
 ### AI
 
@@ -126,9 +131,37 @@ O'qituvchi brauzeri (WebM) yoki mobil ilovasi (MP4/M4A) video/audio'ni bo'lak-bo
 
 Ikki variant repoda bor: bitta server (`docker-compose.prod.yml`, `deploy/Caddyfile`) va ikki server (`deploy/app_server/`, `deploy/media_server/`). Ikkinchisida APP serverda `RECORDINGS_LOCAL=0`: yozuv fayllari faqat MEDIA serverda, shuning uchun fayl bilan ishlaydigan kod shu bayroqni hisobga olishi va scheduler vazifalari `--only` / `--skip` bilan bo'linishi kerak. Servis, env yoki scheduler vazifasi o'zgarsa, ikkala variantni tekshiring.
 
+## Xatoga yo'l qo'ymaslik qoidalari
+
+Quyidagilar bu loyihada qayta-qayta chiqqan xato turlari. Har o'zgarishda faqat o'zingiz yozgan joyni emas, shu naqsh takrorlangan boshqa joylarni ham qidiring (`grep`): bitta joyda topilgan xato odatda yana bir necha joyda bor.
+
+**1. Ma'lumot jim yo'qolmasin.** Foydalanuvchi matnini `[:2000]` bilan qirqmang, `except: pass` bilan yutmang, saqlanmagan narsaga `200` qaytarmang. Uzun matn uchun `apps/core/limits.py` dagi `limited_text`, son uchun `clean_int`, sana uchun `check_ahead`, id ro'yxati uchun `clean_uuid_list`: hammasi shu maydon bo'yicha `400` beradi. Qirqish faqat server o'zi yasagan ko'rinish matnida (masalan push matni) mumkin.
+
+**2. So'rovdan kelgan hech narsaga ishonmang.** Har maydon noto'g'ri turda (son, ro'yxat, obyekt, `null`, `true`), bo'sh, juda katta yoki kalendar chetida (`0001-01-01`, `9999-12-31`) kelishi mumkin. Javob `4xx` bo'lsin, `500` hech qachon emas.
+- `partial=True` ichki serializerlarga ham o'tadi va ularning majburiy maydon/standart qiymatlarini o'chiradi: ichki ro'yxat to'liq almashtirilsa `quizzes/serializers.py` dagi `StrictNested` dan foydalaning.
+- Bazada yozuv bor, diskda fayl yo'q bo'lishi mumkin: faylni `apps/core/uploads.py` dagi `open_stored` bilan oching (`404`), `FileField` bo'shligini `.path` dan oldin tekshiring. Fayl nomi uchun `original_file_name`.
+- Yangi endpointga noto'g'ri so'rovlar testi yozing (`apps/core/tests_odd_requests.py`, `tests_input_types.py` namuna).
+
+**3. Bitta hisobning bitta manbasi bo'lsin.** Statistika, foiz, son yoki nomni yangi joyda qaytadan yozmang, borini chaqiring. Yangi hisobda javob bering: guruhdan chiqqanlar kiradimi, vazifa/test berilmagan o'quvchi kiradimi, tasdiqlanmagan AI bahosi kiradimi, maxraj nol bo'lsa nima bo'ladi. Ro'yxat kartasi va tafsilot sahifasi bir xil son ko'rsatishi shart. Test nomi faqat `quizzes/selectors.names_in_course` dan, avtomatik nom `free_name` dan olinadi.
+
+**4. Vaqtni haqiqiy holatdan hisoblang.** Matnga sozlamadagi oraliqni ("15 daqiqadan keyin") emas, haqiqatan qolgan vaqtni yozing (`core/text.time_left`). Dars boshlanishi `Lesson.began_at` (so'rovda `selectors.began_at_expr`), `live_started_at` emas: u o'qituvchi har qayta kirganda yangilanadi. Tugagan ishning hisoblagichi (topshirilgan vazifa, yakunlangan dars) o'sishda davom etmasin.
+
+**5. Bildirishnomada uch savol: kimga, qachon, necha marta.** Hodisadan ta'sirlanadigan hamma rolni (o'quvchi, ota-ona, o'qituvchi, admin) sanab chiqing. Qayta bosish, qayta kirish yoki buyruqning qayta yurishi ikkinchi xabar yubormasin: holatni bazada belgilang va solishtirishni oxirgi yozuv bilan emas, butun tarix bilan qiling (`accounts/services._device_seen` namuna). Yuborish `transaction.on_commit` dan keyin.
+
+**6. Ruxsat va holat hamma eshikda tekshirilsin.** Qoida REST, WebSocket, LiveKit tokeni, fayl manzili va batch'da bir xil bo'lsin: bittasida unutilsa, o'quvchi boshlanmagan darsga yoki yopiq faylga o'sha yo'ldan kiradi. Holatlarni (`scheduled`, `live`, `finished`, `cancelled`; qoralama, yopilgan) birma-bir ko'rib chiqing.
+
+**7. Parallel so'rov va o'chirish.** O'qib-keyin-yozadigan joyda qatorni qulflang ("Tranzaksiya va tuzoqlar" bo'limi). O'chirishdan oldin nima yo'qolishini tekshiring: tarix, davomat va a'zolik izi saqlansin. Pul, tarif, ruxsat va o'chirish amallari `audit.record` ga yozilsin.
+
+**8. Tugatishdan oldin.**
+- Avval yiqiladigan test yozing va yiqilganini ko'ring, keyin tuzating.
+- Har bir rol bilan tekshiring: o'quvchi, o'qituvchi, ota-ona, begona o'qituvchi, admin.
+- To'liq to'plamni yuriting; tranzaksiya yoki so'rov o'zgarsa Postgresda ham.
+- Yangi `_("...")` matnining ru/en tarjimasini qo'shing (`apps/core/tests_translations.py` tekshiradi). Tarjimadan oldin matn chiqadigan kodni o'qing: "o'chirish" ham mikrofonni, ham yozuvni o'chirish bo'lishi mumkin.
+- Tekshirilmagan narsani "ishlaydi" demang: nima tekshirilgani va nima tekshirilmaganini alohida ayting.
+
 ## Tarjima
 
-Manba til — o'zbekcha: foydalanuvchiga ko'rinadigan matnlar `gettext_lazy as _` bilan o'raladi, tarjimalar `locale/{ru,en}/LC_MESSAGES/django.po` da (`Accept-Language` orqali tanlanadi). `.mo` fayllar gitda yo'q.
+Atamalar: o'qituvchi = преподаватель / teacher, o'quvchi = учащийся / student, topshiriq (o'quvchi topshirgan ish) = работа / submission, vazifa = задание / homework yoki assignment. Manba til — o'zbekcha: foydalanuvchiga ko'rinadigan matnlar `gettext_lazy as _` bilan o'raladi, tarjimalar `locale/{ru,en}/LC_MESSAGES/django.po` da (`Accept-Language` orqali tanlanadi). `.mo` fayllar gitda yo'q.
 
 ## Hujjatlar
 
