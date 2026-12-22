@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, Throttled, ValidationError
 
 from apps.core import audit, email_check
+from apps.core.limits import limited_text
 from apps.core.text import clean_text
 
 from .models import Consent, ParentChildLink, SocialIdentity, TeacherCertificate, User
@@ -168,8 +169,9 @@ def get_teacher(*, teacher_id) -> User:
 def approve_teacher(*, admin: User, teacher_id, request=None) -> User:
     """Admin tomonidan tasdiqlash — shundan keyin o'qituvchiga hamma narsa ochiladi."""
     teacher = get_teacher(teacher_id=teacher_id)
+    if not User.objects.filter(pk=teacher.pk, is_approved=False).update(is_approved=True):
+        return teacher  # allaqachon tasdiqlangan: tugma qayta bosilganda xabar takrorlanmaydi
     teacher.is_approved = True
-    teacher.save(update_fields=['is_approved'])
     audit.record(action='teacher.approve', actor=admin, target=teacher, request=request)
     transaction.on_commit(lambda: _notify_teacher_approved(teacher, request=request))
     return teacher
@@ -538,11 +540,15 @@ TWO_FACTOR_CHALLENGE_TTL = 600  # 2FA challenge muddati kod muddatidan (5 daqiqa
 
 
 def _clean_phone_input(phone) -> str:
+    from apps.core.sms import normalize_phone
+
     from .serializers import clean_phone
 
     value = clean_phone(phone)
     if not value:
         raise ValidationError({'phone': _('Telefon raqamini kiriting.')})
+    if not normalize_phone(value):  # SMS yuborib bo'lmaydigan uzunlik: provayder xatosi (502) emas, foydalanuvchi xatosi
+        raise ValidationError({'phone': _("Telefon raqami noto'g'ri (masalan +998901234567).")})
     return value
 
 
@@ -1502,14 +1508,16 @@ def upload_certificate(*, teacher: User, file, title: str = '', issuer: str = ''
 def review_certificate(*, admin: User, certificate_id, verify: bool, reason: str = '', request=None) -> TeacherCertificate:
     """Admin sertifikatni tasdiqlaydi yoki rad etadi (sabab bilan); egasiga bildirishnoma boradi."""
     try:
-        certificate = TeacherCertificate.objects.select_related('teacher').get(pk=certificate_id)
+        certificate = TeacherCertificate.objects.select_for_update(of=('self',)).select_related('teacher').get(pk=certificate_id)
     except (TeacherCertificate.DoesNotExist, ValueError, TypeError):
         raise NotFound(_('Sertifikat topilmadi.'))
-    reason = clean_text(reason, 'reason')
+    reason = limited_text(reason, 'reason', 1000)
     if not verify and not reason:
         raise ValidationError({'reason': _('Rad etish sababini yozing.')})
-    certificate.status = TeacherCertificate.Status.VERIFIED if verify else TeacherCertificate.Status.REJECTED
-    certificate.reject_reason = '' if verify else reason[:1000]
+    decision = (TeacherCertificate.Status.VERIFIED if verify else TeacherCertificate.Status.REJECTED, '' if verify else reason)
+    if decision == (certificate.status, certificate.reject_reason):
+        return certificate  # shu qaror allaqachon berilgan: xabar takrorlanmaydi
+    certificate.status, certificate.reject_reason = decision
     certificate.verified_at = timezone.now() if verify else None
     certificate.reviewed_by = admin
     certificate.save(update_fields=['status', 'reject_reason', 'verified_at', 'reviewed_by', 'updated_at'])

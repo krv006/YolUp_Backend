@@ -1,11 +1,39 @@
 """Kirish ma'lumotlari yordamchilari: matn va vaqt."""
 import math
+import re
 from datetime import datetime
 
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
+
+
+# Juftsiz surrogat: mijoz matnni emoji o'rtasidan kesgan (`text.slice(0, 100)`). UTF-8 ga o'girilmaydi, bazaga yozishda 500 berardi
+_HALF_EMOJI = re.compile('[\ud800-\udfff]')
+# XML (Word, Excel) qabul qilmaydigan ko'rinmas belgilar: ko'pincha Word yoki PDF'dan nusxa ko'chirilganda keladi
+_NOT_IN_XML = re.compile('[\x00-\x08\x0e-\x1f\ud800-\udfff\ufffe\uffff]')
+_PAGE_BREAKS = re.compile('[\x0b\x0c]')
+
+
+def map_text(value, change):
+    """Lug'at va ro'yxatlar ichidagi hamma matnga `change` ni qo'llaydi."""
+    if isinstance(value, str):
+        return change(value)
+    if isinstance(value, dict):
+        return {map_text(key, change): map_text(item, change) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [map_text(item, change) for item in value]
+    return value
+
+
+def drop_half_emoji(text: str) -> str:
+    return _HALF_EMOJI.sub('', text)
+
+
+def xml_safe(text: str) -> str:
+    """Word, Excel va PDF'ga yoziladigan matn: ko'rinmas belgilarsiz."""
+    return _NOT_IN_XML.sub('', _PAGE_BREAKS.sub(' ', text))
 
 
 def clean_text(value, field: str = 'detail') -> str:
@@ -15,7 +43,7 @@ def clean_text(value, field: str = 'detail') -> str:
         return ''
     if isinstance(value, bool) or isinstance(value, (dict, list, tuple, set)):
         raise ValidationError({field: _("Matn bo'lishi kerak.")})
-    return str(value).replace('\x00', '').strip()  # NUL belgisini Postgres matn maydoniga yozmaydi
+    return drop_half_emoji(str(value)).replace('\x00', '').strip()  # NUL belgisini Postgres matn maydoniga yozmaydi
 
 
 def parse_moment(value, field: str = 'detail', *, tz=None):

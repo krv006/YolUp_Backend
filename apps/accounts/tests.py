@@ -292,6 +292,7 @@ class TeacherActivationTests(APITestCase):
             'username': 'approveteacher', 'password': PASSWORD, 'role': 'teacher',
         })
         teacher = User.objects.get(username='approveteacher')
+        User.objects.filter(pk=teacher.pk).update(is_approved=False)  # ro'yxatdan o'tganda True; admin tasdiqni bekor qilgan
         User.objects.create_user(username='admin_approve', password=PASSWORD, role=User.Role.ADMIN)
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {login(self.client, "admin_approve")}')
 

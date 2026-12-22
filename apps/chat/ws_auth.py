@@ -13,6 +13,8 @@ from urllib.parse import parse_qs
 
 from channels.db import database_sync_to_async
 
+from apps.core.text import drop_half_emoji, map_text
+
 
 @database_sync_to_async
 def _user_from_token(raw_token: str):
@@ -114,6 +116,7 @@ class ResilientJsonMixin:
             return
         if not isinstance(content, dict):
             return
+        content = map_text(content, lambda text: drop_half_emoji(text).replace('\x00', ''))  # REST'dagi kabi
         if content.get('type') == 'ping':
             await self.send_json({'type': 'pong', 'ts': content.get('ts')})
             return

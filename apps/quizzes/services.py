@@ -13,6 +13,7 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied, 
 
 from apps.accounts.models import User
 from apps.core import audit
+from apps.core.limits import limited_text
 from apps.core.text import clean_text
 from apps.lessons.models import Course, Enrollment, Lesson
 
@@ -940,7 +941,7 @@ def build_from_bank(*, teacher, topic: str, count: int = 10, course=None, title:
 
     from .models import BankQuestion
 
-    topic = clean_text(topic, 'topic')
+    topic, title = limited_text(topic, 'topic', 200), limited_text(title, 'title', 200)
     if not topic:
         raise ValidationError({'topic': _('Mavzuni yozing.')})
     try:
@@ -956,6 +957,6 @@ def build_from_bank(*, teacher, topic: str, count: int = 10, course=None, title:
         raise ValidationError({'detail': _("Bankda bu mavzuga mos savol topilmadi.")})
     questions = [dict(row.payload) for row in picked if row.payload]
     return create_quiz(
-        teacher=teacher, topic=topic[:200], questions=questions, course=course, subject=course.subject if course else 'other',
-        title=clean_text(title, 'title')[:200] or free_name(teacher, f'{topic} — bankdan'), status=Quiz.Status.DRAFT,
+        teacher=teacher, topic=topic, questions=questions, course=course, subject=course.subject if course else 'other',
+        title=title or free_name(teacher, f'{topic} — bankdan'), status=Quiz.Status.DRAFT,
     )

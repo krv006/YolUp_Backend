@@ -71,6 +71,26 @@ class CertificateReviewTests(APITestCase):
         self.assertEqual((response.json()['status'], response.json()['reject_reason']), ('rejected', 'Fayl o‘qilmaydi'))
         self.assertTrue(NotificationRecipient.objects.filter(user=self.teacher, notification__kind='certificate_rejected').exists())
 
+    def test_pressing_the_button_twice_tells_the_teacher_once(self):
+        """Qayta bosish ikkinchi xabar yubormaydi: sertifikat qarori ham, o'qituvchini tasdiqlash ham."""
+        cert_id = self.upload().json()['id']
+        User.objects.filter(pk=self.teacher.pk).update(is_approved=False)
+        steps = (
+            (f'/api/v1/admin/certificates/{cert_id}/verify/', {}, 'certificate_verified'),
+            (f'/api/v1/admin/certificates/{cert_id}/reject/', {'reason': 'Xira'}, 'certificate_rejected'),
+            (f'/api/v1/auth/teachers/{self.teacher.pk}/approve/', {}, 'teacher_approved'),
+        )
+        for url, data, kind in steps:
+            for _attempt in range(2):
+                with self.captureOnCommitCallbacks(execute=True):
+                    self.assertEqual(self.a.post(url, data, format='json').status_code, 200, url)
+            self.assertEqual(NotificationRecipient.objects.filter(user=self.teacher, notification__kind=kind).count(), 1, kind)
+
+    def test_a_long_reason_is_refused_not_cut(self):
+        cert_id = self.upload().json()['id']
+        response = self.a.post(f'/api/v1/admin/certificates/{cert_id}/reject/', {'reason': 'x' * 1001}, format='json')
+        self.assertEqual(response.status_code, 400)
+
     def test_only_admin_can_review(self):
         cert_id = self.upload().json()['id']
         self.assertEqual(self.t.post(f'/api/v1/admin/certificates/{cert_id}/verify/').status_code, 403)

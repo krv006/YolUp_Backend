@@ -13,6 +13,7 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied, 
 from apps.accounts import selectors as account_selectors
 from apps.accounts.models import User
 from apps.core import audit
+from apps.core.limits import limited_text
 from apps.core.text import clean_text, minutes_left, parse_moment
 
 from . import selectors
@@ -961,6 +962,7 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
         raise PermissionDenied(_("Faqat o'qituvchi darsni tugata oladi."))
     if lesson.status == Lesson.Status.CANCELLED:
         raise ValidationError({'detail': _("Bekor qilingan darsni tugatib bo'lmaydi.")})
+    recording_title = limited_text(recording_title, 'recording_title', 200)  # dars yakunlanishidan oldin tekshiriladi
     was_finished = lesson.status == Lesson.Status.FINISHED
     lesson.status = Lesson.Status.FINISHED
     lesson.host_delegate = None  # tashkilotchi faqat jonli dars davomida
@@ -1020,7 +1022,7 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
         from .models import LessonRecording
         with transaction.atomic():
             recording, _created = LessonRecording.objects.get_or_create(lesson=lesson)
-            title = clean_text(recording_title, 'recording_title') or lesson.title or lesson.course.title
+            title = recording_title or lesson.title or lesson.course.title
             recording.title = title[:200]
             recording.ended_at = timezone.now()
             recording.post_to_chat = bool(post_recording)  # yozuv tayyor bo'lgach guruhga avtomatik tushsinmi
@@ -1629,8 +1631,12 @@ def recording_info(*, user: User, lesson: Lesson) -> dict:
         # Dars tugagan, video ham hali boshlanmagan/tayyor emas — yozuv
         # chiqmagan (masalan, xonada media bo'lmagan). Abadiy "yozilmoqda"
         # qolib ketmasin — halol failed holatiga o'tkazamiz.
-        reference = recording.ended_at or recording.updated_at
-        if reference and timezone.now() - reference > timedelta(minutes=3):
+        # Birlashtirish esa uzun darsda bir necha daqiqa oladi: u faqat `MERGE_STUCK_AFTER` dan keyin o'lgan hisoblanadi.
+        from apps.live.services import MERGE_STUCK_AFTER
+        merging = recording.status == LessonRecording.Status.MERGING
+        reference = recording.updated_at if merging else recording.ended_at or recording.updated_at
+        if reference and timezone.now() - reference > (MERGE_STUCK_AFTER if merging else timedelta(minutes=3)):
+            seen = recording.status
             recording.status = LessonRecording.Status.FAILED
             if not (recording.video_file_name or recording.audio_file_name):
                 # Serverga bitta ham bo'lak kelmagan: yozuv brauzerda boshlanmagan (o'qituvchi "Darsni yozib olish" oynasida
@@ -1643,7 +1649,11 @@ def recording_info(*, user: User, lesson: Lesson) -> dict:
                 recording.error = (
                     "Yozuv bo'laklari keldi, lekin yakuniy fayl yig'ilmadi — yozuv avtomatik qayta tiklanadi."
                 )
-            recording.save(update_fields=['status', 'error', 'updated_at'])
+            # Shu orada birlashtirish tugagan bo'lsa uning natijasi ustidan yozilmaydi
+            LessonRecording.objects.filter(pk=recording.pk, status=seen).update(
+                status=recording.status, error=recording.error, updated_at=timezone.now(),
+            )
+            recording.refresh_from_db()
 
     from . import transcode
 

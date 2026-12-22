@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from apps.core.parsers import JSONParser
 from apps.core.permissions import RequirePerm, user_has_perm
-from apps.core.text import clean_text
+from apps.core.limits import limited_text
 from apps.core.uploads import open_stored
 
 from . import board, services
@@ -203,7 +203,7 @@ class SubmissionDraftView(APIView):
 
         self._get(request, assignment_id)
         draft, _created = SubmissionDraft.objects.update_or_create(
-            assignment_id=assignment_id, student=request.user, defaults={'comment': clean_text(request.data.get('comment'), 'comment')[:services.MAX_SUBMISSION_COMMENT]},
+            assignment_id=assignment_id, student=request.user, defaults={'comment': limited_text(request.data.get('comment'), 'comment', services.MAX_SUBMISSION_COMMENT)},
         )
         return Response({'comment': draft.comment, 'updated_at': draft.updated_at})
 

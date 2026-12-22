@@ -135,7 +135,7 @@ Ikki variant repoda bor: bitta server (`docker-compose.prod.yml`, `deploy/Caddyf
 
 Quyidagilar bu loyihada qayta-qayta chiqqan xato turlari. Har o'zgarishda faqat o'zingiz yozgan joyni emas, shu naqsh takrorlangan boshqa joylarni ham qidiring (`grep`): bitta joyda topilgan xato odatda yana bir necha joyda bor.
 
-**1. Ma'lumot jim yo'qolmasin.** Foydalanuvchi matnini `[:2000]` bilan qirqmang, `except: pass` bilan yutmang, saqlanmagan narsaga `200` qaytarmang. Uzun matn uchun `apps/core/limits.py` dagi `limited_text`, son uchun `clean_int`, sana uchun `check_ahead`, id ro'yxati uchun `clean_uuid_list`: hammasi shu maydon bo'yicha `400` beradi. Qirqish faqat server o'zi yasagan ko'rinish matnida (masalan push matni) mumkin.
+**1. Ma'lumot jim yo'qolmasin.** Foydalanuvchi matnini `[:2000]` bilan qirqmang, `except: pass` bilan yutmang, saqlanmagan narsaga `200` qaytarmang. Uzun matn uchun `apps/core/limits.py` dagi `limited_text`, son uchun `clean_int`, sana uchun `check_ahead`, id ro'yxati uchun `clean_uuid_list`: hammasi shu maydon bo'yicha `400` beradi. Qirqish faqat server o'zi yasagan ko'rinish matnida (masalan push matni) mumkin. Fayl (xlsx, docx) yoki bazaga tashqi matn (AI javobi) yozishdan oldin `core/text.py` dagi `xml_safe` / `map_text` dan o'tkazing: boshqaruv belgisi va yarim emoji `500` beradi.
 
 **2. So'rovdan kelgan hech narsaga ishonmang.** Har maydon noto'g'ri turda (son, ro'yxat, obyekt, `null`, `true`), bo'sh, juda katta yoki kalendar chetida (`0001-01-01`, `9999-12-31`) kelishi mumkin. Javob `4xx` bo'lsin, `500` hech qachon emas.
 - `partial=True` ichki serializerlarga ham o'tadi va ularning majburiy maydon/standart qiymatlarini o'chiradi: ichki ro'yxat to'liq almashtirilsa `quizzes/serializers.py` dagi `StrictNested` dan foydalaning.
@@ -146,7 +146,7 @@ Quyidagilar bu loyihada qayta-qayta chiqqan xato turlari. Har o'zgarishda faqat 
 
 **4. Vaqtni haqiqiy holatdan hisoblang.** Matnga sozlamadagi oraliqni ("15 daqiqadan keyin") emas, haqiqatan qolgan vaqtni yozing (`core/text.time_left`). Dars boshlanishi `Lesson.began_at` (so'rovda `selectors.began_at_expr`), `live_started_at` emas: u o'qituvchi har qayta kirganda yangilanadi. Tugagan ishning hisoblagichi (topshirilgan vazifa, yakunlangan dars) o'sishda davom etmasin.
 
-**5. Bildirishnomada uch savol: kimga, qachon, necha marta.** Hodisadan ta'sirlanadigan hamma rolni (o'quvchi, ota-ona, o'qituvchi, admin) sanab chiqing. Qayta bosish, qayta kirish yoki buyruqning qayta yurishi ikkinchi xabar yubormasin: holatni bazada belgilang va solishtirishni oxirgi yozuv bilan emas, butun tarix bilan qiling (`accounts/services._device_seen` namuna). Yuborish `transaction.on_commit` dan keyin.
+**5. Bildirishnomada uch savol: kimga, qachon, necha marta.** Hodisadan ta'sirlanadigan hamma rolni (o'quvchi, ota-ona, o'qituvchi, admin) sanab chiqing. Qayta bosish, o'zgarmagan narsani qayta saqlash, qayta kirish yoki buyruqning qayta yurishi ikkinchi xabar yubormasin: holatni bazada belgilang va solishtirishni oxirgi yozuv bilan emas, butun tarix bilan qiling (`accounts/services._device_seen` namuna). Yuborish `transaction.on_commit` dan keyin.
 
 **6. Ruxsat va holat hamma eshikda tekshirilsin.** Qoida REST, WebSocket, LiveKit tokeni, fayl manzili va batch'da bir xil bo'lsin: bittasida unutilsa, o'quvchi boshlanmagan darsga yoki yopiq faylga o'sha yo'ldan kiradi. Holatlarni (`scheduled`, `live`, `finished`, `cancelled`; qoralama, yopilgan) birma-bir ko'rib chiqing.
 

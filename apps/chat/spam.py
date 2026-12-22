@@ -14,7 +14,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.accounts.models import User
 from apps.core import audit
-from apps.core.text import clean_text
+from apps.core.limits import limited_text
 
 from . import services
 from .models import ChatRoom, SpamReport
@@ -50,7 +50,7 @@ def report_room(*, user: User, room_id, reason: str, comment: str = '', request=
         raise ValidationError({'detail': _("Faqat shaxsiy suhbatni spam deb belgilash mumkin.")})
     if reason not in SpamReport.Reason.values:
         raise ValidationError({'reason': _("insult, harassment, advertising yoki other bo'lishi kerak.")})
-    comment = clean_text(comment, 'comment')[:MAX_COMMENT]
+    comment = limited_text(comment, 'comment', MAX_COMMENT)
     room = ChatRoom.objects.select_for_update().get(pk=room.pk)  # ikkala tomon bir vaqtda shikoyat qilsa holat adashmasin
     other_id = room.student_id if user.id == room.teacher_id else room.teacher_id
     existing = SpamReport.objects.filter(

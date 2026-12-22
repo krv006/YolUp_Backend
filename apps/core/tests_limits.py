@@ -5,9 +5,10 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
+from apps.chat.models import ChatRoom
 from apps.homework.models import Assignment
 from apps.lessons.models import Attendance, Course, Enrollment, Lesson
-from apps.quizzes.models import Quiz
+from apps.quizzes.models import BankQuestion, Quiz
 
 FAR = ('9999-12-31T23:59:59Z', '2126-01-01T00:00:00Z', '0001-01-01T00:00:00Z')
 QUESTION = {'type': 'single', 'text': '2+2?', 'options': [{'text': '4', 'is_correct': True}, {'text': '5'}]}
@@ -123,6 +124,32 @@ class LimitTests(APITestCase):
         ticket = self.client.post(url, {'subject': 'a', 'message': 'b'}, format='json').json()
         reply = self.client.post(f"{url}{ticket['id']}/reply/", {'message': 'x' * 5001}, format='json')
         self.assertEqual(reply.status_code, 400, reply.content)
+
+    def test_other_texts_are_refused_not_cut(self):
+        """Bank testi nomi, topshiriq qoralamasi, shikoyat izohi va dars yozuvi nomi jim qirqilmaydi."""
+        BankQuestion.objects.create(teacher=self.teacher, text='Kasrlar: 2+2?', payload=QUESTION)
+        self.refused('post', '/api/v1/quizzes/ai-generate/bank/', {'topic': 'kasrlar', 'title': 'x' * 201}, 'title')
+        lesson = Lesson.objects.create(course=self.course, starts_at=timezone.now(), duration_min=45, status='live')
+        for title in ('x' * 201, ['x']):
+            self.refused('post', f'/api/v1/lessons/{lesson.id}/finish/', {'recording_title': title}, 'recording_title')
+        lesson.refresh_from_db()
+        self.assertEqual(lesson.status, 'live')
+        item = Assignment.objects.create(course=self.course, author=self.teacher, title='V', due_at=self.soon)
+        room = ChatRoom.objects.create(kind='direct', teacher=self.teacher, student=self.student, direct_status='active')
+        self.client.force_authenticate(self.student)
+        self.refused('put', f'/api/v1/homework/assignments/{item.id}/draft/', {'comment': 'x' * 20001}, 'comment')
+        self.refused('post', f'/api/v1/chat/rooms/{room.id}/report/', {'reason': 'other', 'comment': 'x' * 1001}, 'comment')
+
+    def test_exam_template_item_names_are_refused_not_cut(self):
+        item = {'key': 'a', 'title': 'Mavzu', 'type': 'section', 'minutes': 10}
+        body = {'name': 'Shablon', 'items': [item], 'scoring': {'scale': 100}}
+        self.assertEqual(self.client.post('/api/v1/exams/templates/', body, format='json').status_code, 201)
+        for extra in ({'title': 'x' * 201}, {'title': {'a': 1}}, {'group': 'x' * 51}):
+            self.refused('post', '/api/v1/exams/templates/', {**body, 'items': [{**item, **extra}]}, 'items')
+
+    def test_a_too_short_phone_is_the_users_mistake(self):
+        self.client.force_authenticate(None)
+        self.refused('post', '/api/v1/auth/register/phone/request/', {'phone': '44444444'}, 'phone')
 
     def test_club_description_is_limited(self):
         response = self.client.post('/api/v1/clubs/', {'title': 'Klub', 'description': 'x' * 5001}, format='json')

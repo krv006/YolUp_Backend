@@ -10,6 +10,8 @@ import json
 import re
 from xml.sax.saxutils import escape
 
+from apps.core.text import map_text, xml_safe
+
 FORMATS = {
     'pdf': 'application/pdf',
     'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -266,7 +268,7 @@ def to_xlsx(data: dict, mode: str) -> bytes:
     sheet = workbook.active
     sheet.title = 'Test'[:31]
     for row in _rows(data, mode):
-        sheet.append([_safe_cell(v) for v in row])
+        sheet.append([safe_cell(v) for v in row])
     for cell in sheet[1]:
         cell.font = Font(bold=True)
     for column, width in zip('ABCDEFG', (5, 22, 60, 12, 7, 50, 28)):
@@ -279,9 +281,9 @@ def to_xlsx(data: dict, mode: str) -> bytes:
     return buffer.getvalue()
 
 
-def _safe_cell(value):
-    """Excel formula sifatida o'qiladigan qiymatlar (=, +, -, @) matn bo'lib qolsin (formula inyeksiyasidan himoya)."""
-    if isinstance(value, str) and value[:1] in ('=', '+', '-', '@'):
+def safe_cell(value, starts=('=', '+', '-', '@')):
+    """Excel formula sifatida o'qiladigan qiymatlar matn bo'lib qolsin (formula inyeksiyasidan himoya)."""
+    if isinstance(value, str) and value[:1] in starts:
         return "'" + value
     return value
 
@@ -290,7 +292,7 @@ def to_csv(data: dict, mode: str) -> bytes:
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     for row in _rows(data, mode):
-        writer.writerow([_safe_cell(v) for v in row])
+        writer.writerow([safe_cell(v) for v in row])
     return ('﻿' + buffer.getvalue()).encode('utf-8')  # BOM: Excel o'zbekcha harflarni to'g'ri ochadi
 
 
@@ -320,4 +322,4 @@ def export_quiz(data: dict, *, fmt: str, mode: str) -> tuple:
         raise ValueError(f"Format noto'g'ri: {', '.join(FORMATS)} dan birini tanlang.")
     if mode not in MODES:
         raise ValueError("Rejim noto'g'ri: student yoki teacher.")
-    return _BUILDERS[fmt](data, mode), FORMATS[fmt]
+    return _BUILDERS[fmt](map_text(data, xml_safe), mode), FORMATS[fmt]

@@ -32,6 +32,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.models import User
+from apps.core.limits import limited_text
 from apps.core.text import clean_text
 
 from . import ai_exam, ai_usage, bank, llm, material_text, services, tc_client, test_creator_import
@@ -48,7 +49,7 @@ MAX_RULES_TEXT = 30000
 MIN_QUESTIONS, MAX_QUESTIONS = 5, 60
 MAX_ACTIVE_PER_TEACHER = 3
 MAX_PER_DAY = 0  # 0 = kunlik cheklov yo'q (2026-11-23, egasi qarori); bir vaqtda faqat MAX_ACTIVE_PER_TEACHER ta ish ishlaydi
-_BATCH = 5  # bir siklda ko'pi bilan nechta ish
+_BATCH = 5  # bir siklda har xizmat uchun ko'pi bilan nechta ish
 # Savollar yaratish (Gemini) muvaffaqiyatsiz bo'lsa: ko'pi bilan shuncha urinish, urinishlar orasida pauza.
 # (Tashqi xizmat sababni aytmaydi, odatda Gemini'ning kunlik limiti tugagan bo'ladi — cheksiz urinish limitni yeydi.)
 MAX_GENERATE_ATTEMPTS = 3
@@ -175,7 +176,7 @@ def create_job(*, teacher: User, uploads: list = (), course, subject: str, topic
         teacher=teacher, course=course, subject=subject, topic=topic, topic_auto=topic_auto, title=title.strip(),
         standard=standard, question_count=question_count, language=language or '',
         source_file=uploads[0] if standard else None, source_name=', '.join(source_names)[:255],
-        source_text=source_text, source_paths=source_paths, exam_name=clean_text(exam_name, 'exam_name')[:120],
+        source_text=source_text, source_paths=source_paths, exam_name=limited_text(exam_name, 'exam_name', 120),
         rules_file=rules_upload, rules_name=(rules_upload.name or '') if rules_upload is not None else '',
         rules_text=rules_text,
     )
@@ -497,10 +498,9 @@ def sync_jobs() -> dict:
     engine_ok, bank_ok = llm.enabled(), tc_client.enabled()
     now = timezone.now()
     give_up = now - timedelta(minutes=settings.TEST_CREATOR_GIVE_UP_MINUTES)
-    jobs = list(
-        AiQuizJob.objects.filter(status__in=AiQuizJob.ACTIVE_STATUSES)
-        .select_related('teacher', 'course').order_by('created_at')[:_BATCH]
-    )
+    # Ikki xizmatning navbati alohida: bittasi band yoki o'chiq bo'lsa, uni kutayotgan eski ishlar ikkinchisinikini to'sib qo'ymaydi
+    active = AiQuizJob.objects.filter(status__in=AiQuizJob.ACTIVE_STATUSES).select_related('teacher', 'course').order_by('created_at')
+    jobs = [*active.filter(standard='')[:_BATCH], *active.exclude(standard='')[:_BATCH]]
     for job in jobs:
         reason = _expired_reason(job, now, give_up)
         if reason:

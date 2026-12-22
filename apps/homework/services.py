@@ -1594,8 +1594,12 @@ def review_submission(*, teacher: User, submission_id, overall_score=None,
       - `none`: baho yo'q — faqat izoh (`result`) bilan tasdiqlanadi.
 
     `overall_score` ichki foiz (hisobotlar uchun), foydalanuvchiga ko'rsatiladigan baho — `grade_value` (1-5). `share_with_parent=false` bo'lsa ota-ona
-    natijani ko'rmaydi. Tasdiqlangan (DONE) natijani ham tuzatish mumkin — o'quvchiga "natija yangilandi" deb xabar boradi."""
-    s = _get_submission(submission_id)
+    natijani ko'rmaydi. Tasdiqlangan (DONE) natijani ham tuzatish mumkin — o'quvchiga "natija yangilandi" deb xabar boradi;
+    hech narsa o'zgarmagan bo'lsa (tugma qayta bosilgan) xabar takrorlanmaydi."""
+    # Qulf: ikki marta tez bosilganda ikkala so'rov ham "birinchi baho" deb xabar yubormasin
+    s = Submission.objects.select_for_update(of=('self',)).select_related('assignment__course', 'student').filter(pk=submission_id).first()
+    if s is None:
+        raise NotFound(_('Topshiriq topilmadi.'))
     if s.assignment.course.teacher_id != teacher.id:
         raise PermissionDenied(_("Faqat kurs o'qituvchisi baholaydi."))
     if s.status not in (Submission.Status.PENDING_REVIEW, Submission.Status.DONE):
@@ -1603,6 +1607,13 @@ def review_submission(*, teacher: User, submission_id, overall_score=None,
             _("Faqat baholashni kutayotgan yoki baholangan topshiriqni baholash mumkin.")
         )
     a = s.assignment
+
+    def shown():
+        """O'quvchi va ota-ona ko'radigan natija: shu o'zgarsagina "yangilandi" xabari boradi."""
+        return (s.overall_score, s.grade_value, s.grade, s.result, s.teacher_comment, s.share_with_parent,
+                sorted(s.answers.values_list('question_id', 'final_score')))
+
+    before = shown()
     if answer_scores:  # savolli vazifa: har ochiq javobga ball; umumiy baho berilmasa shulardan hisoblanadi
         percent = hw_questions.apply_teacher_scores(s, answer_scores)
         if percent is not None and grade_value in (None, '') and overall_score is None:
@@ -1640,7 +1651,7 @@ def review_submission(*, teacher: User, submission_id, overall_score=None,
     was_done = s.status == Submission.Status.DONE
     if a.grading != Assignment.Grading.NONE:
         if grade:
-            s.grade = grade.strip()[:40]
+            s.grade = limited_text(grade, 'grade', 40)
         elif grade_value not in (None, '') or overall_score is not None or not s.grade:
             s.grade = rules.grade_label(s.overall_score)
     if result is not None:
@@ -1655,7 +1666,8 @@ def review_submission(*, teacher: User, submission_id, overall_score=None,
     s.reviewed_by = teacher
     s.reviewed_at = timezone.now()
     s.save()
-    _notify_reviewed(s, teacher, updated=was_done)
+    if not was_done or shown() != before:
+        _notify_reviewed(s, teacher, updated=was_done)
     return _submission_dict(s, is_teacher=True)
 
 
@@ -1766,10 +1778,10 @@ def edit_result(*, teacher: User, submission_id, feedback=None, questions=None, 
                 current[key] = _clean_lines(summary[key], f'summary.{key}')
         result['summary'] = current
     result['edited_by_teacher'] = True
-    s.result = result
+    changed, s.result = result != s.result, result
     s.save(update_fields=['result', 'updated_at'])
     audit.record(action='homework.result_edit', actor=teacher, target=s)
-    if s.status == Submission.Status.DONE:
+    if changed and s.status == Submission.Status.DONE:
         transaction.on_commit(lambda: _notify_reviewed(s, teacher, updated=True))
     return _submission_dict(s, is_teacher=True)
 
