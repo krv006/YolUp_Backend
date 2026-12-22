@@ -6,6 +6,8 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-23 | Yana bir nechta matn chegarasi (buzuvchi), yarim emoji, eksport, qisqa telefon | main | [ochish](changelog/2026-12-23-matn-chegaralari-va-belgilar.md) |
+| 2026-12-23 | Yozuv holati, kirish tarixi, takroriy xabarlar; mobil ilova sinovidan topilganlar | main | [ochish](changelog/2026-12-23-yozuv-seans-va-xabarlar.md) |
 | 2026-12-22 | Kanalda izoh yozish olib tashlandi (buzuvchi) | main | [ochish](changelog/2026-12-22-kanal-izohlari-olib-tashlandi.md) |
 | 2026-12-22 | Boshlanmagan darsning doskasi o'quvchiga yopiq, WebSocket kodi `4409` (buzuvchi) | main | [ochish](changelog/2026-12-22-boshlanmagan-dars-doskasi.md) |
 | 2026-12-22 | Materiallar: oylar va darslar eskidan yangiga (buzuvchi), `label`, kanal fayllari bo'limi | main | [ochish](changelog/2026-12-22-materiallar-oylar-va-kanallar.md) |

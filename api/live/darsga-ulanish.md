@@ -8,7 +8,7 @@ Xona tokeni olish, chiqish va xonadagilar.
 |---|---|---|---|
 | POST | `/api/v1/live/token/` | `room.token` | `{lesson_id}` -> `{token, url, room, is_teacher, join_delay_ms, open_mic, open_camera, camera_on_join, host, is_host, chat_room_id}` |
 | POST | `/api/v1/live/leave/` | `room.leave` | `{lesson_id}` -> `{updated}` |
-| GET | `/api/v1/live/lesson/<lesson_id>/presence/` | `room.token` | `{count, avatars}` |
+| GET | `/api/v1/live/lesson/<lesson_id>/presence/` | `room.token` | `{count, avatars}`; `count` ga o'qituvchi ham kiradi, o'quvchilar soni uchun darsdagi `joined_count` ni oling |
 
 ## Qoidalar
 
