@@ -1,6 +1,6 @@
 # 2026-12-22: boshlanmagan darsning doskasi o'quvchiga yopiq
 
-**Holat: hali main'da emas.**
+**Holat: main.**
 
 ## 1. Doskani ochish
 

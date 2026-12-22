@@ -1,6 +1,6 @@
 # 2026-12-22: son, sana va matn chegaralari: qirqish o'rniga aniq `400`
 
-**Holat: hali main'da emas.**
+**Holat: main.**
 
 ## 1. Sana va sonlar
 

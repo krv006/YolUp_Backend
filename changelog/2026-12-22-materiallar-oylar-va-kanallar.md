@@ -1,6 +1,6 @@
 # 2026-12-22: materiallar: oylar kurs boshidan, kanal fayllari bo'limi
 
-**Holat: hali main'da emas.**
+**Holat: main.**
 
 ## 1. Oylar tartibi
 

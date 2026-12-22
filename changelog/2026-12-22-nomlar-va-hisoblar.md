@@ -1,6 +1,6 @@
 # 2026-12-22: test nomlari ajraladi, statistika va bildirishnoma matnlari aniqlashtirildi
 
-**Holat: hali main'da emas.**
+**Holat: main.**
 
 ## 1. Test nomlari
 

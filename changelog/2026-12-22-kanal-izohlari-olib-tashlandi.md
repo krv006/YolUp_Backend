@@ -1,6 +1,6 @@
 # 2026-12-22: kanalda izoh yozish olib tashlandi
 
-**Holat: hali main'da emas.**
+**Holat: main.**
 
 ## 1. Kanal izohlari
 
