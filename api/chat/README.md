@@ -9,7 +9,7 @@ Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik 
 | [yuklab-olish-ruxsati.md](yuklab-olish-ruxsati.md) | Yuklab olish ruxsati. Guruhda fayl va rasmni qurilmaga saqlash yoki faqat platforma ichida ko'rish. |
 | [shaxsiy-chat.md](shaxsiy-chat.md) | Shaxsiy chat. O'qituvchilar ro'yxati, so'rov yuborish, chat ochish va so'rovga javob. |
 | [xabarlarni-oqish.md](xabarlarni-oqish.md) | Xabarlarni o'qish va qidirish. Xabarlar tarixi, xona ichida qidiruv va o'qildi belgisi. |
-| [xabar-yuborish.md](xabar-yuborish.md) | Xabar yuborish. Matn, fayl, ovozli xabar, izoh va vazifa kartasi yuborish. |
+| [xabar-yuborish.md](xabar-yuborish.md) | Xabar yuborish. Matn, fayl, ovozli xabar va vazifa kartasi yuborish. |
 | [tahrirlash-va-ochirish.md](tahrirlash-va-ochirish.md) | Xabarni tahrirlash va o'chirish. O'z xabarini tahrirlash, o'zida yoki hammada o'chirish. |
 | [yonaltirish.md](yonaltirish.md) | Xabarni yo'naltirish. Xabarlarni boshqa chatlarga uzatish. |
 | [reaksiyalar.md](reaksiyalar.md) | Reaksiyalar. Xabarga emoji qo'shish va olib tashlash. |

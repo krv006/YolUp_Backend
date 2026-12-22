@@ -16,6 +16,10 @@ O'quvchi fayl, matn yoki savollarga javob yuboradi.
 - Audio fayl faqat `speaking` ko'nikmasidagi vazifada qabul qilinadi. HEIC rasm JPEG ga o'giriladi.
 - `answers[].answer`: test savolida variant indeksi (yoki indekslar massivi), ochiq savolda matn (10000 belgigacha).
 
+## Izoh uzunligi
+
+`comment` 10 000 belgigacha. Uzunroq bo'lsa topshiriq saqlanmaydi (`400`, `details.comment`): belgilar sonini yozish paytida ko'rsating.
+
 ## Xatolar
 
 | HTTP | Qachon |
@@ -27,6 +31,7 @@ O'quvchi fayl, matn yoki savollarga javob yuboradi.
 
 ## Bog'liq hujjatlar
 
+- [Qiymat chegaralari](../../umumiy/qiymat-chegaralari.md)
 - [Natija va maydonlar](topshiriqlar.md)
 - [Qoralama](qoralama.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)

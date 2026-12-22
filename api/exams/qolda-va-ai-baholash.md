@@ -9,6 +9,10 @@ O'qituvchi AI tahlilini so'raydi yoki ball kiritadi.
 | POST | `/api/v1/exams/<id>/results/<student_id>/writing-ai/` | `exam.manage` | Writing bo'limini AI baholashga yuborish |
 | PUT | `/api/v1/exams/<id>/results/<student_id>/manual/` | `exam.manage` | `{scores: {...}, comment?}` |
 
+## Bir vaqtda baholash
+
+Writing va Speaking ballari ikki oynadan bir vaqtda saqlansa ham ikkalasi qoladi. `comment` 2000 belgigacha.
+
 ## Xatolar
 
 | HTTP | Qachon |

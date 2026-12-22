@@ -17,6 +17,7 @@ olmaydi.
 |---|---|---|
 | `4401` | Token yaroqsiz, muddati o'tgan yoki seans yopilgan | Access tokenni refresh qiladi va yangi token bilan qayta ulanadi. Refresh ham rad etilsa, login sahifasiga o'tadi. |
 | `4403` | Xona yoki darsga a'zo emas | Qayta ulanmaydi |
+| `4409` | Dars hali boshlanmagan yoki bekor qilingan (doska) | Dars jonli bo'lguncha ulanmaydi |
 | `1000` | Mijoz o'zi yopdi | — |
 | boshqa (`1001`, `1006`, `1011`, `1012`) | Tarmoq uzildi yoki server yangilandi | Kutish oralig'i oshib boradigan qayta ulanish (pastda) |
 

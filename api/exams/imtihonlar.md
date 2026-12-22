@@ -45,6 +45,7 @@ Imtihon tugaguncha bunday test o'quvchi va ota-onaga ko'rinmaydi: test ro'yxatid
 
 ## Bog'liq hujjatlar
 
+- [Qiymat chegaralari](../../umumiy/qiymat-chegaralari.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)

@@ -13,7 +13,17 @@ Xona ro'yxati, yaratish, ko'rish va yopish.
 
 ## Xona maydonlari
 
-Xona maydonlari: `id, course, created_by, created_by_name, title, access_mode, status, scheduled_at, started_at, ended_at, participant_count, created_at, host_id, host_identity ("user-<id>")`.
+Xona maydonlari: `id, course, created_by, created_by_name, title, access_mode, status, scheduled_at, started_at, ended_at, participant_count, created_at, host_id, host_identity ("user-<id>"), host_name, my_request_status, can_join`.
+
+- `host_name`: xona egasining ismi.
+- `my_request_status`: shu foydalanuvchining kirish so'rovi yoki taklifi holati (`pending`, `approved`, `denied`), bo'lmasa `null`. Ochiq xonada doim `null`.
+- `can_join`: hozir kira oladimi. `true` bo'lsa "Kirish" tugmasi, `false` va `access_mode: "invite_only"` bo'lsa "So'rov yuborish" (`pending` da "Kutilmoqda"). Rejalashtirilgan xonada vaqti kelguncha `false` (xona egasi va o'qituvchidan tashqari).
+
+`scheduled_at` kelajakda va ko'pi bilan 2 yil keyin bo'ladi.
+
+## Bildirishnomalar
+
+Xona ochilganda guruh a'zolariga `voice.opened`, rejalashtirilganda `voice.scheduled` boradi. To'liq ro'yxat: [bildirishnoma turlari](../notifications/bildirishnoma-turlari.md).
 
 ## Yopilish (2026-12-22)
 
@@ -25,13 +35,14 @@ Xona maydonlari: `id, course, created_by, created_by_name, title, access_mode, s
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Guruhda allaqachon faol ovozli xona bor |
+| 400 | Guruhda allaqachon faol ovozli xona bor; `scheduled_at` o'tib ketgan yoki 2 yildan uzoq |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | O'quvchi xona ochmoqchi bo'ldi; Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Guruh a'zosi emassiz; yopish faqat xona egasi yoki guruh o'qituvchisi |
 | 404 | Xona topilmadi |
 
 ## Bog'liq hujjatlar
 
+- [Taklif qilish](taklif-qilish.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)

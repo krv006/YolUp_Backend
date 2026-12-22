@@ -22,7 +22,7 @@ Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik 
 | `?after=<ISO>` | massiv |
 | `?before=&limit=` (standart 30, ko'pi bilan 100) | `{items, has_more}` |
 | `?around=&limit=` | `{items, has_more_before, has_more_after}` |
-| `?thread=` | post izohlari |
+| `?thread=` | eskirgan: kanal izohlari olib tashlangan, bo'sh ro'yxat |
 | `?mark_read=0` | o'qilgan deb belgilamaslik |
 
 ## Xabar maydonlari

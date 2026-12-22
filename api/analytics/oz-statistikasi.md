@@ -11,6 +11,14 @@ O'qituvchi va o'quvchining ko'rsatkichlari.
 
 Qayta topshirilgan vazifada baho **oxirgi** topshiriqdan, "o'z vaqtida" ko'rsatkichi esa **birinchisidan** olinadi. O'qituvchi davomatida guruhdan chiqqan o'quvchilar sanalmaydi (2026-12-22).
 
+## `recent_attempts[]`
+
+`quiz_id, quiz_title, topic, attempt_number, course_title, score, max_score, percentage, taken_at`.
+
+- `quiz_title` doim to'ldirilgan va bitta guruhda takrorlanmaydi: nomsiz testda mavzu, takror nomda "Algebra (2)".
+- `attempt_number`: shu testning nechanchi urinishi. Bir test bir necha marta yechilgan bo'lsa "2-urinish" deb ko'rsating.
+- Qatorni bosganda test tafsiloti: `GET /api/v1/quizzes/<quiz_id>/` va `/api/v1/quizzes/<quiz_id>/attempts/` ([natijalar](../quizzes/natijalar.md)).
+
 ## Xatolar
 
 | HTTP | Qachon |

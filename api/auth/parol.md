@@ -15,6 +15,10 @@ Unutilgan parolni kod orqali tiklash va kirgan holda almashtirish.
 
 Kod yuborilishidan oldin email tekshiriladi. Xato bo'lsa kod yuborilmaydi va `400`, `code: email_invalid` qaytadi: `details.email` — matn, `details.suggestion` (bo'lishi ham, bo'lmasligi ham mumkin) — taklif qilingan to'g'ri manzil. Batafsil: [changelog](../../changelog/2026-12-19-xato-email.md).
 
+## Majburiy almashtirish
+
+Parol tiklash oqimidan o'tgan foydalanuvchida `must_change_password` `false` bo'ladi: keyingi kirishda qayta parol so'ralmaydi.
+
 ## Xatolar
 
 | HTTP | Qachon |

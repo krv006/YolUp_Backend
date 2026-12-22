@@ -1,18 +1,22 @@
 # Xabar yuborish
 
-Matn, fayl, ovozli xabar, izoh va vazifa kartasi yuborish.
+Matn, fayl, ovozli xabar va vazifa kartasi yuborish.
 
 ## Endpointlar
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | POST | `/api/v1/chat/rooms/<id>/messages/` | `chat.use`, xona a'zosi | `send/` bilan bir xil, yoki `{type: "homework", assignment_id}` |
-| POST | `/api/v1/chat/rooms/<id>/send/` | `chat.use`, xona a'zosi | `text, file \| files, reply_to_id, client_message_id, mentions, message_type=voice + duration + waveform, thread_root_id, allow_download` (fayl uchun, [tavsifi](yuklab-olish-ruxsati.md)) -> `201` (takroriy `client_message_id` uchun `200`) |
+| POST | `/api/v1/chat/rooms/<id>/send/` | `chat.use`, xona a'zosi | `text, file \| files, reply_to_id, client_message_id, mentions, message_type=voice + duration + waveform, allow_download` (fayl uchun, [tavsifi](yuklab-olish-ruxsati.md)) -> `201` (takroriy `client_message_id` uchun `200`) |
 | POST | `/api/v1/chat/rooms/<id>/voice/` | `chat.use`, xona a'zosi | multipart `file, duration_ms, waveform, reply_to_id, client_message_id` |
 
 ## Ruxsat
 
 Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik va amal huquqi tekshiriladi. Ota-ona kurs guruhlari chatini ko'rmaydi: unga shaxsiy chat va farzandi orqali a'zo bo'lgan kanallar ochiq. Nima mumkinligini xona va xabardagi `capabilities` dan o'qing, rolga qarab taxmin qilmang.
+
+## Izohlar
+
+Kanal postiga izoh yozish olib tashlangan: `thread_root_id` yuborilsa `400` ([kanallar](kanallar.md)).
 
 ## Chegaralar
 

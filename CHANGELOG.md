@@ -6,6 +6,12 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-22 | Kanalda izoh yozish olib tashlandi (buzuvchi) | hali main'da emas | [ochish](changelog/2026-12-22-kanal-izohlari-olib-tashlandi.md) |
+| 2026-12-22 | Boshlanmagan darsning doskasi o'quvchiga yopiq, WebSocket kodi `4409` (buzuvchi) | hali main'da emas | [ochish](changelog/2026-12-22-boshlanmagan-dars-doskasi.md) |
+| 2026-12-22 | Materiallar: oylar va darslar eskidan yangiga (buzuvchi), `label`, kanal fayllari bo'limi | hali main'da emas | [ochish](changelog/2026-12-22-materiallar-oylar-va-kanallar.md) |
+| 2026-12-22 | Ovozli xona: taklif qilish, `can_join`, 6 ta yangi bildirishnoma | hali main'da emas | [ochish](changelog/2026-12-22-ovozli-xona-takliflari.md) |
+| 2026-12-22 | Son, sana va matn chegaralari: qirqish o'rniga aniq `400` (buzuvchi) | hali main'da emas | [ochish](changelog/2026-12-22-qiymat-chegaralari.md) |
+| 2026-12-22 | Test nomlari ajraladi, `attempt_number`, `other_user.children`, statistika aniqlashtirildi | hali main'da emas | [ochish](changelog/2026-12-22-nomlar-va-hisoblar.md) |
 | 2026-12-22 | Bildirishnoma turlari hujjati: ilgari yozilmagan 27 ta `kind` | backend o'zgarmagan | [ochish](changelog/2026-12-22-bildirishnoma-turlari.md) |
 | 2026-12-22 | Mobil ilovadan dars yozuvi: MP4 va M4A bo'laklari qabul qilinadi | main | [ochish](changelog/2026-12-22-mobil-dars-yozuvi.md) |
 | 2026-12-22 | Ruxsatlar: telefon raqami kimga ko'rinadi, guruhdan chiqarilganda ulanishlar yopiladi, jonli dars va doska shartlari | main | [ochish](changelog/2026-12-22-ruxsat-qoidalari.md) |

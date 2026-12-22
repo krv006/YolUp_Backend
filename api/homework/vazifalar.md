@@ -38,6 +38,11 @@ AI taklif qilgan bahoni o'qituvchi tasdiqlaydi (faqat test savollaridan iborat v
 
 Muddat o'zgarsa muddat eslatmalari yangi vaqt bo'yicha qaytadan yuboriladi. Qayta topshirishi kutilayotgan o'quvchi ham "topshirmagan" hisoblanadi va eslatma oladi.
 
+## Hisob qoidalari
+
+- `pending_review_count` faqat vazifa berilgan o'quvchilarning topshiriqlarini sanaydi: guruhdan chiqqan yoki ro'yxatdan olib tashlangan o'quvchi kirmaydi.
+- O'rtacha ball (`avg_score`) faqat o'qituvchi tasdiqlagan baholardan hisoblanadi.
+
 ## Xatolar
 
 | HTTP | Qachon |
@@ -49,6 +54,7 @@ Muddat o'zgarsa muddat eslatmalari yangi vaqt bo'yicha qaytadan yuboriladi. Qayt
 
 ## Bog'liq hujjatlar
 
+- [Qiymat chegaralari](../../umumiy/qiymat-chegaralari.md)
 - [Fayl, ovoz va rasm](vazifa-fayllari.md)
 - [Guruhlarga berish](guruhlarga-berish.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)

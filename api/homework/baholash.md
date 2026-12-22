@@ -19,6 +19,10 @@ Tasdiqlangan (`done`) natijani ham tuzatish mumkin: o'quvchiga "natija yangiland
 
 O'qituvchi payload'ida `can_review` (bool) keladi. `true` bo'lsa (`pending_review` yoki `done`) "Tasdiqlash / baho qo'yish" tugmasini yoqing: AI taklif qilgan bahoni (`ai_grade_value`) `review/` ga `grade_value` sifatida yuborsangiz tasdiqlanadi. `false` bo'lsa (AI hali tekshirmoqda: `ai_state: checking`, yoki o'quvchi qayta topshirishi kutilmoqda) tugmani o'chirib, sababini ko'rsating. Tekshirilayotgan topshiriq baholanmaydi.
 
+## Izoh uzunligi
+
+`teacher_comment` va qayta topshirish izohi 2000 belgigacha, uzunroq bo'lsa `400`.
+
 ## Xatolar
 
 | HTTP | Qachon |
@@ -30,6 +34,7 @@ O'qituvchi payload'ida `can_review` (bool) keladi. `true` bo'lsa (`pending_revie
 
 ## Bog'liq hujjatlar
 
+- [Qiymat chegaralari](../../umumiy/qiymat-chegaralari.md)
 - [AI izohini tahrirlash](ai-izohni-tahrirlash.md)
 - [Topshirish hodisasi](topshirish-hodisasi.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)

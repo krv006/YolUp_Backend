@@ -11,6 +11,10 @@ Guruh va o'quvchi natijalari, PDF va guruhga ulashish.
 | GET | `/api/v1/exams/<id>/results/<student_id>/pdf/` | `exam.view` | PDF |
 | POST | `/api/v1/exams/<id>/share-results/` | `exam.manage` | `{to: "group_chat"}` |
 
+## Guruh o'rtachasi
+
+O'rtacha faqat hozir guruhda bo'lgan o'quvchilar natijasidan hisoblanadi, natijalar ro'yxati bilan bir xil tarkib.
+
 ## Xatolar
 
 | HTTP | Qachon |

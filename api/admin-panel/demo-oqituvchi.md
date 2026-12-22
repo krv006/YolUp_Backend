@@ -18,6 +18,10 @@ Admin panel shartnomasi: maydonlar camelCase, URL oxirida `/` yo'q ([umumiy qoid
 
 `credentials` (2026-12-06): `smsSent` `true` bo'lmasa — `{username, password}`, aks holda `null`. Parol faqat shu javobda va bir marta keladi (saqlanmaydi, log'ga yozilmaydi, javob `Cache-Control: no-store`). Oynani yopmasdan ko'rsating va nusxalash tugmasini bering. Birinchi kirishda o'qituvchidan parolni almashtirish so'raladi.
 
+## Telefon
+
+`phone` matn yoki son bo'lib kelishi mumkin (`"+998901112233"`, `998901112233`). Noto'g'ri tur yoki raqam `400`, `details.phone`.
+
 ## Xatolar
 
 | HTTP | Qachon |

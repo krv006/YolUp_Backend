@@ -61,6 +61,7 @@ Ikkalasida `link_type: "lesson"`, `data: {lesson_id, course_id}`. Vaqt ko'chsa d
 
 ## Bog'liq hujjatlar
 
+- [Qiymat chegaralari](../../umumiy/qiymat-chegaralari.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)

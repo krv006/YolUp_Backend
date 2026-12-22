@@ -27,6 +27,12 @@ Nomga raqam qo'shilmaydi. Katta-kichik harf va chetdagi bo'shliq farqlanmaydi (`
 - Guruhga berilgan nusxalar asl test nomini saqlaydi va hisobga olinmaydi.
 - Boshqa o'qituvchining testlari hisobga olinmaydi.
 
+## Nom berilmagan testlar (2026-12-22)
+
+Mini-test, savol bankidan yaratilgan test va AI test nomsiz yaratilsa, server o'ziga nom beradi. Shu nom band bo'lsa oxiriga raqam qo'shiladi: "Kasrlar", "Kasrlar (2)". Bu yo'llarda takror nom uchun `400` kelmaydi.
+
+Tahlil bo'limlarida ham bitta guruhdagi bir xil nomli eski testlar shu ko'rinishda ajratiladi.
+
 ## Ro'yxatdagi `is_closed`
 
 Har bir testda `is_closed`: muddat (`due_at`) o'tgan va test endi yechilmaydi. O'quvchida muddatdan oldin boshlangan, hali tugamagan vaqtli urinish bo'lsa `false`. O'qituvchi va boshqa rollarda faqat muddatga qaraydi. Batafsil: [Testni yechish](yechish.md).
@@ -51,6 +57,7 @@ Har bir testda `is_closed`: muddat (`due_at`) o'tgan va test endi yechilmaydi. O
 
 ## Bog'liq hujjatlar
 
+- [Qiymat chegaralari](../../umumiy/qiymat-chegaralari.md)
 - [Savol tuzilishi](savol-tuzilishi.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
 - [Xato formati](../../umumiy/xato-formati.md)

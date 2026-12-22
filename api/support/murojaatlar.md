@@ -20,13 +20,15 @@ Murojaat maydonlari: `id, number, category, subject, status, created_at, updated
 
 Biriktirma: PNG, JPG, PDF; son va hajm chegarasi [`help/config/`](../help/sozlamalar.md) da. Admin javobida ovozli xabar ham bo'lishi mumkin (audio mime).
 
+Administrator o'zi ochgan murojaatga yozsa, xabari savol hisoblanadi (`from_staff: false`), murojaat javob kutayotganlar qatorida qoladi.
+
 Javob yozilayotganda murojaat yopilib qolsa `400` keladi ("Murojaat yopilgan."): yozishmani qayta so'rang (2026-12-22).
 
 ## Xatolar
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Mavzu yoki xabar bo'sh; kategoriya noto'g'ri; fayl soni, turi yoki hajmi mos emas; yopilgan murojaatga javob |
+| 400 | Mavzu yoki xabar bo'sh; mavzu 200, xabar 5000 belgidan uzun (matn qirqilmaydi); kategoriya noto'g'ri; fayl soni, turi yoki hajmi mos emas; yopilgan murojaatga javob |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Murojaatni ko'rish huquqi yo'q |
 | 404 | Murojaat topilmadi |
@@ -34,6 +36,7 @@ Javob yozilayotganda murojaat yopilib qolsa `400` keladi ("Murojaat yopilgan."):
 
 ## Bog'liq hujjatlar
 
+- [Qiymat chegaralari](../../umumiy/qiymat-chegaralari.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)

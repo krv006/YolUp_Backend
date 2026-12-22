@@ -15,6 +15,10 @@ Ro'yxat, yuklash, yuklab olish va o'chirish.
 
 Material maydonlari: `id, course_id, course_title, lesson_id, title, name, size, kind, mime, url, source, uploaded_by, created_at`.
 
+## Fayl nomi
+
+`name` va yuklab olingan fayl nomi foydalanuvchi yuklagan asl nom bilan bir xil. Yozuv ro'yxatda bo'lib, fayli serverda qolmagan bo'lsa `/file/` `404` qaytaradi: "Fayl topilmadi" deb ko'rsating.
+
 ## "Umumiy" papka
 
 **"Umumiy" papka** (darssiz fayllar va chatga yuborilgan fayllar) faqat o'qituvchi va adminga ochiq. O'quvchi va ota-onada `general.available: false`; tugmani yashiring.
@@ -26,7 +30,7 @@ Material maydonlari: `id, course_id, course_title, lesson_id, title, name, size,
 | 400 | Fayl yo'q, turi yoki hajmi mos emas; dars bu guruhda yo'q |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Yuklash va o'chirish faqat guruh o'qituvchisi (o'chirish admin ham); ko'rish huquqi yo'q |
-| 404 | Guruh yoki material topilmadi |
+| 404 | Guruh yoki material topilmadi; fayl serverda qolmagan |
 
 ## Bog'liq hujjatlar
 

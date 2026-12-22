@@ -38,6 +38,12 @@ Ruxsat va tekshiruv REST (`stroke/`) bilan bir xil.
 
 ## Yopilish (2026-12-22)
 
+| Kod | Ma'nosi | Ilova nima qiladi |
+|---|---|---|
+| `4401` | token yaroqsiz | tokenni yangilab qayta ulanadi |
+| `4403` | darsga a'zo emas | qayta ulanmaydi |
+| `4409` | dars hali boshlanmagan yoki bekor qilingan (o'quvchi) | qayta ulanmaydi, "Dars hali boshlanmagan" ko'rsatadi va dars jonli bo'lganda ulanadi |
+
 O'quvchi guruhdan chiqarilsa yoki darsdan chetlatilsa ochiq ulanish `4403` bilan yopiladi. Qayta ulanmang.
 
 ## Bog'liq hujjatlar

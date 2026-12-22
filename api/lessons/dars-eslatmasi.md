@@ -17,6 +17,10 @@ Foydalanuvchi o'zi uchun dars oldidan eslatma qo'yadi.
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 404 | Dars topilmadi |
 
+## Eslatma matni
+
+Eslatmada darsgacha haqiqatan qolgan vaqt yoziladi ("12 daqiqadan keyin", "2 soatdan keyin"), rejadagi oraliq emas. Matnni ilovada qayta hisoblamang. Profildagi `lesson_reminder_minutes` 0-1440 oralig'ida.
+
 ## Bog'liq hujjatlar
 
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)

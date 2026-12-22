@@ -21,6 +21,10 @@ Xona maydonlari: `id, kind (course | direct | channel), course, direct_status, i
 
 `allow_downloads` — a'zolar fayllarni qurilmasiga saqlay oladimi. `capabilities.download` — shu foydalanuvchi uchun natija, `capabilities.manage_downloads` — sozlamani o'zgartira oladimi: [yuklab-olish-ruxsati.md](yuklab-olish-ruxsati.md).
 
+`other_user.children` faqat o'qituvchi ota-ona bilan shaxsiy chatni ochganda keladi: shu ota-onaning o'qituvchi guruhlarida o'qiydigan farzandlari, `[{id, name}]`. Chat sarlavhasida "Ota-ona: Ali, Vali" kabi ko'rsating. Boshqa hollarda bo'sh ro'yxat.
+
+`can_comment` kanalda doim `false`: izohlar olib tashlangan ([kanallar](kanallar.md)).
+
 `announcement_only`, `announcement_mode` va `capabilities.announcement` eskirgan: doim `false`. Yozish mumkinligini `can_write` dan oling.
 
 `members_count` kanal va kurs guruhida keladi (o'qituvchi + a'zolar), shaxsiy chatda `null`. `online_count` shu ro'yxatdan hisoblanadi, shuning uchun `online_count <= members_count`.

@@ -24,6 +24,10 @@ Bir nechta rasm yoki PDF birga tekshiriladi. Bir nechta Word yoki audio fayl AI'
 
 **Hali `main` ga tushmagan o'zgarish** ([CHANGELOG](../../changelog/2026-12-05-uy-vazifasi-ai-ogohlantirishlari.md)): vazifaning yagona mazmuni AI o'qiy olmaydigan fayl bo'lsa, `recheck/` `400` bilan shu sababni qaytaradi.
 
+## `ai-stats` hisobi
+
+`checked` faqat AI natijasi bor topshiriqlarni sanaydi. AI ishlamagan yoki o'qituvchi qo'lda baholagan topshiriq kirmaydi.
+
 ## Xatolar
 
 | HTTP | Qachon |

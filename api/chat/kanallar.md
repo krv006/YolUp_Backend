@@ -27,15 +27,21 @@ bilan qo'shadi; ular avvalgi postlarni ham ko'radi.
 
 Tanlangan guruhlarning o'quvchilari va alohida tanlangan o'quvchilar bilan birga ularning tasdiqlangan ota-onalari ham qo'shiladi. Kanalga bog'langan guruhga yangi o'quvchi qo'shilsa, u avtomatik a'zo bo'ladi.
 
-## Post va izoh
+## Post
 
-Kanalga postni faqat o'qituvchi yozadi; boshqalar izoh yozishda `thread_root_id` yuboradi (`can_comment`).
+Kanalga postni faqat o'qituvchi yozadi.
+
+**Izohlar 2026-12-22 da olib tashlandi.** Kanalda `can_comment` va `capabilities.comment` doim `false`, postlarda `comment_count` doim `0`. `thread_root_id` bilan xabar yuborilsa `400` (`details.thread_root_id`), `?thread=` bo'sh ro'yxat qaytaradi. Izoh tugmasi va sonini kanal ekranidan olib tashlang.
+
+## Tahrirlash
+
+`title` 1-200 belgi, `description` 2000 belgigacha. Uzunroq matn qirqilmaydi, `400` qaytadi.
 
 ## Xatolar
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Nom 1-200 belgi emas; identifikatorlar ro'yxati noto'g'ri |
+| 400 | Nom 1-200 belgi emas; tavsif 2000 belgidan uzun; identifikatorlar ro'yxati noto'g'ri |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Kanalni faqat o'qituvchi ochadi; kanal, guruh yoki o'quvchi sizniki emas |
 | 404 | A'zo yoki bog'lanish topilmadi |

@@ -45,7 +45,7 @@ Ota-onaga borgan `payment_reminder` da `data.student_id` bor, u qaysi farzand ha
 | `link.remind` | Ota-ona javobsiz so'rovini eslatdi | o'quvchi | Bog'lanish eslatmasi | `link` / bog'lanish id |
 | `link.revoked` | Bog'lanish uzildi yoki so'rov rad etildi | ikkinchi tomon (ota-ona yoki o'quvchi) | Bog'lanish uzildi | - |
 | `consent.changed` | Ota-ona farzandi uchun rozilikni o'zgartirdi | farzand guruhlarining o'qituvchilari | Rozilik o'zgardi | - |
-| `security.new_device` | Farzand yangi qurilmadan kirdi | tasdiqlangan ota-onalar (`notify_child_new_device` yoniq bo'lsa) | Yangi qurilmadan kirish | `login` / bo'sh |
+| `security.new_device` | Farzand oldin hech qachon kirmagan qurilmadan kirdi (tanish qurilmadan qayta kirganda bormaydi) | tasdiqlangan ota-onalar (`notify_child_new_device` yoniq bo'lsa) | Yangi qurilmadan kirish | `login` / bo'sh |
 | `security.session_ended` | Ota-ona farzandining seanslarini tugatdi | o'quvchi | Seans tugatildi | - |
 
 `data` maydonlari:
@@ -84,6 +84,19 @@ Ota-onaga borgan `payment_reminder` da `data.student_id` bor, u qaysi farzand ha
 `chat_message` faqat push orqali keladi: bildirishnomalar ro'yxatida va `unread-count` da bo'lmaydi. Bitta xonadan bir foydalanuvchiga 30 soniyada ko'pi bilan bitta push boradi.
 
 `support_reply` `data`: `title, ticket_number`.
+
+## Ovozli xona
+
+| `kind` | Qachon | Kimga | `title` | `link_type` / `link_id` |
+|---|---|---|---|---|
+| `voice.opened` | Xona ochildi yoki rejalashtirilgan xona boshlandi | guruh a'zolari | Ovozli suhbat boshlandi | `voice_room` / xona id |
+| `voice.scheduled` | Xona kelajakdagi vaqtga belgilandi (vaqti matnda) | guruh a'zolari | Ovozli suhbat belgilandi | `voice_room` / xona id |
+| `voice.invited` | Xonaga taklif qilindi | taklif qilingan odam | Ovozli suhbatga taklif | `voice_room` / xona id |
+| `voice.join_requested` | Yopiq xonaga kirish so'raldi | xona egasi va guruh o'qituvchisi | Kirish so'rovi | `voice_room` / xona id |
+| `voice.request_approved` | So'rov tasdiqlandi | so'ragan odam | Kirish so'rovi qabul qilindi | `voice_room` / xona id |
+| `voice.request_denied` | So'rov rad etildi | so'ragan odam | Kirish so'rovi rad etildi | `voice_room` / xona id |
+
+Hammasida `data`: `room_id, course_id, access_mode`. Hujjat: [ovozli xonalar](../voice-rooms/README.md).
 
 ## Bog'liq hujjatlar
 

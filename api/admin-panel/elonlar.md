@@ -69,6 +69,10 @@ Tarix qatori uchun matn namunalari:
    bilan olib tashlanadi. Qidiruvda rol filtri (`role`) bo'lishi mumkin, masalan faqat o'qituvchilarni ko'rsatish.
 3. Yuborishda `{kind: "users", userIds: [...]}` jo'natiladi.
 
+## Matn uzunligi
+
+E'lon matni 5000 belgidan uzun bo'lsa yuborilmaydi: `400`, `details.text`. Ilgari matn jim qirqilardi.
+
 ## Xatolar
 
 | HTTP | Qachon |
@@ -80,6 +84,7 @@ Tarix qatori uchun matn namunalari:
 
 ## Bog'liq hujjatlar
 
+- [Qiymat chegaralari](../../umumiy/qiymat-chegaralari.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)

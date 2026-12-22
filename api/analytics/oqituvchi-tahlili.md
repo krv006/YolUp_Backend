@@ -90,6 +90,10 @@ Ro'yxatlarda yangisi birinchi, har biri 30 tagacha.
 | `assignments[]` | `{id, course_title, title, due_at, status, on_time, score}`. `status`: topshiriq holati yoki `missing` (topshirilmagan) |
 | `quizzes[]` | `{id, course_title, title, due_at, taken, score}` |
 
+## Test nomlari
+
+`quizzes[].title` va `weak_questions[].quiz_title` bitta guruhda takrorlanmaydi: nomsiz testda mavzu, takror nomda "Algebra (2)".
+
 ## Xatolar
 
 | HTTP | Qachon |

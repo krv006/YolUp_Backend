@@ -12,6 +12,10 @@ Sahifadan chiqish va qaytish hodisalari.
 
 O'qituvchi topshiriq javobida `focus` maydonida ko'radi.
 
+## Vaqt hisobi
+
+Ilovadan chiqib turgan vaqt topshirish payti bilan tugaydi: topshirilgandan keyingi vaqt qo'shilmaydi.
+
 ## Xatolar
 
 | HTTP | Qachon |

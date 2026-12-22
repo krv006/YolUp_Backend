@@ -14,6 +14,7 @@ Uchta kanal bor. Hamma xabar JSON, turi `type` maydonida.
 |---|---|---|
 | `4401` | Token yaroqsiz yoki seans bekor qilingan | Tokenni yangilab qayta ulaning; yangilash ham `401` bersa kirish sahifasiga |
 | `4403` | A'zo emas (chat, doska) | Qayta ulanmang |
+| `4409` | Dars hali boshlanmagan yoki bekor qilingan (doska, o'quvchi) | Dars jonli bo'lguncha ulanmang |
 
 Server avval ulanishni qabul qiladi, keyin shu kod bilan yopadi: kodni `onclose` da o'qing.
 

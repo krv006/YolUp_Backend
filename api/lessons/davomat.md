@@ -25,6 +25,10 @@ O'quvchi faqat guruhga **qabul qilingandan keyin** o'tgan darslar bo'yicha hisob
 | PATCH | `/api/v1/attendance/<id>/` | shu dars o'qituvchisi | `{teacher_note? (2000 gacha), late_reason? (200 gacha)}` |
 | GET | `/api/v1/courses/<id>/attendance/summary/?range=all\|30d\|month` | `attendance.view` | |
 
+## Dars boshlangan payt
+
+Davomat dars birinchi marta jonli boshlangan paytdan hisoblanadi. O'qituvchi darsdan chiqib qayta kirsa hisob o'zgarmaydi. `teacher_note` 2000, `late_reason` 200 belgigacha.
+
 ## Maydonlar
 
 Maydonlar: `id, lesson, lesson_title, student, joined_at, left_at, minutes, attention_total, attention_answered, focus_exits, focus, focus_alert, focus_percent, teacher_note, late_reason`.
@@ -39,6 +43,7 @@ Maydonlar: `id, lesson, lesson_title, student, joined_at, left_at, minutes, atte
 
 ## Bog'liq hujjatlar
 
+- [Qiymat chegaralari](../../umumiy/qiymat-chegaralari.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
