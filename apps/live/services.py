@@ -340,7 +340,7 @@ def _ensure_attention_schedule(*, lesson: Lesson, student: User) -> bool:
         return False
     if AttentionCheck.objects.filter(lesson=lesson, student=student).exists():
         return True
-    real_start = lesson.live_started_at  # HAQIQIY boshlanish (o'qituvchi kech/erta boshlashi mumkin)
+    real_start = lesson.began_at  # HAQIQIY boshlanish (o'qituvchi kech/erta boshlashi mumkin)
     earliest = timezone.now() + timedelta(minutes=1)  # kirgan zahoti popup chiqmasin
     due = [real_start + timedelta(seconds=o) for o in _attention_offsets(lesson, real_start)]
     AttentionCheck.objects.bulk_create([

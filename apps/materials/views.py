@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.permissions import RequirePerm
+from apps.core.uploads import open_stored
 
 from . import services
 from .models import Material
@@ -102,6 +103,28 @@ class CourseLessonFoldersView(APIView):
         return Response(services.lesson_folders(user=request.user, course_id=course_id, month=request.query_params.get('month')))
 
 
+class ChannelFoldersView(APIView):
+    """`GET /materials/channels/` — foydalanuvchining kanallari va ulardagi fayllar soni."""
+
+    permission_classes = [RequirePerm('course.view')]
+
+    def get(self, request):
+        return Response(services.channel_folders(request.user))
+
+
+class ChannelFilesView(generics.GenericAPIView):
+    """`GET /materials/channels/<id>/?kind=&search=&page=` — kanalga yuborilgan fayllar (sahifalangan) + `channel`."""
+
+    permission_classes = [RequirePerm('course.view')]
+
+    def get(self, request, room_id):
+        room, rows = services.channel_files(
+            user=request.user, room_id=room_id, kind=request.query_params.get('kind'), search=request.query_params.get('search'))
+        response = self.get_paginated_response(self.paginate_queryset(rows))
+        response.data['channel'] = {'id': str(room.id), 'title': room.title, 'kind': 'channel'}
+        return response
+
+
 class LessonFolderView(APIView):
     """`GET /materials/lessons/<id>/` — dars papkasi: fayllar + video yozuv + doska PDF'i (havolalar bilan)."""
 
@@ -117,7 +140,7 @@ class LessonBoardPdfView(APIView):
     permission_classes = [RequirePerm('course.view')]
 
     def get(self, request, lesson_id):
-        resp = FileResponse(open(services.board_pdf_for(user=request.user, lesson_id=lesson_id), 'rb'), content_type='application/pdf')
+        resp = FileResponse(open_stored(services.board_pdf_for(user=request.user, lesson_id=lesson_id)), content_type='application/pdf')
         resp['Content-Disposition'] = 'inline; filename="doska.pdf"'
         resp['Cache-Control'] = 'no-store'
         resp['X-Content-Type-Options'] = 'nosniff'
@@ -137,4 +160,4 @@ class MaterialFileView(APIView):
 
     def get(self, request, pk):
         path, name, mime = services.file_for(user=request.user, material_id=pk)
-        return FileResponse(open(path, 'rb'), as_attachment=request.query_params.get('inline') != '1', filename=name, content_type=mime)
+        return FileResponse(open_stored(path), as_attachment=request.query_params.get('inline') != '1', filename=name, content_type=mime)

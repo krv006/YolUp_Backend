@@ -8,12 +8,14 @@ o'tishi mumkin, shuning uchun avval xavfsiz ID ro'yxati olinadi.
 """
 from datetime import timedelta
 
-from django.db.models import Avg, Count, F, Q, Sum
+from django.db.models import Avg, Count, F, Q, Sum, Window
+from django.db.models.functions import RowNumber
 from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.lessons.models import Attendance, Course, Enrollment, Lesson, LessonRating
 from apps.quizzes.models import QuizAttempt
+from apps.quizzes.selectors import names_in_course
 
 _ENROLLED = Enrollment.Status.APPROVED
 _FINISHED = Lesson.Status.FINISHED
@@ -201,18 +203,21 @@ def student_own_stats(student: User) -> dict:
     attempts = QuizAttempt.objects.filter(
         student=student, max_score__gt=0,
     ).select_related('quiz', 'quiz__course').order_by('-created_at')
+    numbered = attempts.annotate(attempt_number=Window(RowNumber(), partition_by=[F('quiz_id')], order_by=F('created_at').asc()))[:20]
 
+    names = names_in_course({attempt.quiz.course_id for attempt in numbered})
     recent = [
         {
             'quiz_id': str(attempt.quiz_id),
-            'quiz_title': attempt.quiz.title,
+            'quiz_title': names[attempt.quiz_id], 'topic': attempt.quiz.topic,
+            'attempt_number': attempt.attempt_number,
             'course_title': attempt.quiz.course.title,
             'score': attempt.score,
             'max_score': attempt.max_score,
             'percentage': round(attempt.score / attempt.max_score * 100, 1),
             'taken_at': attempt.created_at,
         }
-        for attempt in attempts[:20]
+        for attempt in numbered
     ]
     return {**_attempt_summary(attempts), 'recent_attempts': recent, **_student_overview(student, attempts)}
 

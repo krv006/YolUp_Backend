@@ -482,7 +482,7 @@ class QuizDetailView(APIView):
         bu orqali o'zgartirilmaydi."""
         quiz = _get_quiz(request.user, pk)
         serializer = QuizUpdateSerializer(
-            data=request.data, partial=True, context={'draft': quiz.status == Quiz.Status.DRAFT, 'request': request},
+            quiz, data=request.data, partial=True, context={'draft': quiz.status == Quiz.Status.DRAFT, 'request': request},
         )
         serializer.is_valid(raise_exception=True)
         quiz = services.update_quiz(teacher=request.user, quiz=quiz, **serializer.validated_data)
@@ -661,8 +661,8 @@ class QuizDraftView(APIView):
         if not isinstance(answers, list) or len(answers) > 500:
             raise ValidationError({'answers': _("`answers` ro'yxat bo'lishi kerak (ko'pi bilan 500 ta).")})
         try:
-            elapsed = max(0, int(request.data.get('elapsed_seconds') or 0))
-        except (TypeError, ValueError):
+            elapsed = min(max(0, int(request.data.get('elapsed_seconds') or 0)), 7 * 24 * 3600)
+        except (TypeError, ValueError, OverflowError):
             raise ValidationError({'elapsed_seconds': _("Son bo'lishi kerak.")}) from None
         draft, _created = QuizDraft.objects.update_or_create(
             quiz=quiz, student=request.user, defaults={'answers': answers, 'elapsed_seconds': elapsed},
@@ -744,9 +744,10 @@ class QuizMiniTestView(APIView):
         if not questions:
             raise ValidationError({'wrong_question_ids': _("Bu testda bunday savol topilmadi.")})
         material = ai_jobs.mini_test_material(quiz, questions)
+        name = services.display_name(quiz.title, quiz.topic)
         job = ai_jobs.create_job(
             teacher=request.user, uploads=[], course=quiz.course, subject='',
-            topic=f"{quiz.title}: xato qilingan mavzular"[:200], title=f'{quiz.title} — mini-test'[:200],
+            topic=f"{name}: xato qilingan mavzular"[:200], title=services.free_name(request.user, f'{name} — mini-test'),
             question_count=min(20, max(5, len(questions) * 2)), material_text_value=material,
         )
         return Response(AiQuizJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)

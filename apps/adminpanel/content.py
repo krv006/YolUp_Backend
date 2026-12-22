@@ -14,6 +14,7 @@ from apps.accounts.models import User
 from apps.chat import spam
 from apps.chat.models import ChatRoom, SpamReport
 from apps.core import audit
+from apps.core.limits import limited_text
 from apps.core.text import clean_text
 from apps.homework.models import Assignment
 from apps.lessons.models import Course, Enrollment, Lesson, LessonRating, LessonRecording
@@ -159,12 +160,13 @@ def reject_applicant(*, admin: User, applicant_id, reason, request=None) -> None
         audit.record(action='teacher.reject', actor=admin, target=teacher, meta={'reason': reason} if reason else None, request=request)
 
 
-def set_test_creation(*, teacher_id, enabled) -> dict:
+def set_test_creation(*, teacher_id, enabled, admin: User | None = None, request=None) -> dict:
     if not isinstance(enabled, bool):
         raise ValidationError({'enabled': _("true yoki false bo'lishi kerak.")})
     teacher = services.get_teacher(teacher_id)
     teacher.can_create_tests = enabled
     teacher.save(update_fields=['can_create_tests'])
+    audit.record(action='teacher.test_creation', actor=admin, target=teacher, meta={'enabled': enabled}, request=request)
     return {'name': full_name(teacher), 'enabled': enabled}
 
 
@@ -467,13 +469,13 @@ def reply_ticket(*, admin: User, pk, text, files=None) -> dict:
     from apps.support.views import _notify, _save_attachments, _validate_attachments
 
     ticket = _get_ticket(pk)
-    text = clean_text(text, 'text')
+    text = limited_text(text, 'text')
     validated = _validate_attachments(files or [], allow_voice=True)
     if not text and not validated:
         raise ValidationError({'text': _("Bo'sh bo'lmasin.")})
     if ticket.status == SupportTicket.Status.CLOSED:
         raise Conflict(_('Yopilgan murojaatga javob yuborib bo‘lmaydi.'))
-    message = SupportMessage.objects.create(ticket=ticket, author=admin, body=text[:5000], from_staff=True)
+    message = SupportMessage.objects.create(ticket=ticket, author=admin, body=text, from_staff=True)
     _save_attachments(message, validated)
     ticket.status = SupportTicket.Status.ANSWERED
     ticket.save(update_fields=['status', 'updated_at'])
@@ -651,7 +653,7 @@ def recipient_search(q: str, role: str = '') -> list:
 
 
 def send_announcement(*, admin: User, audience, text, title=None) -> dict:
-    text = clean_text(text, 'text')
+    text = limited_text(text, 'text')
     if not text:
         raise ValidationError({'text': _("Bo'sh bo'lmasin.")})
     if title is not None and not isinstance(title, str):

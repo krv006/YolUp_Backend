@@ -99,26 +99,19 @@ def can_write(user: User, room: ChatRoom) -> bool:
         # chiqsa yopiladi — o'qituvchi yana o'zi yozmaguncha.
         return room.teacher_opened or room.teacher_id in contacts.children_teacher_ids(user)
     if room.kind == ChatRoom.Kind.CHANNEL:
-        return room.teacher_id == user.id  # post yozish — faqat egasi; a'zolar izoh yozadi (`can_comment`)
+        return room.teacher_id == user.id  # post yozish — faqat egasi (izohlar 2026-12-22 da olib tashlangan)
     return True  # kurs guruhi: har bir a'zo yozadi (e'lon rejimi 2026-12-19 da olib tashlangan)
 
 
-def can_comment(user: User, room: ChatRoom) -> bool:
-    """Kanal posti ostida izoh yozish: egasi va har bir a'zo (o'quvchi ham, ota-ona ham)."""
-    return room.kind == ChatRoom.Kind.CHANNEL and can_read(user, room)
-
-
 def can_edit(user: User, room: ChatRoom, message: Message) -> bool:
-    """O'z xabarini tahrirlash: yozish huquqi hozir ham bo'lsa (bloklangan odam eski xabarini o'zgartirib yozaverolmaydi).
-    Kanal izohida `can_comment`."""
+    """O'z xabarini tahrirlash: yozish huquqi hozir ham bo'lsa (bloklangan odam eski xabarini o'zgartirib yozaverolmaydi)."""
     if message.sender_id != user.id or message.kind != Message.Kind.USER or message.message_type not in EDITABLE_TYPES:
         return False
     # ro'yxatda har bir xabar uchun so'raladi, shuning uchun natija xona ob'ektida eslab qolinadi
     memo = room.__dict__.setdefault('_can_edit_memo', {})
-    key = (user.id, message.thread_root_id is not None)
-    if key not in memo:
-        memo[key] = can_comment(user, room) if key[1] else can_write(user, room)
-    return memo[key]
+    if user.id not in memo:
+        memo[user.id] = can_write(user, room)
+    return memo[user.id]
 
 
 def is_room_teacher(user: User, room: ChatRoom) -> bool:
@@ -164,17 +157,11 @@ def capabilities(user: User, room: ChatRoom, message: Message) -> dict:
     }
 
 
-def visible_messages(room: ChatRoom, user: User, thread=None):
+def visible_messages(room: ChatRoom, user: User):
     """Foydalanuvchi ko'radigan xabarlar: hamma uchun o'chirilganlar va "men uchun o'chirilgan"lar chiqarilgan.
-    Kanal izohlari asosiy lentada CHIQMAYDI — ular `thread=<post>` bilan alohida olinadi (post qatorida `comment_count`)."""
-    base = room.messages.filter(thread_root=thread) if thread is not None else room.messages.filter(thread_root__isnull=True)
-    if room.kind == ChatRoom.Kind.CHANNEL and thread is None:
-        comments = Message.objects.filter(thread_root=OuterRef('pk'), deleted_at__isnull=True).order_by().values('thread_root')
-        base = base.annotate(comment_total=Coalesce(
-            Subquery(comments.annotate(c=Count('pk')).values('c'), output_field=IntegerField()), 0,
-        ))
+    Eski kanal izohlari (`thread_root`, 2026-12-22 gacha yozilgan) bazada turadi, lekin hech qayerda ko'rinmaydi."""
     return (
-        base.filter(deleted_at__isnull=True)
+        room.messages.filter(thread_root__isnull=True, deleted_at__isnull=True)
         .exclude(hides__user=user)
         .select_related('sender', 'reply_to', 'reply_to__sender', 'assignment', 'forwarded_from_author')
         .prefetch_related('mentions', 'files', Prefetch('reactions', queryset=MessageReaction.objects.only('message_id', 'user_id', 'emoji')))

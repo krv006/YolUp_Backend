@@ -242,6 +242,12 @@ class Lesson(TimeStampedUUIDModel, SoftDeleteModel):
             self.room_name = f'lesson-{uuid.uuid4().hex[:12]}'
         super().save(*args, **kwargs)
 
+    @property
+    def began_at(self):
+        """Dars haqiqatda boshlangan payt: kechikish, kelmaganlik va davomat hisobi SHUNDAN. `live_started_at` emas, chunki u
+        o'qituvchi jonli darsga har qayta kirganda yangilanadi. Bazadagi ifodasi: `lessons/selectors.began_at_expr`."""
+        return self.first_live_at or self.live_started_at or self.starts_at
+
     def __str__(self):
         return f'{self.title or self.course.title} ({self.starts_at:%Y-%m-%d %H:%M})'
 

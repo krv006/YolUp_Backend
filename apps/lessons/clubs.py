@@ -12,6 +12,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from apps.accounts.models import User
 from apps.core import audit
+from apps.core.limits import limited_text
 from apps.core.text import clean_text
 
 from .models import Course, Enrollment, Lesson, archive_membership
@@ -79,7 +80,7 @@ def create_club(*, teacher: User, title, description='', subject='', course_ids=
         raise ValidationError({'subject': _("Noma'lum fan.")})
     members = _students(teacher, course_ids, student_ids)
     club = services.create_course(
-        teacher=teacher, request=request, title=title, description=clean_text(description, 'description'),
+        teacher=teacher, request=request, title=title, description=limited_text(description, 'description'),
         subject=subject or Course.Subject.OTHER, kind=Course.Kind.CLUB,
     )
     added = _enroll(club, members)
@@ -98,7 +99,7 @@ def update_club(*, teacher: User, club_id, title=None, description=None, request
         club.title = title
         fields.append('title')
     if description is not None:
-        club.description = clean_text(description, 'description')
+        club.description = limited_text(description, 'description')
         fields.append('description')
     if fields:
         club.save(update_fields=[*fields, 'updated_at'])

@@ -41,6 +41,9 @@ class VoiceRoomViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
     def get_queryset(self):
         return selectors.rooms_for(self.request.user, course_id=self.request.query_params.get('course'))
 
+    def _room(self, room) -> dict:
+        return VoiceRoomSerializer(room, context=self.get_serializer_context()).data
+
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -49,7 +52,7 @@ class VoiceRoomViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
             user=request.user, course=data['course'], title=data.get('title', ''),
             access_mode=data.get('access_mode', 'open'), scheduled_at=data.get('scheduled_at'),
         )
-        return Response(VoiceRoomSerializer(room).data, status=status.HTTP_201_CREATED)
+        return Response(self._room(room), status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['post'])
     def join(self, request, pk=None):
@@ -64,7 +67,7 @@ class VoiceRoomViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
     @action(detail=True, methods=['post'])
     def close(self, request, pk=None):
         room = services.close_room(user=request.user, room_id=pk, request=request)
-        return Response(VoiceRoomSerializer(room).data)
+        return Response(self._room(room))
 
     @action(detail=True, methods=['get', 'post', 'delete'], url_path='raise-hand')
     def raise_hand(self, request, pk=None):
@@ -83,6 +86,17 @@ class VoiceRoomViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
     @action(detail=True, methods=['post'], url_path=fr'raise-hand/(?P<user_id>{_UUID_RE})/dismiss')
     def dismiss_hand(self, request, pk=None, user_id=None):
         return Response(services.answer_hand(user=request.user, room_id=pk, target_user_id=user_id, allow=False))
+
+    @action(detail=True, methods=['post'])
+    def invite(self, request, pk=None):
+        """Xona egasi: `{user_ids: [...]}` — guruh a'zolarini taklif qiladi (so'rovsiz kiradi, bildirishnoma oladi)."""
+        return Response({'invited': services.invite(
+            user=request.user, room_id=pk, user_ids=request.data.get('user_ids'), request=request)})
+
+    @action(detail=True, methods=['get'])
+    def invitable(self, request, pk=None):
+        """Xona egasi: taklif qilish mumkin bo'lgan guruh a'zolari va ularning holati (`?q=` — qidiruv)."""
+        return Response(services.invitable(user=request.user, room_id=pk, q=request.query_params.get('q')))
 
     @action(detail=True, methods=['post'], url_path='request-join')
     def request_join(self, request, pk=None):

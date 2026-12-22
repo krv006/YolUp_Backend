@@ -41,13 +41,6 @@ class EditPermissionTests(AuditBase):
         self.assertFalse(self.capability(self.student, message))
         self.assertEqual(self.edit(self.student, message).status_code, 403)
 
-    def test_channel_members_still_edit_their_own_comments(self):
-        channel = self.api(self.teacher).post(
-            '/api/v1/chat/channels/', {'title': 'K', 'course_ids': [str(self.course.id)]}, format='json').data['id']
-        room = ChatRoom.objects.get(pk=channel)
-        post = self.message(room, self.teacher)
-        self.assertEqual(self.edit(self.student, self.message(room, thread_root=post)).status_code, 200)
-
 
 class ForwardAndReactionTests(AuditBase):
     def test_forwarded_messages_are_pushed_like_new_ones(self):

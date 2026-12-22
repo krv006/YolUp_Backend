@@ -464,6 +464,12 @@ class AiExamJobTests(QuizTestBase):
         note = Notification.objects.get(kind='ai_quiz_ready')
         self.assertIn('qoralama', note.description)
 
+    def test_untitled_ai_tests_of_one_exam_get_different_names(self):
+        ids = [self.start(exam_name='IELTS Reading', topic=topic).json()['id'] for topic in ('Bees', 'Trees')]
+        self.sync()
+        titles = [Quiz.objects.get(pk=AiQuizJob.objects.get(pk=pk).quiz_id).title for pk in ids]
+        self.assertEqual(len(set(titles)), 2, titles)
+
     def test_an_ai_test_for_a_group_is_published_and_the_teacher_is_told(self):
         job_id = self.start(exam_name='IELTS Reading').json()['id']
         self.sync()

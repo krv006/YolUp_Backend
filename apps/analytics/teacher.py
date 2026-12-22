@@ -24,6 +24,7 @@ from apps.accounts.models import User
 from apps.homework.models import Assignment, Submission
 from apps.lessons.models import Attendance, Course, Enrollment, FocusEvent, Lesson, LessonRating
 from apps.quizzes.models import AnswerResponse, Question, Quiz, QuizAttempt
+from apps.quizzes.selectors import names_in_course
 
 from .selectors import _add_months, _format_label
 
@@ -128,7 +129,7 @@ class _Data:
             lesson__in=finished, joined_at__isnull=False).values_list('lesson_id', 'student_id'))
         self.lesson_totals = {}  # dars_id -> (qatnashgan, kutilgan)
         for lesson in finished:
-            moment, came, expected = lesson.live_started_at or lesson.starts_at, 0, 0
+            moment, came, expected = lesson.began_at, 0, 0
             for row in self.by_course[lesson.course_id]:
                 present = (lesson.id, row.student.id) in attended
                 if present or row.enrollment.member_at(moment):
@@ -426,12 +427,12 @@ def _weak_questions(data: _Data) -> list:
     ).filter(n__gte=3).annotate(share=F('right') * 100.0 / F('n')).filter(share__lt=60).order_by(
         'share', '-n', 'question_id')[:WEAK_QUESTIONS])
     questions = Question.objects.select_related('quiz').in_bulk([row['question_id'] for row in rows])
-    result = []
+    result, names = [], names_in_course(data.ids)
     for row in rows:
         question = questions[row['question_id']]
         result.append({
             'question_id': str(question.id), 'text': question.text[:300],
-            'quiz_id': str(question.quiz_id), 'quiz_title': question.quiz.title or question.quiz.topic,
+            'quiz_id': str(question.quiz_id), 'quiz_title': names[question.quiz_id],
             'answers_count': row['n'], 'correct_rate': round(float(row['share']), 1),
         })
     return result
@@ -476,11 +477,11 @@ def course_detail(teacher: User, course_id, range_key: str = '30d', now=None) ->
             'id': str(item.id), 'title': item.title, 'due_at': item.due_at, 'submitted': done, 'expected': expected,
             'completion': _rate(done, expected), 'score': _mean(by_source['homework', item.id]), 'pending_reviews': waiting[item.id],
         })
-    quizzes = []
+    quizzes, names = [], names_in_course(data.ids)
     for quiz in _recent(data.quizzes, period, lambda x: x.moment):
         taken, expected = data.quiz_totals[quiz.id]
         quizzes.append({
-            'id': str(quiz.id), 'title': quiz.title or quiz.topic, 'due_at': quiz.due_at, 'taken': taken, 'expected': expected,
+            'id': str(quiz.id), 'title': names[quiz.id], 'due_at': quiz.due_at, 'taken': taken, 'expected': expected,
             'completion': _rate(taken, expected), 'score': _mean(by_source['quiz', quiz.id]),
         })
     return {
@@ -528,7 +529,7 @@ def student_detail(teacher: User, student_id, range_key: str = '30d', course_id=
             'group_average': {key: average[key] for key in MAIN_KEYS},
         })
 
-    titles = {course.id: course.title for course in courses}
+    titles, names = {course.id: course.title for course in courses}, names_in_course(data.ids)
     exits = dict(FocusEvent.objects.filter(
         student_id=student_id, kind=FocusEvent.Kind.EXIT, lesson_id__in=list(data.lesson_totals),
     ).order_by().values('lesson_id').annotate(n=Count('id')).values_list('lesson_id', 'n'))
@@ -558,7 +559,7 @@ def student_detail(teacher: User, student_id, range_key: str = '30d', course_id=
             'status': submission_status(item), 'on_time': on_time, 'score': scores.get(('homework', item.id)),
         } for _at, _sent, on_time, item in _recent(homework, period, lambda x: x[0])],
         'quizzes': [{
-            'id': str(quiz.id), 'course_title': titles[quiz.course_id], 'title': quiz.title or quiz.topic, 'due_at': quiz.due_at,
+            'id': str(quiz.id), 'course_title': titles[quiz.course_id], 'title': names[quiz.id], 'due_at': quiz.due_at,
             'taken': done, 'score': scores.get(('quiz', quiz.id)),
         } for _at, done, quiz in _recent(quizzes, period, lambda x: x[0])],
     }

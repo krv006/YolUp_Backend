@@ -212,7 +212,7 @@ class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJs
         from .models import ChatRoom
 
         room = ChatRoom.objects.select_related('course', 'teacher', 'student').filter(pk=self.room_id).first()
-        return room is not None and (selectors.can_write(user, room) or selectors.can_comment(user, room))
+        return room is not None and selectors.can_write(user, room)
 
     @database_sync_to_async
     def _can_read(self, user, room_id) -> bool:

@@ -132,9 +132,9 @@ class AttendanceParentTests(ParentFixture):
         other_teacher = make('t2', User.Role.TEACHER)
         self.assertEqual(client_for(other_teacher).patch(url, {'teacher_note': 'x'}, format='json').status_code, 404)  # ko'rinmaydi
         self.assertEqual(client_for(self.teacher).patch(url, {'joined_at': '2020-01-01T00:00:00Z'}, format='json').status_code, 400)
-        self.assertEqual(client_for(self.teacher).patch(url, {'teacher_note': 'x' * 3000}, format='json').status_code, 200)
+        self.assertEqual(client_for(self.teacher).patch(url, {'teacher_note': 'x' * 3000}, format='json').status_code, 400)
         self.a2.refresh_from_db()
-        self.assertEqual(len(self.a2.teacher_note), 2000)
+        self.assertEqual(self.a2.teacher_note, '')  # jim qirqilmaydi
 
     def test_analytics_consent_hides_the_child_from_the_list(self):
         Consent.objects.create(student=self.toshmat, granted_by=self.parent, kind=Consent.Kind.ANALYTICS, granted=False)
@@ -183,6 +183,7 @@ class AttendanceNotificationTests(ParentFixture):
         self.quiet_parent = make('p2', User.Role.PARENT, notify_child_absent=False)
         ParentChildLink.objects.create(parent=self.quiet_parent, student=self.toshmat, status=ParentChildLink.Status.APPROVED)
         self.live = self.lesson(self.english, days_ago=0, status=Lesson.Status.LIVE)
+        Enrollment.objects.update(joined_at=timezone.now() - timedelta(days=30))  # guruhda darsdan oldin bo'lgan
 
     def join(self, student, minutes_after_start=None):
         if minutes_after_start is not None:

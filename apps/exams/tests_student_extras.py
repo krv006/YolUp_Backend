@@ -1,6 +1,9 @@
 """Mock imtihon: guruh o'rtachasi, ro'yxatda o'z natijam, rasm, PDF, xatolar ustida AI mashq; maqsad ball va interfeys sozlamalari."""
 from unittest import mock
 
+from apps.accounts.models import User
+
+from .models import ExamAttempt
 from .tests import ExamTestBase
 
 
@@ -19,6 +22,13 @@ class ExamStudentExtrasTests(ExamTestBase):
         body = self.results(exam['id'], self.child_token).json()
         self.assertEqual(body['group_average'], 25.0)
         self.assertIn('avatar', body['results'][0]['student'])
+
+    def test_group_average_ignores_students_who_left_the_group(self):
+        exam = self.finished_exam()
+        gone = User.objects.get(username='s2')
+        ExamAttempt.objects.create(exam_id=exam['id'], student=gone)
+        body = self.results(exam['id'], self.teacher_token).json()
+        self.assertEqual((len(body['results']), body['group_average']), (1, 25.0))
 
     def test_group_average_is_none_while_exam_is_running(self):
         exam = self.make_exam()

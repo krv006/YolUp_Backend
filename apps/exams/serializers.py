@@ -3,6 +3,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 
+from apps.core.limits import MAX_NOTE, check_ahead
 from apps.lessons.models import Course
 from apps.quizzes.models import Quiz
 from apps.quizzes.serializers import AnswerSubmitSerializer, GroupReadSerializer, QuestionTakeSerializer
@@ -32,6 +33,7 @@ class ExamCreateSerializer(serializers.Serializer):
     def validate(self, attrs):
         if not attrs.get('start_now') and not attrs.get('starts_at'):
             raise serializers.ValidationError({'starts_at': _('Boshlanish vaqtini kiriting yoki "hozir boshlash"ni tanlang.')})
+        check_ahead(attrs.get('starts_at'), 'starts_at')
         return attrs
 
 
@@ -40,10 +42,14 @@ class ExamUpdateSerializer(serializers.Serializer):
     starts_at = serializers.DateTimeField(required=False)
     start_now = serializers.BooleanField(required=False, default=False)
 
+    def validate(self, attrs):
+        check_ahead(attrs.get('starts_at'), 'starts_at')
+        return attrs
+
 
 class TemplateWriteSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=120)
-    description = serializers.CharField(required=False, allow_blank=True, default='')
+    description = serializers.CharField(required=False, allow_blank=True, default='', max_length=MAX_NOTE)
     items = serializers.ListField(child=serializers.DictField(), allow_empty=False)
     scoring = serializers.DictField(required=False, default=dict)
 

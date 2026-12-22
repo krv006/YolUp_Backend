@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.permissions import RequirePerm
+from apps.core.uploads import open_stored
 from apps.lessons.models import Lesson
 
 from . import attachments, channel_service, contacts, preview, selectors, services, spam
@@ -126,14 +127,9 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
         if not selectors.can_read(request.user, room):
             self.permission_denied(request)
         params = request.query_params
-        thread = None
-        if params.get('thread'):  # kanal posti izohlari
-            thread = Message.objects.filter(
-                pk=params['thread'] if services._is_uuid(params['thread']) else None, room=room, thread_root__isnull=True,
-            ).first()
-            if thread is None:
-                raise ValidationError({'thread': _('Post bu kanalda topilmadi.')})
-        qs = selectors.visible_messages(room, request.user, thread=thread)
+        if params.get('thread'):  # kanal izohlari olib tashlangan (2026-12-22): eski ilova bo'sh ro'yxat oladi, lenta emas
+            return Response({'items': [], 'has_more': False} if params.get('before') or params.get('limit') else [])
+        qs = selectors.visible_messages(room, request.user)
         if params.get('around'):
             return self._messages_around(request, room, qs, params)
         after, before, limit = params.get('after'), params.get('before'), params.get('limit')
@@ -159,7 +155,7 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
         else:
             items = sorted(qs.order_by('-created_at')[:100], key=lambda m: m.created_at)
             has_more = False
-        if params.get('mark_read') != '0' and thread is None:
+        if params.get('mark_read') != '0':
             services.mark_read(user=request.user, room=room)
         data = MessageSerializer(items, many=True, context=self._message_context(request, room)).data
         if paginated and not after:
@@ -206,7 +202,7 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
         if kind not in ('file', 'media'):
             raise ValidationError({'kind': _("file yoki media bo'lishi kerak.")})
         rows = (
-            MessageAttachment.objects.filter(message__room=room, message__deleted_at__isnull=True)
+            MessageAttachment.objects.filter(message__room=room, message__deleted_at__isnull=True, message__thread_root__isnull=True)
             .exclude(message__hides__user=request.user).exclude(message__message_type=Message.Type.VOICE)
             .select_related('message', 'message__sender').order_by('-message__created_at', 'order')
         )
@@ -462,8 +458,7 @@ class ChatRoomViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class ChannelViewSet(viewsets.ViewSet):
-    """Kanallar (faqat o'qituvchi boshqaradi). O'qish/post/izoh — oddiy chat endpointlari (`/chat/rooms/<id>/messages/`,
-    izohlar: `?thread=<post_id>`, izoh yozish: `thread_root_id`). Kanallar `GET /chat/rooms/` da `kind: "channel"` bilan chiqadi."""
+    """Kanallar (faqat o'qituvchi boshqaradi). O'qish va post yozish — oddiy chat endpointlari (`/chat/rooms/<id>/messages/`). Kanallar `GET /chat/rooms/` da `kind: "channel"` bilan chiqadi."""
 
     permission_classes = [RequirePerm('chat.use')]
 
@@ -677,9 +672,12 @@ MAX_RANGE_BYTES = 4 * 1024 * 1024
 
 
 def _ranged(request, field_file, content_type):
-    match = re.match(r'bytes=(\d*)-(\d*)$', request.headers.get('Range', ''))
-    size = field_file.size
-    if not match or not size or match.groups() == ('', ''):
+    match = re.match(r'bytes=(\d{0,18})-(\d{0,18})$', request.headers.get('Range', ''))
+    if not match or match.groups() == ('', ''):
+        return None
+    with open_stored(field_file):  # diskda yo'q fayl: 404
+        size = field_file.size
+    if not size:
         return None
     first, last = match.groups()
     if first == '':
@@ -735,7 +733,7 @@ def _serve(request, message, field_file, content_type, name):
         response = None
     if response is None:
         disposition = _content_disposition('inline' if viewable and not download else 'attachment', name)
-        response = _ranged(request, field_file, content_type) or FileResponse(field_file.open('rb'), content_type=content_type)
+        response = _ranged(request, field_file, content_type) or FileResponse(open_stored(field_file), content_type=content_type)
     response['Content-Disposition'] = disposition
     response['Cache-Control'] = 'no-store'
     response['X-Content-Type-Options'] = 'nosniff'

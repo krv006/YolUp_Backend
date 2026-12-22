@@ -1,9 +1,10 @@
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.accounts.models import User
 from apps.accounts.serializers import UserSerializer
 
-from . import presence, preview, selectors
+from . import contacts, presence, preview, selectors
 from .models import ChatRoom, Message, RoomRead
 
 
@@ -48,7 +49,7 @@ class MessageSerializer(serializers.ModelSerializer):
     capabilities = serializers.SerializerMethodField()
     type = serializers.SerializerMethodField()
     my_submission = serializers.SerializerMethodField()
-    # Kanal posti: izohlar soni; izoh: qaysi postniki (`thread_root`)
+    # Kanal izohlari olib tashlangan (2026-12-22): eski ilovalar uchun kanal postida doim 0, boshqa xabarda null
     comment_count = serializers.SerializerMethodField()
 
     class Meta:
@@ -64,12 +65,7 @@ class MessageSerializer(serializers.ModelSerializer):
         read_only_fields = ['room', 'sender', 'thread_root']
 
     def get_comment_count(self, obj) -> int | None:
-        if obj.thread_root_id is not None or obj.room.kind != ChatRoom.Kind.CHANNEL:
-            return None
-        value = getattr(obj, 'comment_total', None)
-        if value is None:
-            value = obj.comments.filter(deleted_at__isnull=True).count()
-        return value
+        return 0 if obj.room.kind == ChatRoom.Kind.CHANNEL else None
 
     def get_file_url(self, obj) -> str | None:
         if not obj.file:
@@ -285,7 +281,14 @@ class ChatRoomSerializer(serializers.ModelSerializer):
         # Sarlavhadagi "Hozir onlayn" / "Bugun 14:32 da faol edi" — alohida `members/` so'rovisiz
         data['is_online'] = bool(presence.online_ids([other.id]))
         data['last_seen_at'] = serializers.DateTimeField().to_representation(other.last_seen_at) if other.last_seen_at else None
+        # O'qituvchi uchun: suhbatdosh ota-ona bo'lsa, uning qaysi o'quvchilarining ota-onasi
+        data['children'] = self._children_of(other) if other.role == User.Role.PARENT and user.role == User.Role.TEACHER else []
         return data
+
+    def _children_of(self, parent) -> list:
+        if '_children_by_parent' not in self.context:
+            self.context['_children_by_parent'] = contacts.children_by_parent(self.context['request'].user)
+        return self.context['_children_by_parent'].get(parent.pk, [])
 
     def get_last_message(self, obj):
         # view'da prefetch qilingan bo'lsa ro'yxatdan olamiz (N+1 oldini olish)
@@ -384,7 +387,7 @@ class ChatRoomSerializer(serializers.ModelSerializer):
         return selectors.can_write(self.context['request'].user, obj)
 
     def get_can_comment(self, obj) -> bool:
-        return selectors.can_comment(self.context['request'].user, obj)
+        return False  # kanal izohlari olib tashlangan; maydon eski mijozlar uchun qoldi
 
     def _unpaid(self, obj):
         user = self.context['request'].user
@@ -437,8 +440,8 @@ class ChatRoomSerializer(serializers.ModelSerializer):
             'download': selectors.can_download(user, obj),
             'manage_downloads': teacher,  # "Yuklab olish" sozlamasini o'zgartira oladi
         }
-        if obj.kind == ChatRoom.Kind.CHANNEL:  # kanalda alohida: post yozish (`write`) faqat egasi, izoh (`comment`) — a'zolar
-            caps['comment'] = selectors.can_comment(user, obj)
+        if obj.kind == ChatRoom.Kind.CHANNEL:
+            caps['comment'] = False  # izohlar olib tashlangan
         return caps
 
     def get_online_count(self, obj) -> int:

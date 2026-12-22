@@ -46,62 +46,51 @@ class ChannelTests(BaseChatRules):
         self.assertEqual(self.create(user=self.student).status_code, 403)
         self.assertEqual(self.create(title='  ').status_code, 400)
 
-    def test_only_owner_posts_members_comment_and_comments_stay_out_of_the_feed(self):
+    def test_only_owner_posts_and_comments_are_gone(self):
+        """2026-12-22: kanalda izoh yo'q. Maydonlar shartnomada qoladi (`can_comment: false`, `comment_count: 0`)."""
         room_id = self.create(course_ids=[str(self.course.id)]).data['id']
-        # a'zo (o'quvchi) post yoza olmaydi
-        no = self.api(self.student).post(f'/api/v1/chat/rooms/{room_id}/messages/', {'text': 'salom'}, format='json')
-        self.assertEqual(no.status_code, 403)
-        post = self.api(self.teacher).post(f'/api/v1/chat/rooms/{room_id}/messages/', {'text': 'Yangi post'}, format='json')
-        self.assertEqual(post.status_code, 201, post.content)
-        self.assertEqual(post.data['comment_count'], 0)
-        # o'quvchi ham, ota-ona ham izoh yoza oladi
-        for user in (self.student, self.parent):
-            c = self.api(user).post(
-                f'/api/v1/chat/rooms/{room_id}/messages/', {'text': f'izoh {user.username}', 'thread_root_id': post.data['id']}, format='json',
-            )
-            self.assertEqual(c.status_code, 201, c.content)
-            self.assertEqual(str(c.data['thread_root']), post.data['id'])
-        # asosiy lentada faqat post, comment_count bilan
-        feed = self.api(self.student).get(f'/api/v1/chat/rooms/{room_id}/messages/').json()
-        self.assertEqual([(m['text'], m['comment_count']) for m in feed], [('Yangi post', 2)])
-        # izohlar alohida
-        thread = self.api(self.student).get(f'/api/v1/chat/rooms/{room_id}/messages/', {'thread': post.data['id']}).json()
-        self.assertEqual([m['text'] for m in thread], ['izoh c_s', 'izoh c_p'])
-        self.assertTrue(all(m['comment_count'] is None for m in thread))
+        url = f'/api/v1/chat/rooms/{room_id}/messages/'
+        self.assertEqual(self.api(self.student).post(url, {'text': 'salom'}, format='json').status_code, 403)
+        post = self.api(self.teacher).post(url, {'text': 'Yangi post'}, format='json')
+        self.assertEqual((post.status_code, post.data['comment_count']), (201, 0))
+        for user in (self.teacher, self.student, self.parent):
+            resp = self.api(user).post(url, {'text': 'izoh', 'thread_root_id': post.data['id']}, format='json')
+            self.assertEqual(resp.status_code, 400, (user.username, resp.content))
+            self.assertIn('thread_root_id', resp.json()['error']['details'])
+            room = self.api(user).get(f'/api/v1/chat/rooms/{room_id}/').json()
+            self.assertEqual((room['can_comment'], room['capabilities']['comment']), (False, False))
+        self.assertEqual(Message.objects.filter(room_id=room_id).count(), 1)
 
-    def test_non_members_cannot_read_or_comment(self):
+    def test_old_comments_are_not_shown_anywhere(self):
         room_id = self.create(course_ids=[str(self.course.id)]).data['id']
-        post = self.api(self.teacher).post(f'/api/v1/chat/rooms/{room_id}/messages/', {'text': 'P'}, format='json').data
+        post = Message.objects.create(room_id=room_id, sender=self.teacher, text='Post')
+        comment = Message.objects.create(room_id=room_id, sender=self.student, text='eski izoh', thread_root=post)
+        url = f'/api/v1/chat/rooms/{room_id}/messages/'
+        self.assertEqual([(m['text'], m['comment_count']) for m in self.api(self.student).get(url).json()], [('Post', 0)])
+        self.assertEqual(self.api(self.student).get(url, {'thread': str(post.id)}).json(), [])
+        self.assertEqual(self.api(self.teacher).get(f'{url}search/', {'q': 'izoh'}).json()['total'], 0)
+        self.assertEqual(self.api(self.student).patch(f'/api/v1/chat/messages/{comment.id}/', {'text': 'x'}, format='json').status_code, 404)
+
+    def test_non_members_cannot_read(self):
+        room_id = self.create(course_ids=[str(self.course.id)]).data['id']
         for outsider in (self.s3, self.stranger_parent, self.other_teacher):
             self.assertEqual(self.api(outsider).get(f'/api/v1/chat/rooms/{room_id}/messages/').status_code, 404, outsider.username)
-            self.assertIn(self.api(outsider).post(
-                f'/api/v1/chat/rooms/{room_id}/messages/', {'text': 'x', 'thread_root_id': post['id']}, format='json',
-            ).status_code, (403, 404))
 
-    def test_comment_must_target_a_real_post_of_a_channel(self):
+    def test_after_must_be_a_time(self):
         room_id = self.create(course_ids=[str(self.course.id)]).data['id']
-        bad = self.api(self.student).post(
-            f'/api/v1/chat/rooms/{room_id}/messages/', {'text': 'x', 'thread_root_id': '00000000-0000-0000-0000-000000000000'}, format='json',
-        )
-        self.assertEqual(bad.status_code, 404)
-        group_msg = Message.objects.create(room=self.course.chat_room, sender=self.teacher, text='g')
-        wrong = self.api(self.student).post(
-            f'/api/v1/chat/rooms/{self.course.chat_room.id}/messages/', {'text': 'x', 'thread_root_id': str(group_msg.id)}, format='json',
-        )
-        self.assertEqual(wrong.status_code, 400)  # guruhda izoh yo'q
+        for bad in ('kecha', '2026-13-40T00:00:00', 'undefined'):
+            resp = self.api(self.student).get(f'/api/v1/chat/rooms/{room_id}/messages/', {'after': bad})
+            self.assertEqual(resp.status_code, 400, bad)
 
-    def test_channels_are_listed_with_other_chats_and_comments_do_not_count_as_unread(self):
+    def test_channels_are_listed_with_other_chats(self):
         room_id = self.create(course_ids=[str(self.course.id)]).data['id']
-        post = self.api(self.teacher).post(f'/api/v1/chat/rooms/{room_id}/messages/', {'text': 'P'}, format='json').data
-        self.api(self.classmate).post(
-            f'/api/v1/chat/rooms/{room_id}/messages/', {'text': 'izoh', 'thread_root_id': post['id']}, format='json',
-        )
+        self.api(self.teacher).post(f'/api/v1/chat/rooms/{room_id}/messages/', {'text': 'P'}, format='json')
         rooms = {r['id']: r for r in self.api(self.student).get('/api/v1/chat/rooms/').json()['results']}
         row = rooms[room_id]
         self.assertEqual((row['kind'], row['title'], row['unread_count']), ('channel', 'Yangiliklar', 1))  # faqat post
         self.assertEqual(row['last_message']['text'], 'P')
         self.assertFalse(row['can_write'])
-        self.assertTrue(row['can_comment'])
+        self.assertFalse(row['can_comment'])
         # ota-ona ham ro'yxatda ko'radi (faqat kanalni)
         parent_rooms = self.api(self.parent).get('/api/v1/chat/rooms/').json()['results']
         self.assertEqual([r['id'] for r in parent_rooms if r['kind'] != 'direct'], [room_id])

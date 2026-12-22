@@ -20,7 +20,9 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied, 
 
 from apps.accounts.models import ParentChildLink, User
 from apps.core import audit
-from apps.core.text import clean_text, parse_moment
+from apps.core.limits import MAX_NOTE, check_ahead, limited_text
+from apps.core.text import clean_text, parse_moment, time_left
+from apps.core.uploads import original_file_name
 from apps.lessons.models import Course, Enrollment, Lesson
 
 from apps.quizzes import ai_usage, llm
@@ -445,14 +447,17 @@ def _submission_dict(s: Submission, include_result: bool = True, is_teacher: boo
         data['ai_checking_since'] = s.updated_at if s.status == Submission.Status.CHECKING else None
         if include_result:
             data['ai_result'] = s.ai_result
-            data['focus'] = focus_summary(assignment_id=s.assignment_id, student=s.student)
+            data['focus'] = focus_summary(assignment_id=s.assignment_id, student=s.student, until=s.created_at)
     return data
 
 
 # ── vazifa (Assignment) ─────────────────────────────────────────────────────
-def _parse_due(due_at):
-    """datetime-local ('2026-08-05T14:30') yoki ISO satrni aware datetime'ga."""
-    return parse_moment(due_at, 'due_at')
+MAX_TITLE = 200
+
+
+def _parse_due(due_at, current=None):
+    """datetime-local ('2026-08-05T14:30') yoki ISO satrni aware datetime'ga. `current` — vazifaning hozirgi muddati."""
+    return check_ahead(parse_moment(due_at, 'due_at'), 'due_at', current=current)
 
 
 def _resolve_lesson(*, course: Course, lesson_id) -> Lesson | None:
@@ -505,7 +510,7 @@ def create_assignment(*, teacher: User, course_id, title: str, description: str 
             raise ValidationError({
                 'attachment': _('Fayl %(max_mb)s MB dan katta.') % {'max_mb': rules.MAX_FILE_SIZE_MB},
             })
-        attachment_name = (attachment.name or 'vazifa')[:255]
+        attachment_name = original_file_name(attachment.name, 'vazifa')
 
     voice_ms = voice_mime = None
     if voice is not None:
@@ -517,14 +522,14 @@ def create_assignment(*, teacher: User, course_id, title: str, description: str 
         voice=voice, voice_duration_ms=voice_ms, voice_mime=voice_mime or '',
         google_form_url=form_url,
         lesson=lesson,
-        title=clean_text(title, 'title'),
-        description=clean_text(description, 'description'),
+        title=limited_text(title, 'title', MAX_TITLE),
+        description=limited_text(description, 'description'),
         body=sanitize_html(body),
         attachment=attachment,
         attachment_name=attachment_name,
         due_at=_parse_due(due_at),
         skill_key=skill_key,
-        extra_instructions=clean_text(extra_instructions, 'extra_instructions'),
+        extra_instructions=limited_text(extra_instructions, 'extra_instructions'),
         status=status,
         announce_in_chat=_bool(announce_in_chat, True),
         allow_late=_bool(allow_late, True),
@@ -577,7 +582,7 @@ def _notify_parents_due_soon(assignment: Assignment, pending_students: list, now
             notification = notification_services.send_event(
                 sender=assignment.course.teacher, recipients=parents, kind='homework_due_soon',
                 link_type='assignment', link_id=str(assignment.pk),
-                description=f"{_display_name(student)}: «{assignment.title}» topshirish muddatiga 24 soat qoldi.",
+                description=f"{_display_name(student)}: «{assignment.title}» topshirish muddatiga {time_left(assignment.due_at - now)} qoldi.",
                 data={'student_id': str(student.pk), 'assignment_id': str(assignment.pk), 'name': _display_name(student),
                       'due_at': assignment.due_at.isoformat()},
             )
@@ -635,7 +640,7 @@ def send_deadline_reminders(*, now=None) -> dict:
                 sent['halfway'] += delivered
 
         if a.reminder_1h_sent_at is None and now >= a.due_at - timedelta(hours=1):
-            description = f'«{a.course.title}»: «{a.title}» topshirish muddatiga 1 soat qoldi!'
+            description = f'«{a.course.title}»: «{a.title}» topshirish muddatiga {time_left(a.due_at - now)} qoldi!'
             delivered = _notify_students(a, pending, kind='homework_reminder', description=description)
             if delivered:
                 a.reminder_1h_sent_at = now
@@ -674,16 +679,16 @@ def update_assignment(
     if title is not _UNSET:
         if not clean_text(title, 'title'):
             raise ValidationError({'title': _('Vazifa nomi majburiy.')})
-        a.title = clean_text(title, 'title')
+        a.title = limited_text(title, 'title', MAX_TITLE)
         fields.append('title')
     if description is not _UNSET:
-        a.description = clean_text(description, 'description')
+        a.description = limited_text(description, 'description', max(MAX_NOTE, len(a.description)))
         fields.append('description')
     if body is not _UNSET:
         a.body = sanitize_html(body)
         fields.append('body')
     if due_at is not _UNSET:
-        new_due = _parse_due(due_at)
+        new_due = _parse_due(due_at, a.due_at)
         if new_due != a.due_at:  # muddat ko'chdi: eslatmalar yangi muddat bo'yicha qaytadan yuboriladi
             a.reminder_halfway_sent_at = a.reminder_1h_sent_at = a.reminder_parents_sent_at = None
             fields += ['reminder_halfway_sent_at', 'reminder_1h_sent_at', 'reminder_parents_sent_at']
@@ -708,7 +713,7 @@ def update_assignment(
             a.lesson = _resolve_lesson(course=a.course, lesson_id=lesson_id)
             fields.append('lesson')
     if extra_instructions is not _UNSET:
-        a.extra_instructions = clean_text(extra_instructions, 'extra_instructions')
+        a.extra_instructions = limited_text(extra_instructions, 'extra_instructions', max(MAX_NOTE, len(a.extra_instructions)))
         fields.append('extra_instructions')
     if attachment is not _UNSET and attachment is not None:
         ext = Path(attachment.name or '').suffix.lower()
@@ -721,7 +726,7 @@ def update_assignment(
                 'attachment': _('Fayl %(max_mb)s MB dan katta.') % {'max_mb': rules.MAX_FILE_SIZE_MB},
             })
         a.attachment = attachment
-        a.attachment_name = (attachment.name or 'vazifa')[:255]
+        a.attachment_name = original_file_name(attachment.name, 'vazifa')
         fields += ['attachment', 'attachment_name']
     if voice is not _UNSET and voice is not None:
         a.voice, a.voice_duration_ms, a.voice_mime = _clean_voice(voice, None if voice_duration_ms is _UNSET else voice_duration_ms)
@@ -923,7 +928,7 @@ def _list_course_assignments(*, user: User, course: Course, status=None) -> list
             item['students_count'] = audience.count()
             item['submitted_count'] = a.submissions.filter(student__in=audience).values('student_id').distinct().count()
             item['pending_review_count'] = a.submissions.filter(
-                status__in=(Submission.Status.PENDING_REVIEW, Submission.Status.CHECKING)).values('student_id').distinct().count()
+                status__in=(Submission.Status.PENDING_REVIEW, Submission.Status.CHECKING), student__in=audience).values('student_id').distinct().count()
             item['graded_count'] = a.submissions.filter(status=Submission.Status.DONE, student__in=audience).values('student_id').distinct().count()
             item['student_ids'] = [str(pk) for pk in a.assigned_students.values_list('pk', flat=True)] or None
         else:
@@ -976,7 +981,6 @@ def _uuid_list(raw, field: str) -> list:
         raise ValidationError({field: _("Noto'g'ri identifikator.")}) from None
 
 
-@transaction.atomic
 @transaction.atomic
 def assign_from_bank(*, teacher: User, assignment_id, course_ids=None, student_ids=None, due_at=None,
                      allow_late=None, announce_in_chat=None, targets=None) -> dict:
@@ -1138,15 +1142,8 @@ def set_assignment_audience(*, teacher: User, assignment_id, student_ids) -> dic
         a.assigned_students.set([enrolled[i] for i in ids])
         newly = [] if everyone_before else [enrolled[i] for i in ids if enrolled[i].pk not in before]
     if newly and a.status == Assignment.Status.ACTIVE:
-        from apps.notifications.models import Notification
-        from apps.notifications.services import send_notification
-
         description = f'«{a.course.title}»: yangi uy vazifasi — «{a.title}».'
-        for student in newly:
-            transaction.on_commit(lambda student=student: send_notification(
-                sender=a.course.teacher, description=description, target_type=Notification.Target.USER,
-                user_id=student.id, link_type='assignment', link_id=str(a.id), kind='new_assignment',
-            ))
+        transaction.on_commit(lambda: _notify_students(a, newly, kind='new_assignment', description=description))
     return assignment_audience(teacher=teacher, assignment_id=assignment_id)
 
 
@@ -1180,7 +1177,8 @@ def get_assignment(*, user: User, assignment_id) -> dict:
         # Statistika: nechta o'quvchidan nechtasi topshirdi, o'rtacha ball
         audience = set(_audience_students(a).values_list('pk', flat=True))
         latest = {s.student_id: s for s in sorted(subs, key=lambda s: s.created_at) if s.student_id in audience}  # qayta topshirgan — oxirgisi
-        scores = [s.overall_score for s in latest.values() if s.overall_score is not None]
+        # AI'ning hali tasdiqlanmagan taklifi o'rtachaga kirmaydi (`get_progress_report` bilan bir xil qoida)
+        scores = [s.overall_score for s in latest.values() if s.status == Submission.Status.DONE and s.overall_score is not None]
         data['stats'] = {
             'students_count': len(audience),
             'submitted_count': len(latest),  # guruhdan chiqib ketganlar sanalmaydi
@@ -1253,11 +1251,12 @@ def submit(*, student: User, assignment_id, upload, extra_uploads=(), comment: s
     _ensure_visible(student, a)
     if a.due_at and not a.allow_late and timezone.now() > a.due_at and not _resubmit_open(student, a):
         raise ValidationError({'detail': _("Topshirish muddati tugagan — bu vazifaga endi topshirib bo'lmaydi.")})
+    comment = limited_text(comment, 'comment', MAX_SUBMISSION_COMMENT)  # jim qirqilsa o'quvchi javobining oxiri yo'qolardi
     has_questions = a.questions.exists()
     if answers not in (None, '', []) and not has_questions:
         raise ValidationError({'answers': _("Bu vazifada savollar yo'q.")})
     parsed_answers = hw_questions.parse_answers(a, answers) if has_questions else []
-    if upload is None and not has_questions and not extra_uploads and not clean_text(comment, 'comment'):
+    if upload is None and not has_questions and not extra_uploads and not comment:
         # Fayl majburiy emas (2026-11-10): faqat matnli javob (izoh) ham topshiriq bo'ladi
         raise ValidationError({'file': _('Fayl yuklang yoki javobingizni izohga yozing.')})
     if upload is None and not parsed_answers and has_questions:
@@ -1309,13 +1308,13 @@ def submit(*, student: User, assignment_id, upload, extra_uploads=(), comment: s
             assignment=a,
             student=student,
             file=upload if upload is not None else '',
-            original_name=(upload.name or 'homework')[:255] if upload is not None else '',
-            comment=clean_text(comment, 'comment')[:MAX_SUBMISSION_COMMENT],
+            original_name=original_file_name(upload.name, 'homework') if upload is not None else '',
+            comment=comment,
             status=Submission.Status.PENDING_REVIEW,
         )
         for order, extra in enumerate(extra_uploads, start=1):
             SubmissionFile.objects.create(
-                submission=submission, file=extra, original_name=(extra.name or 'file')[:255], size=extra.size, order=order,
+                submission=submission, file=extra, original_name=original_file_name(extra.name, 'file'), size=extra.size, order=order,
             )
     if has_questions:
         return _finish_question_submission(submission, a, parsed_answers)
@@ -1485,6 +1484,9 @@ def submission_file(*, user: User, submission_id, index=None) -> tuple:
             raise NotFound(_('Fayl topilmadi.'))
         extra = files[position - 1]
         return extra.file.path, extra.original_name
+    if not s.file:  # asosiy fayl yo'q, faqat qo'shimchalari bor: birinchisi
+        extra = s.extra_files.first()
+        return extra.file.path, extra.original_name
     return s.file.path, s.original_name
 
 
@@ -1646,9 +1648,7 @@ def review_submission(*, teacher: User, submission_id, overall_score=None,
         if teacher_comment is None and isinstance(result.get('teacher_comment'), str):
             teacher_comment = result['teacher_comment']  # eski usul: izoh `result` ichida kelgan
     if teacher_comment is not None:
-        if not isinstance(teacher_comment, str):
-            raise ValidationError({'teacher_comment': _("Matn bo'lishi kerak.")})
-        s.teacher_comment = teacher_comment.strip()[:2000]
+        s.teacher_comment = limited_text(teacher_comment, 'teacher_comment', 2000)
     if share_with_parent is not None:
         s.share_with_parent = bool(_bool(share_with_parent, True))
     s.status = Submission.Status.DONE
@@ -1674,7 +1674,7 @@ def request_resubmit(*, teacher: User, submission_id, comment: str = '') -> dict
     if s.assignment.submissions.filter(student_id=s.student_id, created_at__gt=s.created_at).exists():
         raise ValidationError({'detail': _("O'quvchi bu vazifani keyinroq qayta topshirgan: oxirgi topshiriqni qaytaring.")})
     s.status = Submission.Status.RESUBMIT_REQUESTED
-    s.resubmit_comment = clean_text(comment, 'comment')[:2000]
+    s.resubmit_comment = limited_text(comment, 'comment', 2000)
     s.resubmit_requested_at = timezone.now()
     s.save(update_fields=['status', 'resubmit_comment', 'resubmit_requested_at', 'updated_at'])
     note = f' Izoh: {s.resubmit_comment}' if s.resubmit_comment else ''
@@ -1700,7 +1700,7 @@ RESULT_LIST_MAX = 30
 def _clean_text(value, field: str) -> str:
     if not isinstance(value, str):
         raise ValidationError({field: _("Matn bo'lishi kerak.")})
-    return value.strip()[:RESULT_TEXT_MAX]
+    return limited_text(value, field, RESULT_TEXT_MAX)
 
 
 def _clean_lines(value, field: str) -> list:
@@ -1795,10 +1795,9 @@ def ask_teacher(*, student: User, submission_id, text: str, request=None) -> dic
     teacher = a.course.teacher
     if not _is_enrolled(student, a.course):
         raise PermissionDenied(_("Bu kursga yozilmagansiz."))
-    body = clean_text(text, 'text')
+    body = limited_text(text, 'text', ASK_TEACHER_MAX)
     if not body:
         raise ValidationError({'text': _("Xabar bo'sh bo'lishi mumkin emas.")})
-    body = body[:ASK_TEACHER_MAX]
 
     room, created = ChatRoom.objects.select_for_update().get_or_create(
         kind=ChatRoom.Kind.DIRECT, teacher=teacher, student=student,
@@ -1952,7 +1951,7 @@ def ai_stats(*, teacher: User, period: str = 'today') -> dict:
     mine = Submission.objects.filter(assignment__course__teacher=teacher)
     return {
         'period': period,
-        'checked': mine.filter(checked_at__gte=since).count(),
+        'checked': mine.filter(checked_at__gte=since, ai_result__isnull=False).count(),  # AI tegmagan testlar va AI xatosi sanalmaydi
         'pending_confirm': mine.filter(status=Submission.Status.PENDING_REVIEW).count(),
     }
 
@@ -1969,12 +1968,17 @@ def record_focus(*, student: User, assignment_id, kind: str) -> dict:
     return {'ok': True}
 
 
-def focus_summary(*, assignment_id, student: User) -> dict:
+def focus_summary(*, assignment_id, student: User, until=None) -> dict:
     """Vazifa sahifasida chiqib-kirish tahlili — jami/eng uzun tashqarida
     o'tgan vaqt va sahifada o'tgan taxminiy vaqt (lessons.focus_summary uslubida,
-    lekin dars davomati chegarasi yo'qligi sabab ochiq chiqish `hozir`gacha hisoblanadi)."""
+    lekin dars davomati chegarasi yo'qligi sabab ochiq chiqish `hozir`gacha hisoblanadi).
+    `until` — topshirilgan payt: undan keyingi chiqishlar vazifaga aloqador emas (aks holda sahifani yopgan o'quvchining
+    "tashqarida" vaqti kunlab o'sib borardi)."""
+    rows = AssignmentFocusEvent.objects.filter(assignment_id=assignment_id, student=student)
+    if until is not None:
+        rows = rows.filter(created_at__lte=until)
     events = list(
-        AssignmentFocusEvent.objects.filter(assignment_id=assignment_id, student=student)
+        rows
         .order_by('created_at').values_list('kind', 'created_at')
     )
     if not events:
@@ -1995,8 +1999,8 @@ def focus_summary(*, assignment_id, student: User) -> dict:
             total_away += seconds
             longest = max(longest, seconds)
             open_exit = None
-    now = timezone.now()
-    last_seen = events[-1][1]
+    now = until or timezone.now()
+    last_seen = until or events[-1][1]
     if open_exit is not None:
         seconds = max(0.0, (now - open_exit).total_seconds())
         timeline.append({'left_at': open_exit, 'returned_at': None, 'seconds': round(seconds)})

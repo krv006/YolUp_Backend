@@ -439,7 +439,7 @@ class HomeworkTests(TestCase):
         self.assertEqual(r.status_code, 400)
 
     def test_late_submission_flagged(self):
-        r = self.create_assignment(due_at='2020-01-01T10:00')
+        r = self.create_assignment(due_at=(timezone.now() - timedelta(days=1)).isoformat())
         a_id = r.data['id']
         sub = self.api(self.student).post(
             f'/api/v1/homework/assignments/{a_id}/submit/', {'file': pdf_upload()},
@@ -557,7 +557,7 @@ class DeadlineReminderTests(TestCase):
         sent = services.send_deadline_reminders()
         self.assertEqual(sent['halfway'], 0)
         self.assertEqual(sent['1h'], 2)
-        self.assertTrue(any('1 soat qoldi' in t for t in self.inbox_texts(self.student)))
+        self.assertTrue(any('30 daqiqa qoldi' in t for t in self.inbox_texts(self.student)))
 
     def test_past_due_assignment_is_skipped(self):
         from .models import Assignment

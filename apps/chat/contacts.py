@@ -57,6 +57,22 @@ def children_teacher_ids(parent: User, child_id=None) -> set:
     )
 
 
+def children_by_parent(teacher: User) -> dict:
+    """{ota-ona_id: [{id, name}]} — har ota-onaning SHU o'qituvchi guruhlarida o'qiydigan tasdiqlangan farzandlari. Suhbatda
+    "kimning ota-onasi" ko'rinib turishi uchun; boshqa o'qituvchida o'qiydigan farzandlari oshkor qilinmaydi. Bitta so'rov."""
+    links = ParentChildLink.objects.filter(
+        status=ParentChildLink.Status.APPROVED,
+        student_id__in=Enrollment.objects.filter(
+            course__teacher=teacher, course__is_deleted=False, status=Enrollment.Status.APPROVED,
+        ).values('student_id'),
+    ).select_related('student').order_by('student__first_name', 'student__username')
+    result = {}
+    for link in links:
+        result.setdefault(link.parent_id, []).append(
+            {'id': str(link.student_id), 'name': link.student.get_full_name() or link.student.username})
+    return result
+
+
 def room_between(one_id, other_id) -> ChatRoom | None:
     """Ikki odamning shaxsiy xonasi — kim qaysi tomonda turganidan qat'i nazar."""
     return ChatRoom.objects.filter(

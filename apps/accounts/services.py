@@ -398,7 +398,8 @@ def password_reset_confirm(*, reset_token: str, password: str, request=None) -> 
         for user in users:
             user.set_password(password)
             user.password_changed_at = now
-            user.save(update_fields=['password', 'password_changed_at'])
+            user.must_change_password = False  # yangi parolni hozirgina o'zi qo'ydi
+            user.save(update_fields=['password', 'password_changed_at', 'must_change_password'])
             sessions.revoke_all(user)
             for token in OutstandingToken.objects.filter(user=user):
                 BlacklistedToken.objects.get_or_create(token=token)
@@ -1124,6 +1125,20 @@ def _notify_teachers_consent_changed(*, parent: User, student: User, kind: str, 
 
 # ── Login jurnali: IP/qurilma o'zgarishini aniqlash (EduTech nazorat) ───────
 
+def _device_seen(user: User, user_agent: str, device_name: str) -> bool:
+    """Shu qurilmadan OLDIN ham kirilganmi (faqat oxirgi kirish emas, butun tarix). Qurilma `login_devices` dagidek aniqlanadi:
+    ko'rsatiladigan nom + turi, shuning uchun brauzer versiyasi yangilansa qurilma "yangi" bo'lib qolmaydi."""
+    from apps.core.models import AuditLog
+
+    from .sessions import parse_device, parse_ua
+
+    def key(agent, name):
+        return parse_device(agent or '', name or ''), parse_ua(agent or '')['device_type']
+
+    past = AuditLog.objects.filter(actor=user, action='auth.login').order_by().values_list('meta__user_agent', 'meta__device_name').distinct()
+    return key(user_agent, device_name) in {key(agent, name) for agent, name in past}
+
+
 def record_login(*, user: User, request, session_id=None) -> dict:
     """Har muvaffaqiyatli logindan keyin chaqiriladi (LoginView).
 
@@ -1134,6 +1149,7 @@ def record_login(*, user: User, request, session_id=None) -> dict:
     from apps.core.models import AuditLog
 
     user_agent = (request.META.get('HTTP_USER_AGENT') or '')[:300]
+    device_name = (request.META.get('HTTP_X_DEVICE_NAME') or '').strip()[:120]
     xff = request.META.get('HTTP_X_FORWARDED_FOR')
     ip = xff.split(',')[0].strip() if xff else request.META.get('REMOTE_ADDR')
 
@@ -1147,14 +1163,14 @@ def record_login(*, user: User, request, session_id=None) -> dict:
 
     meta = {
         'user_agent': user_agent,
-        'device_name': (request.META.get('HTTP_X_DEVICE_NAME') or '').strip()[:120],  # mobil ilova qurilma modeli (bir nechta telefonni ajratadi)
+        'device_name': device_name,  # mobil ilova qurilma modeli (bir nechta telefonni ajratadi)
         'location': city_for_ip(ip) if ip else '',
         'first_login': last is None,
         'new_ip': bool(last and str(last.ip_address or '') != str(ip or '')),
-        'new_device': bool(last and (last.meta or {}).get('user_agent', '') != user_agent),
+        'new_device': bool(last) and not _device_seen(user, user_agent, device_name),
         'session_id': str(session_id) if session_id else '',
     }
-    if meta['new_device'] and AuditLog.objects.filter(  # ota-ona "Bu farzandim" deb tanigan qurilma qayta "yangi" hisoblanmaydi
+    if AuditLog.objects.filter(  # ota-ona "Bu farzandim" deb tanigan qurilma qayta "yangi" hisoblanmaydi
         actor=user, action='auth.login', meta__user_agent=user_agent, meta__recognized=True,
     ).exists():
         meta['new_device'] = False

@@ -4,6 +4,8 @@ import os
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 
+from apps.core.uploads import original_file_name
+
 from .models import Message
 
 MAX_FILE_BYTES = 20 * 1024 * 1024
@@ -91,7 +93,7 @@ def clean_waveform(raw) -> list:
 def inspect_upload(upload, requested_type: str = '') -> dict:
     """Yuklangan fayl haqidagi ma'lumot (xabar maydonlari). Turni mijoz aytgan `content_type`dan emas,
     kengaytmadan aniqlaymiz — soxta turdan himoya."""
-    name = os.path.basename(upload.name or '')[:255] or 'fayl'
+    name = original_file_name(upload.name)
     ext = os.path.splitext(name)[1].lower()
     voice = requested_type == Message.Type.VOICE
     mime = (VOICE_ONLY.get(ext) if voice else None) or ALLOWED.get(ext)  # ovozli xabarda `.mp4` — audio

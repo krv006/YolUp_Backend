@@ -6,13 +6,14 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from apps.accounts.models import User
+from apps.core.limits import MAX_NOTE, check_ahead
 from apps.lessons.models import Course
 
 from . import grading
 from .models import AiQuizJob, AnswerResponse, Option, Question, QuestionGroup, QuestionImage, Quiz, QuizAttempt
 
 T = Question.Type
-_BLANK_RE = re.compile(r'\{\{(\d+)\}\}')
+_BLANK_RE = re.compile(r'\{\{(\d{1,4})\}\}')
 
 # ─── Yaratish (o'qituvchi yozadi) ──────────────────────────────────────────
 
@@ -54,7 +55,17 @@ def _question_image_url(question, context) -> str | None:
     return request.build_absolute_uri(url) if request else url
 
 
-class GroupWriteSerializer(serializers.Serializer):
+class StrictNested:
+    """Test `PATCH` qilinganda (`partial=True`) ichki savol va guruhlar ham "qisman" bo'lib qoladi: standart qiymatlar qo'yilmaydi,
+    majburiy maydonlar tekshirilmaydi. Savollar esa to'liq almashtiriladi, shuning uchun har biri alohida, to'liq tekshiriladi."""
+
+    def run_validation(self, data=serializers.empty):
+        if self.parent is not None and getattr(self.root, 'partial', False):
+            return type(self)(context=self.context).run_validation(data)
+        return super().run_validation(data)
+
+
+class GroupWriteSerializer(StrictNested, serializers.Serializer):
     """Savollar guruhi (umumiy matn parchasi/audio). `id` berilsa — mavjud guruh
     saqlanadi (yuklangan audio yo'qolmasligi uchun), berilmasa yangi yaratiladi."""
 
@@ -65,14 +76,14 @@ class GroupWriteSerializer(serializers.Serializer):
     transcript = serializers.CharField(max_length=30000, required=False, allow_blank=True)
 
 
-class QuestionWriteSerializer(serializers.Serializer):
+class QuestionWriteSerializer(StrictNested, serializers.Serializer):
     """Savol turiga qarab maydonlar `validate()`da tekshiriladi (frontend kontrakti:
     BACKEND_QUIZ_TYPES.md). `type` kelmasa — `single` (eski format)."""
 
     type = serializers.ChoiceField(choices=Question.Type.choices, default=T.SINGLE)
     text = serializers.CharField()
     points = serializers.IntegerField(min_value=1, max_value=100, default=2)
-    order = serializers.IntegerField(min_value=0, required=False)
+    order = serializers.IntegerField(min_value=0, max_value=10_000, required=False)
     # Shu so'rovdagi `groups` ro'yxatidagi guruhning tartib raqami (0 dan)
     group = serializers.IntegerField(min_value=0, required=False, allow_null=True)
     options = OptionWriteSerializer(many=True, required=False)
@@ -167,6 +178,18 @@ class QuestionWriteSerializer(serializers.Serializer):
             self._fail('blanks', _("Javoblar bo'sh bo'lmasligi kerak."))
 
 
+def check_quiz_dates(attrs, quiz=None):
+    """Muddat va ochilish vaqti mantiqiy oraliqda; test ochilmasdan turib yopilib qolmasin."""
+    for field in ('opens_at', 'due_at'):
+        check_ahead(attrs.get(field), field, current=getattr(quiz, field, None))
+    if attrs.get('opens_at') or attrs.get('due_at'):
+        opens_at = attrs.get('opens_at', getattr(quiz, 'opens_at', None))
+        due_at = attrs.get('due_at', getattr(quiz, 'due_at', None))
+        if opens_at and due_at and due_at <= opens_at:
+            raise serializers.ValidationError({'due_at': _("Muddat ochilish vaqtidan keyin bo'lishi kerak.")})
+    return attrs
+
+
 class QuizCreateSerializer(serializers.ModelSerializer):
     """Faqat kirish validatsiyasi uchun — obyekt yaratish services.create_quiz'da."""
 
@@ -184,7 +207,7 @@ class QuizCreateSerializer(serializers.ModelSerializer):
     student_ids = serializers.ListField(child=serializers.UUIDField(), required=False, allow_empty=True)
     time_limit_minutes = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=600)
     max_attempts = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=20)
-    questions_per_attempt = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    questions_per_attempt = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=1000)
 
     class Meta:
         model = Quiz
@@ -192,6 +215,7 @@ class QuizCreateSerializer(serializers.ModelSerializer):
             'course', 'subject', 'lesson', 'topic', 'title', 'description', 'due_at', 'opens_at',
             'questions', 'groups', 'student_ids', 'time_limit_minutes', 'max_attempts', 'questions_per_attempt',
         ]
+        extra_kwargs = {'description': {'max_length': MAX_NOTE}}
 
     def validate_questions(self, questions):
         # Bo'sh QORALAMA mumkin: "Yangi test" oynasida "Davom etish" avval savolsiz qoralama yaratadi, savollar keyingi
@@ -201,7 +225,7 @@ class QuizCreateSerializer(serializers.ModelSerializer):
         return questions
 
     def validate(self, attrs):
-        return attrs
+        return check_quiz_dates(attrs)
 
 
 # ─── O'qish (ro'yxat / batafsil) ───────────────────────────────────────────
@@ -240,7 +264,7 @@ class QuizUpdateSerializer(serializers.ModelSerializer):
     student_ids = serializers.ListField(child=serializers.UUIDField(), required=False, allow_empty=True)
     time_limit_minutes = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=600)
     max_attempts = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=20)
-    questions_per_attempt = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    questions_per_attempt = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=1000)
 
     class Meta:
         model = Quiz
@@ -250,8 +274,11 @@ class QuizUpdateSerializer(serializers.ModelSerializer):
         ]
         extra_kwargs = {
             'title': {'required': False, 'allow_blank': True},
-            'description': {'required': False, 'allow_blank': True},
+            'description': {'required': False, 'allow_blank': True, 'max_length': MAX_NOTE},
         }
+
+    def validate(self, attrs):
+        return check_quiz_dates(attrs, self.instance)
 
     def validate_questions(self, questions):
         if not questions:
@@ -268,7 +295,10 @@ class QuizAssignSerializer(serializers.Serializer):
     student_ids = serializers.ListField(child=serializers.UUIDField(), required=False, allow_empty=True)
     time_limit_minutes = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=600)
     max_attempts = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=20)
-    questions_per_attempt = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    questions_per_attempt = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=1000)
+
+    def validate(self, attrs):
+        return check_quiz_dates(attrs)
 
 
 class AudienceMixin(serializers.Serializer):

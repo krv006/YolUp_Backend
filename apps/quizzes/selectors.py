@@ -1,5 +1,7 @@
 """Quizzes selector qatlami — "kim nimani ko'radi" qoidalari bitta joyda
 (apps.lessons.selectors.lessons_for bilan bir xil naqsh)."""
+from collections import Counter
+
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
@@ -47,6 +49,19 @@ def quizzes_for(user: User) -> QuerySet[Quiz]:
             course__enrollments__student__parent_links__status=_APPROVED,
         ).filter(~restricted | child_assigned).exclude(not_yet_opened).filter(~_in_unfinished_exam()).distinct()
     return qs
+
+
+def names_in_course(course_ids) -> dict:
+    """{test_id: ko'rinadigan nom} — nomsiz testda mavzu; bitta guruhda nom takrorlansa keyingilariga tartib raqami qo'shiladi
+    (`Algebra`, `Algebra (2)`). Raqam yaratilgan tartibda beriladi, shuning uchun hamma ro'yxatda bir xil chiqadi."""
+    names, seen = {}, Counter()
+    rows = Quiz.objects.filter(course_id__in=course_ids).order_by('created_at', 'pk').values_list('pk', 'course_id', 'title', 'topic')
+    for pk, course_id, title, topic in rows:
+        name = title.strip() or topic.strip()
+        seen[course_id, name.casefold()] += 1
+        number = seen[course_id, name.casefold()]
+        names[pk] = name if number == 1 else f'{name} ({number})'
+    return names
 
 
 def attempts_for(user: User, quiz: Quiz) -> QuerySet[QuizAttempt]:

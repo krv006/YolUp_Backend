@@ -67,7 +67,7 @@ def _get_message(user: User, message_id) -> Message:
         raise NotFound(_('Xabar topilmadi.'))
     if not selectors.can_read(user, message.room):
         raise PermissionDenied(_("Bu chatga kirish huquqingiz yo'q."))
-    if message.deleted_at is not None or message.hides.filter(user=user).exists():
+    if message.deleted_at is not None or message.thread_root_id is not None or message.hides.filter(user=user).exists():
         raise NotFound(_('Xabar topilmadi.'))
     return message
 
@@ -134,21 +134,10 @@ def send_message_ex(
     `client_message_id` bilan qayta kelsa — avval yaratilgan xabar qaytadi (yangi_yaratildimi=False) va qayta tarqatilmaydi."""
     room = _get_room(room_id)
     _teacher_writes_in_direct(user, room)
-    thread_root = None
-    if thread_root_id:
-        # Kanal posti ostidagi izoh: egasi ham, har bir a'zo ham (o'quvchi, ota-ona) yoza oladi
-        if room.kind != ChatRoom.Kind.CHANNEL:
-            raise ValidationError({'thread_root_id': _("Izoh faqat kanal postiga yoziladi.")})
-        if not selectors.can_comment(user, room):
-            raise PermissionDenied(_("Bu kanalga izoh yozish huquqingiz yo'q."))
-        thread_root = Message.objects.filter(
-            pk=thread_root_id if _is_uuid(thread_root_id) else None, room=room, thread_root__isnull=True,
-            deleted_at__isnull=True, kind=Message.Kind.USER,
-        ).first()
-        if thread_root is None:
-            raise NotFound(_('Post topilmadi.'))
-    elif room.kind == ChatRoom.Kind.CHANNEL and not selectors.can_write(user, room):
-        raise PermissionDenied(_("Kanalga faqat o'qituvchi post yozadi. Izoh uchun `thread_root_id` yuboring."))
+    if thread_root_id:  # jim o'tkazilsa eski ilovadagi izoh kanal lentasiga post bo'lib tushardi
+        raise ValidationError({'thread_root_id': _("Kanalda izoh yozish olib tashlangan.")})
+    if room.kind == ChatRoom.Kind.CHANNEL and not selectors.can_write(user, room):
+        raise PermissionDenied(_("Kanalga faqat o'qituvchi post yozadi."))
     elif not selectors.can_write(user, room):
         if room.kind == ChatRoom.Kind.DIRECT and room.direct_status != ChatRoom.DirectStatus.ACTIVE:
             raise PermissionDenied(_("Chat hali ochiq emas (so'rov qabul qilinmagan yoki bloklangan)."))
@@ -193,7 +182,7 @@ def send_message_ex(
         with transaction.atomic():
             message = Message.objects.create(
                 room=room, sender=user, text=text, reply_to=reply, client_message_id=client_message_id,
-                thread_root=thread_root, file=files[0] if files else '', allow_download=allow_download or not files, **fields,
+                file=files[0] if files else '', allow_download=allow_download or not files, **fields,
             )
             for index, (upload_file, info) in enumerate(zip(files, infos)):
                 MessageAttachment.objects.create(
@@ -203,18 +192,13 @@ def send_message_ex(
                     name=info['file_name'], mime=info['file_type'], size=info['file_size'],
                     page_count=info['page_count'], order=index,
                 )
-            # xona ro'yxatda tepaga chiqsin (kanal izohi chiqarmaydi — u post ostida)
-            if thread_root is None:
-                room.save(update_fields=['updated_at'])
+            room.save(update_fields=['updated_at'])  # xona ro'yxatda tepaga chiqsin
             if mentioned:
                 message.mentions.set(mentioned)
             # Real-time: tranzaksiya muvaffaqiyatli yopilgandan KEYIN tarqatamiz (aks holda ulangan
             # client hali bazada yo'q xabarni ko'rishi mumkin)
-            if thread_root is not None:
-                transaction.on_commit(lambda: realtime.broadcast_comment(message))
-            else:
-                transaction.on_commit(lambda: realtime.broadcast_message(message))
-                transaction.on_commit(lambda: push.schedule(message))  # chatda bo'lmaganlarga push (fonda)
+            transaction.on_commit(lambda: realtime.broadcast_message(message))
+            transaction.on_commit(lambda: push.schedule(message))  # chatda bo'lmaganlarga push (fonda)
             if mentioned:
                 transaction.on_commit(lambda: _notify_mentions(message, mentioned))
     except IntegrityError:

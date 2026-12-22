@@ -20,7 +20,7 @@ def category_of(kind: str, link_type: str = '') -> str:
         return 'assignment'
     if kind == 'homework_submitted':
         return 'submission'  # link_type=assignment bo'lsa ham: bu o'qituvchiga "topshirdi" xabari
-    if kind == 'enrollment.requested':
+    if kind in ('enrollment.requested', 'voice.join_requested'):
         return 'member_joined'
     if kind.startswith(('new_assignment', 'deadline')) or link_type == 'assignment':
         return 'assignment'
@@ -61,6 +61,9 @@ KIND_TITLES = {
     'chat.direct_request': "Yozish so'rovi", 'chat.direct_open': 'Yangi suhbat', 'chat.direct_accept': "Yozish so'rovi qabul qilindi",
     'spam_report': 'Shikoyat', 'support_new': 'Yangi murojaat', 'support_reply': 'Murojaatga javob', 'push_test': 'Sinov xabari',
     'system': 'Tizim xabari',
+    'voice.opened': 'Ovozli suhbat boshlandi', 'voice.scheduled': 'Ovozli suhbat belgilandi', 'voice.invited': 'Ovozli suhbatga taklif',
+    'voice.join_requested': "Kirish so'rovi", 'voice.request_approved': "Kirish so'rovi qabul qilindi",
+    'voice.request_denied': "Kirish so'rovi rad etildi",
 }
 
 

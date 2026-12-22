@@ -33,7 +33,7 @@ class LessonReminderInboxApiTests(APITestCase):
     def test_reminder_visible_in_inbox_with_kind_and_unread_count(self):
         self.assertEqual(services.send_lesson_reminders(), 2)
 
-        for user, minutes in ((self.student, 15), (self.teacher, 10)):
+        for user, minutes in ((self.student, 10), (self.teacher, 10)):  # sozlama 15, lekin darsga 10 daqiqa qolgan
             items = self.inbox(user)
             self.assertEqual(len(items), 1)
             item = items[0]

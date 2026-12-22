@@ -4138,7 +4138,7 @@ chat ro'yxatidagi `last_message.sender_role`.
   `can_comment` (egasi va har bir a'zo) bilan chiqadi.
 - **Postlar** — oddiy xabarlar: `POST /chat/rooms/{id}/messages/ {text}` (faqat egasi, boshqaga `403`).
   Lentada faqat postlar, har birida `comment_count`.
-- **Izohlar:** yozish — `POST /chat/rooms/{id}/messages/ {text, thread_root_id: <post id>}` (o'quvchi ham, ota-ona ham);
+- **Izohlar (2026-12-22 da olib tashlangan, `thread_root_id` endi `400`):** yozish — `POST /chat/rooms/{id}/messages/ {text, thread_root_id: <post id>}` (o'quvchi ham, ota-ona ham);
   o'qish — `GET /chat/rooms/{id}/messages/?thread=<post id>`. Izoh xabarida `thread_root`.
   Izohlar asosiy lentada, o'qilmaganlar sonida va xonaning "oxirgi xabar"ida hisobga olinmaydi.
 - **WS:** yangi post — oddiy `message` hodisasi; yangi izoh — `{type: "channel_comment", post_id, comment_count, message}`.
@@ -6844,3 +6844,32 @@ Yozuv yig'uvchi faqat brauzer yuboradigan WebM'ni tanir edi, shuning uchun telef
 | Tahlil va admin panel | davomat hamma joyda bitta qoida bo'yicha; ikki admin bir vaqtda muddat uzaytirsa ikkalasi ham hisobga olinadi |
 
 **Deploy'da:** migratsiya `quizzes.0030_quiz_notified_at`; `run_scheduler` ro'yxatiga `notify_opened_quizzes` qo'shildi (alohida sozlash kerak emas).
+
+## 2026-12-22 — PM vazifalari va to'liq audit
+
+### Yangi imkoniyatlar
+
+| Modul | Nima |
+|---|---|
+| Ovozli xona | `POST /voice-rooms/{id}/invite/`, `GET /voice-rooms/{id}/invitable/`; xonada `host_name`, `my_request_status`, `can_join`; `voice.*` bildirishnomalari (6 ta) |
+| Materiallar | `GET /materials/channels/` va `/materials/channels/{id}/`; oylar `label`, `year` bilan, eskidan yangiga |
+| Chat | o'qituvchiga ota-ona suhbatida `other_user.children` |
+| Tahlil | `recent_attempts` da `topic` va `attempt_number`; bir xil nomli testlar "Nom (2)" ko'rinishida |
+| Tarjima | `_()` dagi hamma matn ru/en ga tarjima qilingan, `apps/core/tests_translations.py` nazorat qiladi |
+
+### O'zgargan qoidalar
+
+| Modul | Endi |
+|---|---|
+| Kanal | izoh yozish yo'q; eski izohlar bazada, lekin ko'rsatilmaydi |
+| Doska | o'quvchi faqat jonli va tugagan darsnikini ochadi (`403`, WebSocket `4409`) |
+| Qiymatlar | uzun matn, katta son va uzoq sana qirqilmaydi, `400` qaytadi (`apps/core/limits.py`) |
+| Fayllar | diskda yo'q fayl `404` (`core/uploads.open_stored`), asl fayl nomi saqlanadi |
+| Davomat | dars birinchi boshlangan paytdan (`Lesson.began_at`) |
+| Guruhni o'chirish | a'zolik tarixi `EnrollmentHistory` ga yoziladi |
+| Eslatmalar | matnda haqiqatan qolgan vaqt |
+| Yangi qurilma xabari | butun kirish tarixi bo'yicha, tanish qurilmada takrorlanmaydi |
+| Uy vazifasi | kutilayotganlar soni faqat vazifa berilganlar bo'yicha, o'rtacha faqat tasdiqlangan bahodan |
+| Testlar | `PATCH` da savollar yaratishdagi kabi to'liq tekshiriladi; avtomatik nom band bo'lsa raqam qo'shiladi |
+| Imtihon | guruh o'rtachasi hozirgi a'zolar bo'yicha; qo'lda baholash qatorni qulflaydi |
+| Admin panel | tarif, obuna va test yaratish ruxsati o'zgarishi audit jurnaliga yoziladi; javob va e'lon 5000 belgigacha |

@@ -16,6 +16,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException, NotFound, ValidationError
 
 from apps.accounts.models import User
+from apps.core import audit
 from apps.core.text import clean_text
 from apps.lessons.models import Course, Enrollment, Lesson
 
@@ -354,7 +355,7 @@ def _plan_for(sub: TeacherSubscription) -> dict:
 
 
 @transaction.atomic
-def move_plan(*, teacher_id, plan_id, months) -> dict:
+def move_plan(*, teacher_id, plan_id, months, admin: User | None = None, request=None) -> dict:
     teacher = get_teacher(teacher_id)
     if plan_id not in PAID_PLANS:
         raise ValidationError({'planId': _("start, pro yoki business bo'lishi kerak.")})
@@ -362,6 +363,7 @@ def move_plan(*, teacher_id, plan_id, months) -> dict:
         raise ValidationError({'months': _("1, 3 yoki 6 bo'lishi kerak.")})
     sub = _locked_subscription(teacher)
     plan = plans_by_key()[plan_id]
+    previous = sub.plan.key
     start = today()
     sub.plan, sub.activated_at, sub.paid_until = plan, start, add_months(start, months)
     sub.months_paid += months
@@ -370,11 +372,13 @@ def move_plan(*, teacher_id, plan_id, months) -> dict:
     sub.save()
     PlanPayment.objects.create(teacher=teacher, plan=plan, months=months, amount=plan.price_monthly * months,
                                activated_at=start, paid_until=sub.paid_until, kind=PlanPayment.Kind.MOVE_PLAN)
+    audit.record(action='subscription.move_plan', actor=admin, target=teacher, request=request,
+                 meta={'from': previous, 'to': plan.key, 'months': months, 'paid_until': day(sub.paid_until)})
     return {'teacher': teacher_dict(teacher, sub), 'plan': _plan_for(sub)}
 
 
 @transaction.atomic
-def extend_subscription(*, teacher_id, months) -> dict:
+def extend_subscription(*, teacher_id, months, admin: User | None = None, request=None) -> dict:
     """Pullik obunani uzaytiradi (tarif o'zgarmaydi). `move-plan` obunani BUGUNDAN boshlaydi; bu esa yangi oylarni joriy
     muddat tugaydigan kundan qo'shadi, muddat tugagan (kechikkan) bo'lsa — bugundan. Demo o'qituvchi uchun 409."""
     teacher = get_teacher(teacher_id)
@@ -391,11 +395,13 @@ def extend_subscription(*, teacher_id, months) -> dict:
     sub.save(update_fields=['paid_until', 'months_paid', 'total_paid', 'updated_at'])
     PlanPayment.objects.create(teacher=teacher, plan=sub.plan, months=months, amount=sub.plan.price_monthly * months,
                                activated_at=start, paid_until=sub.paid_until, kind=PlanPayment.Kind.EXTEND)
+    audit.record(action='subscription.extend', actor=admin, target=teacher, request=request,
+                 meta={'plan': sub.plan.key, 'months': months, 'paid_until': day(sub.paid_until)})
     return teacher_dict(teacher, sub)
 
 
 @transaction.atomic
-def extend_trial(*, teacher_id, days) -> dict:
+def extend_trial(*, teacher_id, days, admin: User | None = None, request=None) -> dict:
     teacher = get_teacher(teacher_id)
     if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 365:
         raise ValidationError({'days': _("1 dan 365 gacha butun son bo'lishi kerak.")})
@@ -405,11 +411,13 @@ def extend_trial(*, teacher_id, days) -> dict:
     base = sub.trial_ends_at if sub.trial_ends_at and sub.trial_ends_at >= today() else today()  # tugagan bo'lsa — bugundan
     sub.trial_ends_at = base + timedelta(days=days)
     sub.save(update_fields=['trial_ends_at', 'updated_at'])
+    audit.record(action='subscription.extend_trial', actor=admin, target=teacher, request=request,
+                 meta={'days': days, 'trial_ends_at': day(sub.trial_ends_at)})
     return teacher_dict(teacher, sub)
 
 
 def _normalize_phone(raw: str) -> str:
-    digits = ''.join(c for c in (raw or '') if c.isdigit())
+    digits = ''.join(c for c in clean_text(raw, 'phone') if c.isdigit())
     if len(digits) == 9:
         digits = '998' + digits
     if len(digits) != 12 or not digits.startswith('998'):
@@ -515,7 +523,7 @@ def plans_overview() -> dict:
     }
 
 
-def update_plans(payload) -> None:
+def update_plans(payload, *, admin: User | None = None, request=None) -> None:
     if not isinstance(payload, dict):
         raise ValidationError({'detail': _("Obyekt bo'lishi kerak.")})
     plans = plans_by_key()
@@ -547,12 +555,18 @@ def update_plans(payload) -> None:
                 raise ValidationError({f'{key}.limits.{src}': _("1 dan 1000000 gacha butun son yoki null.")})
             values[field] = v
         changes.append((plan, price, trial, values))
+    changed = {}
     with transaction.atomic():
         for plan, price, trial, values in changes:
-            plan.price_monthly, plan.trial_days = price, trial
+            values = {'price_monthly': price, 'trial_days': trial, **values}
+            diff = {field: [getattr(plan, field), v] for field, v in values.items() if getattr(plan, field) != v}
+            if diff:
+                changed[plan.key] = diff
             for field, v in values.items():
                 setattr(plan, field, v)
             plan.save()
+        if changed:  # narx va chegaralarni kim, qachon, nimadan nimaga o'zgartirgani
+            audit.record(action='plan.update', actor=admin, meta=changed, request=request)
 
 
 def plan_teachers(plan_key: str) -> list:

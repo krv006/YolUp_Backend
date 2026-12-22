@@ -100,7 +100,7 @@ def mini_test_material(quiz, questions) -> str:
     """Mini-test uchun manba matn: o'quvchilar ko'p xato qilgan savollar (to'g'ri javoblari bilan) — AI shu mavzularni
     mustahkamlovchi YANGI savollar yozadi (aynan o'sha savollarni takrorlamaydi)."""
     lines = [
-        f"Test: «{quiz.title}». O'quvchilar quyidagi savollarda ko'p xato qilishdi. Shu mavzularni mustahkamlovchi "
+        f"Test: «{quiz.title or quiz.topic}». O'quvchilar quyidagi savollarda ko'p xato qilishdi. Shu mavzularni mustahkamlovchi "
         "yangi savollar yozing (bu savollarning o'zini takrorlamang):", '',
     ]
     for index, question in enumerate(questions, 1):
@@ -358,7 +358,7 @@ def _generate(job: AiQuizJob) -> None:
     with transaction.atomic():
         quiz = services.save_imported_quiz(
             teacher=job.teacher, preview=preview, topic=job.topic, course=job.course,
-            subject=job.subject, title=job.title or preview.get('title', ''), check_name=False,
+            subject=job.subject, title=_quiz_title(job, preview.get('title', '')), check_name=False,
         )
         job.quiz = quiz
         job.warnings = preview.get('warnings', [])
@@ -368,6 +368,14 @@ def _generate(job: AiQuizJob) -> None:
         job.error = ''
         job.save(update_fields=['quiz', 'warnings', 'summary', 'status', 'error', 'updated_at'])
     _deliver(job, quiz)
+
+
+def _quiz_title(job: AiQuizJob, suggested: str) -> str:
+    """O'qituvchi nom yozmagan bo'lsa AI nomi (odatda imtihon nomi, masalan "IELTS Reading") hamma testda bir xil chiqadi:
+    band bo'lsa raqam qo'shiladi. Mavzuning o'zi yetarli bo'lsa `title` bo'sh qoladi."""
+    base = (job.title or suggested or '').strip()
+    name = services.free_name(job.teacher, base or job.topic)
+    return name if base or name != job.topic else ''
 
 
 def _read(stored, name: str, limit: int) -> str:
@@ -448,7 +456,7 @@ def _run_engine(job: AiQuizJob) -> None:
     with transaction.atomic():
         quiz = services.create_quiz(
             teacher=job.teacher, topic=job.topic, course=job.course, subject=job.subject,
-            title=job.title or plan.get('exam_name', ''), questions=questions, groups=groups,
+            title=_quiz_title(job, plan.get('exam_name', '')), questions=questions, groups=groups,
             status=Quiz.Status.DRAFT, check_name=False,
         )
         job.quiz = quiz

@@ -1,7 +1,7 @@
 """Doska WebSocket consumer — real vaqtda chizish (polling o'rniga).
 
 Ulanish:  wss://<domain>/ws/board/<lesson_id>/?token=<JWT access>
-Yopilish: 4401 — token yaroqsiz, 4403 — darsga a'zo emas.
+Yopilish: 4401 — token yaroqsiz, 4403 — darsga a'zo emas, 4409 — dars hali boshlanmagan yoki bekor qilingan (o'quvchi uchun).
 
 Client -> server:
     {"type": "stroke", "sheet": 0, "stroke": {...}}  — element qo'shish
@@ -42,9 +42,10 @@ class BoardConsumer(ResilientJsonMixin, SessionBoundMixin, AsyncJsonWebsocketCon
             await self.accept()
             await self.close(code=4401)
             return
-        if not await self._can_view(user, lesson_id):
+        refused = await self._refusal_code(user, lesson_id)
+        if refused:
             await self.accept()
-            await self.close(code=4403)
+            await self.close(code=refused)
             return
         self.lesson_id = lesson_id
         self.group = group_name(lesson_id)
@@ -88,18 +89,20 @@ class BoardConsumer(ResilientJsonMixin, SessionBoundMixin, AsyncJsonWebsocketCon
 
     # ── sync DB yordamchilari ──
     @database_sync_to_async
-    def _can_view(self, user, lesson_id) -> bool:
+    def _refusal_code(self, user, lesson_id) -> int | None:
         from apps.core.permissions import user_has_perm
 
         from . import services
 
         if not user_has_perm(user, 'room.token'):  # HTTP bilan bir xil (tasdig'i olingan o'qituvchi ham kirmaydi)
-            return False
+            return 4403
         try:
             lesson = services._get_lesson(lesson_id)  # noqa: SLF001 — modul ichki API
         except Exception:
-            return False
-        return services.can_view(user, lesson)
+            return 4403
+        if services.can_view(user, lesson):
+            return None
+        return 4409 if services.not_open_reason(user, lesson) else 4403
 
     @database_sync_to_async
     def _update_stroke(self, user, sheet_index, stroke_id, changes, move):

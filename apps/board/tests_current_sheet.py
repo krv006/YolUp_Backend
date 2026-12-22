@@ -21,7 +21,7 @@ class CurrentSheetTests(TestCase):
         course = Course.objects.create(teacher=self.teacher, title='K', subject='math')
         chat_services.ensure_course_room(course)
         Enrollment.objects.create(course=course, student=self.student, status='approved')
-        self.lesson = Lesson.objects.create(course=course, starts_at=timezone.now(), duration_min=45)
+        self.lesson = Lesson.objects.create(course=course, starts_at=timezone.now(), duration_min=45, status='live')
         self.t = APIClient()
         self.t.force_authenticate(self.teacher)
         self.s = APIClient()

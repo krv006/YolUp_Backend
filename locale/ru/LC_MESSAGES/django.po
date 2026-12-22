@@ -12,11 +12,11 @@ msgstr ""
 
 #: apps/accounts/services.py:21
 msgid "Faqat o'qituvchi, ota-ona yoki o'quvchi ro'yxatdan o'ta oladi."
-msgstr "Зарегистрироваться могут только учитель, родитель или учащийся."
+msgstr "Зарегистрироваться могут только преподаватель, родитель или учащийся."
 
 #: apps/accounts/services.py:39 apps/chat/services.py:85
 msgid "O'qituvchi topilmadi."
-msgstr "Учитель не найден."
+msgstr "Преподаватель не найден."
 
 #: apps/accounts/services.py:74
 msgid "Bunday taklif kodi topilmadi."
@@ -42,37 +42,29 @@ msgstr "Пользователь не найден."
 msgid "Sertifikat topilmadi."
 msgstr "Сертификат не найден."
 
-#: apps/accounts/services.py:207
-#, fuzzy
-#| msgid "Bu o'quvchi sizga bog'lanmagan."
+#: apps/accounts/services.py
 msgid "Bu akkaunt sizga bog'lanmagan."
-msgstr "Этот учащийся не привязан к вам."
+msgstr "Этот аккаунт не привязан к вам."
 
-#: apps/accounts/services.py:211
-#, fuzzy
-#| msgid "Chat topilmadi."
+#: apps/accounts/services.py
 msgid "Akkaunt topilmadi."
-msgstr "Чат не найден."
+msgstr "Аккаунт не найден."
 
-#: apps/accounts/services.py:244
+#: apps/accounts/services.py
 msgid "O'quvchi hisobidan boshqa rolga o'tib bo'lmaydi."
-msgstr ""
+msgstr "Из аккаунта учащегося нельзя перейти в другую роль."
 
-#: apps/accounts/services.py:246
+#: apps/accounts/services.py
 msgid "Noto'g'ri rol."
-msgstr ""
+msgstr "Неверная роль."
 
-#: apps/accounts/services.py:248
+#: apps/accounts/services.py
 msgid "Siz allaqachon shu roldasiz."
-msgstr ""
+msgstr "Вы уже в этой роли."
 
-#: apps/accounts/services.py:250
-msgid "Rol almashtirish uchun avval telefon raqamingizni kiriting."
-msgstr ""
-
-#: apps/analytics/views.py:28
+#: apps/analytics/views.py
 msgid "Noto'g'ri davr — day/week/month/year bo'lishi kerak."
-msgstr ""
+msgstr "Неверный период — должно быть day/week/month/year."
 
 #: apps/board/services.py:24 apps/homework/services.py:178
 #: apps/lessons/views.py:312 apps/live/services.py:79 apps/live/services.py:244
@@ -117,7 +109,7 @@ msgstr "Неверный формат точки."
 
 #: apps/board/services.py:195
 msgid "Chizish uchun o'qituvchidan ruxsat oling."
-msgstr "Получите разрешение учителя, чтобы рисовать."
+msgstr "Получите разрешение преподавателя, чтобы рисовать."
 
 #: apps/board/services.py:200
 msgid "Bu sheet to'ldi — yangisini oching."
@@ -125,7 +117,7 @@ msgstr "Этот лист заполнен — откройте новый."
 
 #: apps/board/services.py:217
 msgid "Yangi sheet'ni faqat o'qituvchi ochadi."
-msgstr "Новый лист открывает только учитель."
+msgstr "Новый лист открывает только преподаватель."
 
 #: apps/board/services.py:230
 msgid "O'chirish sababi bo'sh bo'lishi mumkin emas."
@@ -145,7 +137,7 @@ msgstr "Лист не найден."
 
 #: apps/board/services.py:262
 msgid "Ruxsatni faqat kurs o'qituvchisi beradi."
-msgstr "Разрешение даёт только учитель курса."
+msgstr "Разрешение даёт только преподаватель курса."
 
 #: apps/board/services.py:266 apps/homework/services.py:668
 #: apps/lessons/services.py:140 apps/live/services.py:393
@@ -192,7 +184,7 @@ msgstr "Нужен файл изображения."
 
 #: apps/chat/services.py:59
 msgid "Faqat kurs o'qituvchisi guruh rasmini o'zgartira oladi."
-msgstr "Только учитель курса может изменить фото группы."
+msgstr "Только преподаватель курса может изменить фото группы."
 
 #: apps/chat/services.py:80
 msgid "Faqat o'quvchi so'rov yuboradi."
@@ -200,7 +192,7 @@ msgstr "Запрос может отправить только учащийся
 
 #: apps/chat/services.py:90
 msgid "Faqat o'z o'qituvchingizga yozish so'rovi yuborishingiz mumkin."
-msgstr "Вы можете отправить запрос на переписку только своему учителю."
+msgstr "Вы можете отправить запрос на переписку только своему преподавателю."
 
 #: apps/chat/services.py:120
 msgid "Bu so'rov sizga tegishli emas."
@@ -208,7 +200,7 @@ msgstr "Этот запрос к вам не относится."
 
 #: apps/chat/services.py:126
 msgid "accept yoki block bo'lishi kerak."
-msgstr "должно быть accept или block."
+msgstr "Должно быть accept или block."
 
 #: apps/chat/views.py:123
 msgid "Xabar topilmadi."
@@ -236,7 +228,7 @@ msgstr "Задание не найдено."
 
 #: apps/homework/services.py:78
 msgid "Topshiriq topilmadi."
-msgstr "Задание не найдено."
+msgstr "Работа не найдена."
 
 #: apps/homework/services.py:164
 msgid "Muddat formati noto'g'ri."
@@ -248,7 +240,7 @@ msgstr "Задание можно привязать только к завер�
 
 #: apps/homework/services.py:189
 msgid "Faqat kurs o'qituvchisi vazifa bera oladi."
-msgstr "Только учитель курса может задавать задания."
+msgstr "Только преподаватель курса может задавать задания."
 
 #: apps/homework/services.py:191 apps/homework/services.py:334
 msgid "Vazifa nomi majburiy."
@@ -272,11 +264,11 @@ msgstr "Файл больше %(max_mb)s МБ."
 
 #: apps/homework/services.py:313
 msgid "Faqat kurs o'qituvchisi vazifani o'chira oladi."
-msgstr "Только учитель курса может удалить задание."
+msgstr "Только преподаватель курса может удалить задание."
 
 #: apps/homework/services.py:329
 msgid "Faqat kurs o'qituvchisi vazifani tahrirlashi mumkin."
-msgstr "Только учитель курса может редактировать задание."
+msgstr "Только преподаватель курса может редактировать задание."
 
 #: apps/homework/services.py:382 apps/homework/services.py:546
 msgid "Bu faylni ko'rish huquqingiz yo'q."
@@ -313,23 +305,21 @@ msgstr "Файл %(size).1f МБ; лимит %(max_mb)s МБ."
 
 #: apps/homework/services.py:534
 msgid "Bu topshiriqni ko'rish huquqingiz yo'q."
-msgstr "У вас нет прав просматривать это задание."
+msgstr "У вас нет прав просматривать эту работу."
 
 #: apps/homework/services.py:553
 msgid "Qayta tekshirishni faqat kurs o'qituvchisi boshlaydi."
-msgstr "Повторную проверку запускает только учитель курса."
+msgstr "Повторную проверку запускает только преподаватель курса."
 
 #: apps/homework/services.py:570
 msgid "Faqat kurs o'qituvchisi tasdiqlaydi."
-msgstr "Подтверждает только учитель курса."
+msgstr "Подтверждает только преподаватель курса."
 
 #: apps/homework/services.py:573
 msgid ""
 "Faqat AI tekshirib bo'lgan (ko'rib chiqish kutilayotgan) topshiriqni "
 "tasdiqlash mumkin."
-msgstr ""
-"Подтвердить можно только задание, уже проверенное ИИ (ожидающее "
-"рассмотрения)."
+msgstr "Подтвердить можно только работу, уже проверенную AI (ожидающую рассмотрения)."
 
 #: apps/homework/services.py:579
 msgid "Ball raqam bo'lishi kerak."
@@ -493,11 +483,11 @@ msgstr "Введите логин учащегося или код пригла�
 
 #: apps/lessons/services.py:144
 msgid "Faqat o'quvchi, ota-ona yoki kurs o'qituvchisi yoza oladi."
-msgstr "Писать может только учащийся, родитель или учитель курса."
+msgstr "Писать может только учащийся, родитель или преподаватель курса."
 
 #: apps/lessons/services.py:182
 msgid "Faqat kurs o'qituvchisi so'rovga javob beradi."
-msgstr "Только учитель курса может ответить на запрос."
+msgstr "Только преподаватель курса может ответить на запрос."
 
 #: apps/lessons/services.py:184
 msgid "Amal noto'g'ri: approve yoki decline."
@@ -509,7 +499,7 @@ msgstr "Только владелец курса может удалить гр�
 
 #: apps/lessons/services.py:293
 msgid "Faqat o'qituvchi darsni tugata oladi."
-msgstr "Только учитель может завершить урок."
+msgstr "Только преподаватель может завершить урок."
 
 #: apps/lessons/services.py:537
 msgid "Bu dars yozuvini ko'rish huquqingiz yo'q."
@@ -537,7 +527,7 @@ msgstr "Файл записи ещё не готов."
 
 #: apps/lessons/services.py:626
 msgid "Yozuvni faqat kurs o'qituvchisi o'chira oladi."
-msgstr "Удалить запись может только учитель курса."
+msgstr "Удалить запись может только преподаватель курса."
 
 #: apps/lessons/services.py:629
 msgid "Yozuv yo'q."
@@ -545,7 +535,7 @@ msgstr "Записи нет."
 
 #: apps/lessons/services.py:668
 msgid "Faqat kurs o'qituvchisi audio yuklashi mumkin."
-msgstr "Только учитель курса может загружать аудио."
+msgstr "Только преподаватель курса может загружать аудио."
 
 #: apps/lessons/services.py:671 apps/lessons/services.py:723
 #, python-format
@@ -554,7 +544,7 @@ msgstr "Фрагмент больше %(max_mb)s МБ."
 
 #: apps/lessons/services.py:701
 msgid "Faqat kurs o'qituvchisi audio yozuvni yakunlashi mumkin."
-msgstr "Только учитель курса может завершить аудиозапись."
+msgstr "Только преподаватель курса может завершить аудиозапись."
 
 #: apps/lessons/services.py:704
 msgid "Bu darsga audio yuklanmagan."
@@ -562,11 +552,11 @@ msgstr "Для этого урока не загружено аудио."
 
 #: apps/lessons/services.py:720
 msgid "Faqat kurs o'qituvchisi video yuklashi mumkin."
-msgstr "Только учитель курса может загружать видео."
+msgstr "Только преподаватель курса может загружать видео."
 
 #: apps/lessons/services.py:753
 msgid "Faqat kurs o'qituvchisi video yozuvni yakunlashi mumkin."
-msgstr "Только учитель курса может завершить видеозапись."
+msgstr "Только преподаватель курса может завершить видеозапись."
 
 #: apps/lessons/services.py:756
 msgid "Bu darsga video yuklanmagan."
@@ -610,11 +600,11 @@ msgstr "Время истекло — эта проверка пропущена
 
 #: apps/live/services.py:501
 msgid "Faqat kurs o'qituvchisi ruxsat beradi."
-msgstr "Разрешение даёт только учитель курса."
+msgstr "Разрешение даёт только преподаватель курса."
 
 #: apps/live/services.py:636
 msgid "Faqat kurs o'qituvchisi shu amalni bajara oladi."
-msgstr "Только учитель курса может выполнить это действие."
+msgstr "Только преподаватель курса может выполнить это действие."
 
 #: apps/live/services.py:654
 msgid "O'quvchi bu kursga yozilmagan."
@@ -656,24 +646,18 @@ msgstr "Этот курс вам не принадлежит."
 msgid "Bu dars ushbu kursga tegishli emas."
 msgstr "Этот урок не относится к данному курсу."
 
-#: apps/quizzes/services.py:84
-msgid "Faqat .docx yoki .xlsx fayl qo'llab-quvvatlanadi."
-msgstr ""
-
-#: apps/quizzes/services.py:93
+#: apps/quizzes/services.py
 #, python-format
 msgid "Faylni o'qib bo'lmadi: %(error)s"
-msgstr ""
+msgstr "Не удалось прочитать файл: %(error)s"
 
-#: apps/quizzes/services.py:95
-#, fuzzy
-#| msgid "Bildirishnoma topilmadi."
+#: apps/quizzes/services.py
 msgid "Fayldan birorta ham savol topilmadi."
-msgstr "Уведомление не найдено."
+msgstr "В файле не найден ни один вопрос."
 
-#: apps/quizzes/services.py:107
+#: apps/quizzes/services.py
 msgid "Format faqat 'docx' yoki 'xlsx' bo'lishi mumkin."
-msgstr ""
+msgstr "Формат может быть только 'docx' или 'xlsx'."
 
 #: apps/quizzes/services.py:112
 msgid "Bu test sizga tegishli emas."
@@ -701,11 +685,11 @@ msgstr "Этот логин уже занят."
 
 #: apps/accounts
 msgid "Bunday o'quvchi topilmadi."
-msgstr "Такой ученик не найден."
+msgstr "Такой учащийся не найден."
 
 #: apps/accounts
 msgid "O'quvchi logini yoki taklif kodini kiriting."
-msgstr "Введите логин ученика или код приглашения."
+msgstr "Введите логин учащегося или код приглашения."
 
 #: apps/accounts/services.py
 msgid "Bu email bir nechta akkauntga bog'langan. Kirish uchun login (username) ni yozing."
@@ -790,7 +774,7 @@ msgstr "%(student)s принят(а) в группу «%(title)s»."
 
 #: apps/lessons/views.py
 msgid "Faqat darsda qatnashgan o'quvchi darsni baholay oladi."
-msgstr "Оценить урок может только ученик, присутствовавший на нём."
+msgstr "Оценить урок может только учащийся, присутствовавший на нём."
 
 #: apps/analytics/teacher.py
 #, python-format
@@ -827,7 +811,7 @@ msgstr "Группа не найдена."
 
 #: apps/analytics/teacher.py
 msgid "Faqat o'qituvchi uchun."
-msgstr "Только для учителя."
+msgstr "Только для преподавателя."
 
 #: apps/lessons/services.py
 msgid "Seriyadagi ba'zi darslar o'tgan vaqtga tushib qoladi."
@@ -864,7 +848,7 @@ msgstr "Должно быть true или false."
 
 #: apps/chat/services.py
 msgid "Bu o'qituvchi siz bilan chatni bloklagan."
-msgstr "Этот учитель заблокировал чат с вами."
+msgstr "Этот преподаватель заблокировал чат с вами."
 
 #: apps/chat/services.py
 msgid "Bu foydalanuvchiga yozib bo'lmaydi."
@@ -894,15 +878,15 @@ msgstr "Допустимо: teacher, student или parent."
 
 #: apps/voice/views.py
 msgid "Ovozli xonani faqat o'qituvchi ochadi."
-msgstr "Голосовую комнату открывает только учитель."
+msgstr "Голосовую комнату открывает только преподаватель."
 
 #: apps/live/screen_access.py
 msgid "O'quvchi hozir darsda emas."
-msgstr "Ученик сейчас не на уроке."
+msgstr "Учащийся сейчас не на уроке."
 
 #: apps/live/screen_access.py
 msgid "O'quvchi ekrani allaqachon ochiq."
-msgstr "Экран ученика уже открыт."
+msgstr "Экран учащегося уже открыт."
 
 #: apps/live/screen_access.py
 msgid "So'rov muddati tugagan yoki bekor qilingan."
@@ -950,15 +934,15 @@ msgstr "Не более 100 символов."
 
 #: apps/lessons/services.py
 msgid "O'quvchi allaqachon guruhda. Uni guruh a'zolari ro'yxatidan chiqaring."
-msgstr "Ученик уже в группе. Удалите его в списке участников группы."
+msgstr "Учащийся уже в группе. Удалите его в списке участников группы."
 
 #: apps/homework/services.py
 msgid "O'quvchi bu vazifani keyinroq qayta topshirgan: oxirgi topshiriqni qaytaring."
-msgstr "Ученик сдал это задание ещё раз позже: верните последнюю работу."
+msgstr "Учащийся сдал это задание ещё раз позже: верните последнюю работу."
 
 #: apps/live/services.py
 msgid "O'quvchi hozir dars xonasida emas yoki jonli dars serveri javob bermadi."
-msgstr "Ученика сейчас нет на уроке или сервер урока не ответил."
+msgstr "Учащегося сейчас нет на уроке или сервер урока не ответил."
 
 #: apps/core/parsers.py
 msgid "So'rov tanasi JSON obyekt bo'lishi kerak."
@@ -974,7 +958,7 @@ msgstr "Неверный формат времени."
 
 #: apps/chat/services.py
 msgid "Vazifa faqat ayrim o'quvchilarga berilgan, uni butun guruhga yuborib bo'lmaydi."
-msgstr "Задание выдано только некоторым ученикам, его нельзя отправить всей группе."
+msgstr "Задание выдано только некоторым учащимся, его нельзя отправить всей группе."
 
 #: apps/chat/services.py
 msgid "Vazifa hali e'lon qilinmagan."
@@ -983,7 +967,7 @@ msgstr "Задание ещё не опубликовано."
 #: apps/lessons/services.py
 #, python-format
 msgid "«%(title)s» guruhi o'qituvchi tomonidan yopildi."
-msgstr "Учитель закрыл группу «%(title)s»."
+msgstr "Преподаватель закрыл группу «%(title)s»."
 
 #: apps/core/text.py
 msgid "Matn bo'lishi kerak."
@@ -992,3 +976,2619 @@ msgstr "Должен быть текст."
 #: apps/adminpanel/services.py
 msgid "1 dan 365 gacha butun son bo'lishi kerak."
 msgstr "Целое число от 1 до 365."
+
+#: apps/materials/services.py
+msgid "Yanvar"
+msgstr "Январь"
+
+#: apps/materials/services.py
+msgid "Fevral"
+msgstr "Февраль"
+
+#: apps/materials/services.py
+msgid "Mart"
+msgstr "Март"
+
+#: apps/materials/services.py
+msgid "Aprel"
+msgstr "Апрель"
+
+#: apps/materials/services.py
+msgid "May"
+msgstr "Май"
+
+#: apps/materials/services.py
+msgid "Iyun"
+msgstr "Июнь"
+
+#: apps/materials/services.py
+msgid "Iyul"
+msgstr "Июль"
+
+#: apps/materials/services.py
+msgid "Avgust"
+msgstr "Август"
+
+#: apps/materials/services.py
+msgid "Sentabr"
+msgstr "Сентябрь"
+
+#: apps/materials/services.py
+msgid "Oktabr"
+msgstr "Октябрь"
+
+#: apps/materials/services.py
+msgid "Noyabr"
+msgstr "Ноябрь"
+
+#: apps/materials/services.py
+msgid "Dekabr"
+msgstr "Декабрь"
+
+#: apps/materials/services.py
+msgid "Kanal topilmadi."
+msgstr "Канал не найден."
+
+#: apps/materials/services.py
+msgid "Bu kanal materiallarini ko'rish huquqingiz yo'q."
+msgstr "У вас нет доступа к материалам этого канала."
+
+#: apps/materials/services.py
+#, python-format
+msgid "Fayl turi noto'g'ri. Mumkin: %(kinds)s"
+msgstr "Неверный тип файла. Допустимо: %(kinds)s"
+
+#: apps/chat/services.py
+msgid "Kanalda izoh yozish olib tashlangan."
+msgstr "Комментарии в канале отключены."
+
+#: apps/chat/services.py
+msgid "Kanalga faqat o'qituvchi post yozadi."
+msgstr "В канал пишет только преподаватель."
+
+#: apps/accounts/serializers.py
+msgid "0 dan 1440 daqiqagacha (24 soat) bo'lishi kerak."
+msgstr "Должно быть от 0 до 1440 минут (24 часа)."
+
+#: apps/board/services.py
+msgid "Dars hali boshlanmagan."
+msgstr "Урок ещё не начался."
+
+#: apps/board/services.py
+msgid "Dars bekor qilingan."
+msgstr "Урок отменён."
+
+#: apps/board/services.py
+msgid "Element id'lari ro'yxati bo'lishi kerak."
+msgstr "Нужен список id элементов."
+
+#: apps/board/services.py
+msgid "Ro'yxat bo'lishi kerak."
+msgstr "Должен быть список."
+
+#: apps/core/limits.py
+msgid "Butun son bo'lishi kerak."
+msgstr "Должно быть целое число."
+
+#: apps/core/limits.py
+#, python-format
+msgid "%(low)s dan %(high)s gacha bo'lishi kerak."
+msgstr "Должно быть от %(low)s до %(high)s."
+
+#: apps/core/limits.py
+#, python-format
+msgid "Sana juda uzoq kelajakda: ko'pi bilan %(date)s."
+msgstr "Дата слишком далеко в будущем: не позже %(date)s."
+
+#: apps/core/limits.py
+#, python-format
+msgid "Sana juda eski: kamida %(date)s bo'lsin."
+msgstr "Дата слишком давняя: не раньше %(date)s."
+
+#: apps/core/limits.py
+#, python-format
+msgid "Matn juda uzun: ko'pi bilan %(n)s belgi."
+msgstr "Текст слишком длинный: не более %(n)s символов."
+
+#: apps/core/limits.py
+msgid "Kamida bitta id bo'lgan ro'yxat yuboring."
+msgstr "Отправьте список хотя бы с одним id."
+
+#: apps/core/limits.py
+#, python-format
+msgid "Bir so'rovda ko'pi bilan %(n)s ta."
+msgstr "Не более %(n)s в одном запросе."
+
+#: apps/core/limits.py
+msgid "Ro'yxatda noto'g'ri id bor."
+msgstr "В списке есть неверный id."
+
+#: apps/core/uploads.py
+msgid "Fayl serverda topilmadi."
+msgstr "Файл не найден на сервере."
+
+#: apps/exams/services.py
+msgid "Boshlanish vaqti kelajakda bo'lishi kerak."
+msgstr "Время начала должно быть в будущем."
+
+#: apps/quizzes/serializers.py
+msgid "Muddat ochilish vaqtidan keyin bo'lishi kerak."
+msgstr "Срок сдачи должен быть позже времени открытия."
+
+#: apps/voice/services.py
+#, python-format
+msgid "«%(course)s»: «%(title)s» ovozli suhbati %(time)s da boshlanadi."
+msgstr "«%(course)s»: голосовой чат «%(title)s» начнётся в %(time)s."
+
+#: apps/voice/services.py
+#, python-format
+msgid "«%(course)s»: «%(title)s» ovozli suhbati boshlandi."
+msgstr "«%(course)s»: голосовой чат «%(title)s» начался."
+
+#: apps/voice/services.py
+msgid "Bu xona yopilgan."
+msgstr "Эта комната закрыта."
+
+#: apps/voice/services.py
+#, python-format
+msgid "%(name)s «%(title)s» ovozli suhbatiga kirishni so'radi."
+msgstr "%(name)s просит доступ в голосовой чат «%(title)s»."
+
+#: apps/voice/services.py
+msgid "Xonaga faqat uning egasi yoki kurs o'qituvchisi taklif qiladi."
+msgstr "Приглашать в комнату может только её владелец или преподаватель курса."
+
+#: apps/voice/services.py
+msgid "Faqat shu guruh a'zolarini taklif qilish mumkin."
+msgstr "Можно приглашать только участников этой группы."
+
+#: apps/voice/services.py
+#, python-format
+msgid "%(name)s sizni «%(title)s» ovozli suhbatiga taklif qildi."
+msgstr "%(name)s приглашает вас в голосовой чат «%(title)s»."
+
+#: apps/voice/services.py
+#, python-format
+msgid "«%(title)s» ovozli suhbatiga so'rovingiz qabul qilindi. Kirishingiz mumkin."
+msgstr "Ваш запрос в голосовой чат «%(title)s» принят. Можно войти."
+
+#: apps/voice/services.py
+#, python-format
+msgid "«%(title)s» ovozli suhbatiga so'rovingiz rad etildi."
+msgstr "Ваш запрос в голосовой чат «%(title)s» отклонён."
+
+#: apps/accounts/consent.py
+msgid "Bu ma'lumot yopiq: kuzatuvchi/o'quvchi rozilik bermagan."
+msgstr "Эти данные закрыты: наблюдатель/учащийся не дал согласия."
+
+#: apps/accounts/consent.py
+msgid "Noto'g'ri identifikator."
+msgstr "Неверный идентификатор."
+
+#: apps/accounts/otp.py
+msgid "Bugun juda ko'p kod so'raldi. Ertaga urinib ko'ring."
+msgstr "Сегодня запрошено слишком много кодов. Попробуйте завтра."
+
+#: apps/accounts/serializers.py
+msgid "Telefon raqami noto'g'ri (masalan +998901234567)."
+msgstr "Неверный номер телефона (например, +998901234567)."
+
+#: apps/accounts/serializers.py
+msgid "Yil noto'g'ri."
+msgstr "Неверный год."
+
+#: apps/accounts/serializers.py
+msgid "Bildirishnoma turlari ro'yxati (har biri 1-32 belgi, ko'pi bilan 50 ta) kerak."
+msgstr "Нужен список типов уведомлений (каждый 1–32 символа, не более 50)."
+
+#: apps/accounts/serializers.py
+msgid "Maqsad ball 0 dan 1600 gacha bo'lishi kerak."
+msgstr "Целевой балл должен быть от 0 до 1600."
+
+#: apps/accounts/serializers.py
+msgid "light, dark yoki system."
+msgstr "light, dark или system."
+
+#: apps/accounts/serializers.py
+msgid "small, medium yoki large."
+msgstr "small, medium или large."
+
+#: apps/accounts/serializers.py
+msgid "Tug'ilgan sana noto'g'ri."
+msgstr "Неверная дата рождения."
+
+#: apps/accounts/serializers.py
+msgid "Noma'lum fan."
+msgstr "Неизвестный предмет."
+
+#: apps/accounts/services.py
+#, python-format
+msgid "Yangi o'qituvchi ro'yxatdan o'tdi: %(name)s (@%(username)s)."
+msgstr "Зарегистрировался новый преподаватель: %(name)s (@%(username)s)."
+
+#: apps/accounts/services.py
+msgid "Sizning hisobingiz admin tomonidan tasdiqlandi — endi kurs va dars yaratishingiz mumkin."
+msgstr "Ваш аккаунт подтверждён администратором — теперь вы можете создавать курсы и уроки."
+
+#: apps/accounts/services.py
+msgid "Akkaunt faol emas."
+msgstr "Аккаунт неактивен."
+
+#: apps/accounts/services.py
+msgid "Kursga faqat o'qituvchi biriktira oladi."
+msgstr "Прикрепить к курсу может только преподаватель."
+
+#: apps/accounts/services.py
+msgid "Joriy parol noto'g'ri"
+msgstr "Неверный текущий пароль"
+
+#: apps/accounts/services.py
+msgid "Yangi parol joriy paroldan farq qilishi kerak."
+msgstr "Новый пароль должен отличаться от текущего."
+
+#: apps/accounts/services.py
+msgid "Bu email boshqa akkauntda ishlatilgan."
+msgstr "Этот email уже используется в другом аккаунте."
+
+#: apps/accounts/services.py
+msgid "Bunday raqam topilmadi"
+msgstr "Такой номер не найден"
+
+#: apps/accounts/services.py
+msgid "Tiklash havolasi yaroqsiz yoki muddati o'tgan. Qaytadan boshlang."
+msgstr "Ссылка для восстановления недействительна или истекла. Начните заново."
+
+#: apps/accounts/services.py
+msgid "Parol noto'g'ri."
+msgstr "Неверный пароль."
+
+#: apps/accounts/services.py
+msgid "Avval profilda telefon raqamingizni kiriting."
+msgstr "Сначала укажите номер телефона в профиле."
+
+#: apps/accounts/services.py
+msgid "Ikki bosqichli tasdiqlash allaqachon yoqilgan."
+msgstr "Двухэтапная проверка уже включена."
+
+#: apps/accounts/services.py
+msgid "Kirish so'rovi eskirgan. Qaytadan kiring."
+msgstr "Запрос на вход устарел. Войдите снова."
+
+#: apps/accounts/services.py
+msgid "Avval profilda email manzilingizni kiriting."
+msgstr "Сначала укажите email в профиле."
+
+#: apps/accounts/services.py
+msgid "Email allaqachon tasdiqlangan."
+msgstr "Email уже подтверждён."
+
+#: apps/accounts/services.py
+msgid "Telefon allaqachon tasdiqlangan."
+msgstr "Телефон уже подтверждён."
+
+#: apps/accounts/services.py
+msgid "Telefon raqamini kiriting."
+msgstr "Введите номер телефона."
+
+#: apps/accounts/services.py
+msgid "Telefon tasdiqlash tokeni noto'g'ri yoki muddati o'tgan."
+msgstr "Токен подтверждения телефона неверный или истёк."
+
+#: apps/accounts/services.py
+msgid "Joriy parol noto'g'ri."
+msgstr "Неверный текущий пароль."
+
+#: apps/accounts/services.py
+msgid "Email hali tasdiqlanmagan. Login (username) bilan kiring va emailni profilda tasdiqlang."
+msgstr "Email ещё не подтверждён. Войдите по логину (username) и подтвердите email в профиле."
+
+#: apps/accounts/services.py
+msgid "Admin akkauntini o'zingiz o'chira olmaysiz."
+msgstr "Аккаунт администратора нельзя удалить самостоятельно."
+
+#: apps/accounts/services.py
+msgid "O'quvchi so'rovni rad etgan. Qayta so'rovni keyinroq yuborish mumkin."
+msgstr "Учащийся отклонил запрос. Повторный запрос можно отправить позже."
+
+#: apps/accounts/services.py
+msgid "Faqat javob kutilayotgan so'rovni bekor qilish mumkin."
+msgstr "Можно отменить только запрос, ожидающий ответа."
+
+#: apps/accounts/services.py
+msgid "Eslatma faqat javob kutilayotgan so'rov uchun yuboriladi."
+msgstr "Напоминание отправляется только для запроса, ожидающего ответа."
+
+#: apps/accounts/services.py
+msgid "Eslatma sutkasiga bir marta yuboriladi."
+msgstr "Напоминание отправляется один раз в сутки."
+
+#: apps/accounts/services.py
+msgid "Faqat tasdiqlangan bog'lanishni uzish mumkin (kutilayotganini bekor qiling)."
+msgstr "Можно разорвать только подтверждённую связь (ожидающую — отмените)."
+
+#: apps/accounts/services.py
+msgid "Login kiriting."
+msgstr "Введите логин."
+
+#: apps/accounts/services.py
+msgid "Kirish topilmadi."
+msgstr "Вход не найден."
+
+#: apps/accounts/services.py
+msgid "Seans topilmadi."
+msgstr "Сеанс не найден."
+
+#: apps/accounts/services.py
+msgid "Faqat PDF, PNG, JPG yoki WEBP fayl yuklash mumkin."
+msgstr "Можно загружать только файлы PDF, PNG, JPG или WEBP."
+
+#: apps/accounts/services.py
+#, python-format
+msgid "Fayl %(mb)s MB dan katta."
+msgstr "Файл больше %(mb)s МБ."
+
+#: apps/accounts/services.py
+msgid "Fayl mazmuni kengaytmasiga mos emas."
+msgstr "Содержимое файла не соответствует его расширению."
+
+#: apps/accounts/services.py
+#, python-format
+msgid "Yangi sertifikat tekshiruvni kutmoqda: %(name)s"
+msgstr "Новый сертификат ожидает проверки: %(name)s"
+
+#: apps/accounts/services.py
+msgid "Rad etish sababini yozing."
+msgstr "Укажите причину отклонения."
+
+#: apps/accounts/services.py
+#, python-format
+msgid "Sertifikatingiz tasdiqlandi: %(title)s"
+msgstr "Ваш сертификат подтверждён: %(title)s"
+
+#: apps/accounts/services.py
+#, python-format
+msgid "Sertifikatingiz rad etildi: %(title)s. Sabab: %(reason)s"
+msgstr "Ваш сертификат отклонён: %(title)s. Причина: %(reason)s"
+
+#: apps/accounts/services.py
+msgid "Bu rolda akkaunt bor. Bog'lash uchun uning parolini kiriting."
+msgstr "Аккаунт с такой ролью уже есть. Чтобы привязать его, введите его пароль."
+
+#: apps/accounts/services.py
+msgid "Bu akkauntda ikki bosqichli himoya yoqilgan, uni parol bilan bog'lab bo'lmaydi."
+msgstr "На этом аккаунте включена двухэтапная защита, поэтому его нельзя привязать по паролю."
+
+#: apps/accounts/services.py
+msgid "Bog'langan akkaunt topilmadi."
+msgstr "Привязанный аккаунт не найден."
+
+#: apps/accounts/services.py
+msgid "Rol almashtirish uchun avval emailingizni tasdiqlang yoki telefon raqamingizni kiriting."
+msgstr "Чтобы сменить роль, сначала подтвердите email или укажите номер телефона."
+
+#: apps/accounts/services.py
+msgid "Bu akkaunt faolsizlantirilgan."
+msgstr "Этот аккаунт деактивирован."
+
+#: apps/accounts/services.py
+msgid "Bu akkauntni bog'lab bo'lmaydi."
+msgstr "Этот аккаунт нельзя привязать."
+
+#: apps/accounts/services.py
+msgid "Login yoki parol noto'g'ri."
+msgstr "Неверный логин или пароль."
+
+#: apps/accounts/services.py
+msgid "Bu sizning joriy akkauntingiz."
+msgstr "Это ваш текущий аккаунт."
+
+#: apps/accounts/services.py
+msgid "Bu akkaunt allaqachon bog'langan."
+msgstr "Этот аккаунт уже привязан."
+
+#: apps/accounts/services.py
+msgid "Bu rolda akkaunt allaqachon bog'langan."
+msgstr "Аккаунт с такой ролью уже привязан."
+
+#: apps/accounts/social.py
+msgid "Bu usul bilan kirish hozircha sozlanmagan."
+msgstr "Вход этим способом пока не настроен."
+
+#: apps/accounts/social.py
+msgid "Noma'lum provayder."
+msgstr "Неизвестный провайдер."
+
+#: apps/accounts/social.py
+msgid "id_token berilmadi."
+msgstr "id_token не передан."
+
+#: apps/accounts/social.py
+msgid "Token yaroqsiz yoki muddati tugagan."
+msgstr "Токен недействителен или истёк."
+
+#: apps/accounts/social.py
+msgid "Tokenni tekshirib bo'lmadi. Keyinroq urinib ko'ring."
+msgstr "Не удалось проверить токен. Попробуйте позже."
+
+#: apps/accounts/views.py
+msgid "Juda ko'p muvaffaqiyatsiz urinish. Bir necha daqiqadan keyin qayta urinib ko'ring."
+msgstr "Слишком много неудачных попыток. Повторите через несколько минут."
+
+#: apps/accounts/views.py
+msgid "phone, tablet yoki computer bo'lishi kerak."
+msgstr "Должно быть phone, tablet или computer."
+
+#: apps/accounts/views.py
+msgid "Faqat group=device qo'llab-quvvatlanadi."
+msgstr "Поддерживается только group=device."
+
+#: apps/accounts/views.py
+msgid "Sahifa raqami son bo'lishi kerak."
+msgstr "Номер страницы должен быть числом."
+
+#: apps/accounts/views.py
+msgid "Joriy seans aniqlanmadi — qayta kiring."
+msgstr "Текущий сеанс не определён — войдите снова."
+
+#: apps/adminpanel/content.py
+msgid "Ko'pi bilan 500 belgi."
+msgstr "Не более 500 символов."
+
+#: apps/adminpanel/content.py
+msgid "Bu o'qituvchi allaqachon tasdiqlangan."
+msgstr "Этот преподаватель уже подтверждён."
+
+#: apps/adminpanel/content.py
+msgid "Bu ariza allaqachon rad etilgan."
+msgstr "Эта заявка уже отклонена."
+
+#: apps/adminpanel/content.py
+msgid "day, week, month yoki year."
+msgstr "Должно быть day, week, month или year."
+
+#: apps/adminpanel/content.py
+msgid "Murojaat topilmadi."
+msgstr "Обращение не найдено."
+
+#: apps/adminpanel/content.py
+msgid "Bo'sh bo'lmasin."
+msgstr "Не может быть пустым."
+
+#: apps/adminpanel/content.py
+msgid "Yopilgan murojaatga javob yuborib bo‘lmaydi."
+msgstr "На закрытое обращение нельзя отправить ответ."
+
+#: apps/adminpanel/content.py
+msgid "Fayl biriktirildi"
+msgstr "Файл прикреплён"
+
+#: apps/adminpanel/content.py
+#, python-format
+msgid "Murojaat #%(n)s ga javob keldi"
+msgstr "Пришёл ответ на обращение #%(n)s"
+
+#: apps/adminpanel/content.py
+msgid "Shikoyat topilmadi."
+msgstr "Жалоба не найдена."
+
+#: apps/adminpanel/content.py
+msgid "Bu shikoyat bo‘yicha qaror allaqachon qabul qilingan."
+msgstr "По этой жалобе решение уже принято."
+
+#: apps/adminpanel/content.py
+msgid "E'lon topilmadi."
+msgstr "Объявление не найдено."
+
+#: apps/adminpanel/content.py
+msgid "Ko'pi bilan 120 belgi."
+msgstr "Не более 120 символов."
+
+#: apps/adminpanel/content.py
+msgid "Kamida bitta foydalanuvchini tanlang."
+msgstr "Выберите хотя бы одного пользователя."
+
+#: apps/adminpanel/content.py
+#, python-format
+msgid "Bir martada ko'pi bilan %(n)s ta foydalanuvchi."
+msgstr "Не более %(n)s пользователей за раз."
+
+#: apps/adminpanel/content.py
+msgid "Bu guruhda faol foydalanuvchi yo'q."
+msgstr "В этой группе нет активных пользователей."
+
+#: apps/adminpanel/content.py
+msgid "all, teachers, students, users yoki user bo'lishi kerak."
+msgstr "Должно быть all, teachers, students, users или user."
+
+#: apps/adminpanel/services.py
+msgid "Holat ziddiyati."
+msgstr "Конфликт состояния."
+
+#: apps/adminpanel/services.py
+msgid "Matnlar ro'yxati bo'lishi kerak."
+msgstr "Нужен список текстов."
+
+#: apps/adminpanel/services.py
+msgid "start, pro yoki business bo'lishi kerak."
+msgstr "Должно быть start, pro или business."
+
+#: apps/adminpanel/services.py
+msgid "1, 3 yoki 6 bo'lishi kerak."
+msgstr "Должно быть 1, 3 или 6."
+
+#: apps/adminpanel/services.py
+msgid "Demo o'qituvchi obunasini uzaytirib bo'lmaydi: avval tarifga o'tkazing."
+msgstr "Подписку демо-преподавателя нельзя продлить: сначала переведите его на тариф."
+
+#: apps/adminpanel/services.py
+msgid "Faqat demo muddatini uzaytirish mumkin."
+msgstr "Можно продлить только демо-период."
+
+#: apps/adminpanel/services.py
+msgid "Telefon raqami +998XXXXXXXXX ko'rinishida bo'lishi kerak."
+msgstr "Номер телефона должен быть в формате +998XXXXXXXXX."
+
+#: apps/adminpanel/services.py
+msgid "Kamida 3 belgi."
+msgstr "Не менее 3 символов."
+
+#: apps/adminpanel/services.py
+msgid "Kamida 2 belgi."
+msgstr "Не менее 2 символов."
+
+#: apps/adminpanel/services.py
+msgid "1 dan 90 gacha butun son bo'lishi kerak."
+msgstr "Должно быть целое число от 1 до 90."
+
+#: apps/adminpanel/services.py
+msgid "Bu telefon raqami band."
+msgstr "Этот номер телефона занят."
+
+#: apps/adminpanel/services.py
+msgid "Obyekt bo'lishi kerak."
+msgstr "Должен быть объект."
+
+#: apps/adminpanel/services.py
+msgid "Noma'lum tarif."
+msgstr "Неизвестный тариф."
+
+#: apps/adminpanel/services.py
+msgid "0 dan 99999 gacha butun son."
+msgstr "Целое число от 0 до 99999."
+
+#: apps/adminpanel/services.py
+msgid "Faqat demo uchun; boshqalarda null."
+msgstr "Только для демо; в остальных случаях null."
+
+#: apps/adminpanel/services.py
+msgid "Tarif topilmadi."
+msgstr "Тариф не найден."
+
+#: apps/analytics/views.py
+msgid "Faqat o'qituvchi va o'quvchi uchun."
+msgstr "Только для преподавателей и учащихся."
+
+#: apps/analytics/views.py
+msgid "Kurs majburiy."
+msgstr "Курс обязателен."
+
+#: apps/analytics/views.py
+msgid "week yoki month bo'lishi kerak."
+msgstr "Должно быть week или month."
+
+#: apps/board/services.py
+msgid "Sahifa raqami butun son bo'lishi kerak."
+msgstr "Номер страницы должен быть целым числом."
+
+#: apps/board/services.py
+#, python-format
+msgid "Sahifa raqami 0 dan %(n)s gacha."
+msgstr "Номер страницы от 0 до %(n)s."
+
+#: apps/board/services.py
+msgid "Chiziq qalinligi son bo'lishi kerak."
+msgstr "Толщина линии должна быть числом."
+
+#: apps/board/services.py
+msgid "Joriy sahifani faqat o'qituvchi belgilaydi."
+msgstr "Текущую страницу задаёт только преподаватель."
+
+#: apps/board/services.py
+msgid "Bunday sahifa yo'q."
+msgstr "Такой страницы нет."
+
+#: apps/board/services.py
+msgid "O'lcham noto'g'ri."
+msgstr "Неверный размер."
+
+#: apps/board/services.py
+msgid "Kenglik noto'g'ri."
+msgstr "Неверная ширина."
+
+#: apps/board/services.py
+msgid "Kod bo'sh."
+msgstr "Код пуст."
+
+#: apps/board/services.py
+msgid "Noma'lum dasturlash tili."
+msgstr "Неизвестный язык программирования."
+
+#: apps/board/services.py
+msgid "Element geometriyasi noto'g'ri."
+msgstr "Неверная геометрия элемента."
+
+#: apps/board/services.py
+msgid "Surish [dx, dy] sonlar bo'lishi kerak."
+msgstr "Смещение [dx, dy] должно состоять из чисел."
+
+#: apps/board/services.py
+msgid "Tahrirlash uchun o'qituvchidan ruxsat oling."
+msgstr "Чтобы редактировать, получите разрешение преподавателя."
+
+#: apps/board/services.py
+msgid "'changes' obyekt bo'lishi kerak."
+msgstr "'changes' должен быть объектом."
+
+#: apps/board/services.py
+msgid "Surish [dx, dy] ko'rinishida bo'lishi kerak."
+msgstr "Смещение должно быть в виде [dx, dy]."
+
+#: apps/board/services.py
+msgid "Nima o'zgarishi ko'rsatilmadi."
+msgstr "Не указано, что изменить."
+
+#: apps/board/services.py
+msgid "Element topilmadi."
+msgstr "Элемент не найден."
+
+#: apps/board/services.py
+msgid "Faqat o'zingiz yozgan elementni tahrirlay olasiz."
+msgstr "Вы можете редактировать только элемент, который создали сами."
+
+#: apps/board/services.py
+msgid "Element turini o'zgartirib bo'lmaydi."
+msgstr "Тип элемента нельзя изменить."
+
+#: apps/board/services.py
+msgid "Doskada sahifalar soni chegarasiga yetdi."
+msgstr "На доске достигнут лимит количества страниц."
+
+#: apps/board/services.py
+msgid "Sahifa nomini faqat o'qituvchi o'zgartiradi."
+msgstr "Название страницы может изменить только преподаватель."
+
+#: apps/board/services.py
+msgid "'pieces' ro'yxat bo'lishi kerak."
+msgstr "'pieces' должен быть списком."
+
+#: apps/board/services.py
+msgid "Bo'laklar juda ko'p."
+msgstr "Слишком много фрагментов."
+
+#: apps/board/services.py
+msgid "Faqat qo'lda chizilgan chiziqni bo'laklash mumkin."
+msgstr "Разбивать на части можно только линию, нарисованную от руки."
+
+#: apps/board/services.py
+msgid "Har bo'lak obyekt bo'lishi kerak."
+msgstr "Каждый фрагмент должен быть объектом."
+
+#: apps/board/services.py
+msgid "O'quvchi topilmadi yoki bu kursda emas."
+msgstr "Учащийся не найден или не состоит в этом курсе."
+
+#: apps/board/services.py
+msgid "Ruxsatni faqat kurs o'qituvchisi qaytarib oladi."
+msgstr "Разрешение отзывает только преподаватель курса."
+
+#: apps/board/services.py
+msgid "'all' yoki 'none' bo'lishi kerak."
+msgstr "Должно быть 'all' или 'none'."
+
+#: apps/board/services.py
+msgid "O'quvchilar ro'yxati yoki mode kerak."
+msgstr "Нужен список учащихся или mode."
+
+#: apps/board/services.py
+msgid "Doskani chatga faqat kurs o'qituvchisi yuboradi."
+msgstr "Доску в чат отправляет только преподаватель курса."
+
+#: apps/board/services.py
+msgid "Doska bo'sh — yuboradigan narsa yo'q."
+msgstr "Доска пуста — отправлять нечего."
+
+#: apps/chat/attachments.py
+msgid "PDF fayli buzilgan."
+msgstr "Файл PDF повреждён."
+
+#: apps/chat/attachments.py
+#, python-format
+msgid "Bu turdagi fayl yuborib bo'lmaydi (%(ext)s)."
+msgstr "Файл этого типа нельзя отправить (%(ext)s)."
+
+#: apps/chat/attachments.py
+msgid "Video 50 MB dan katta."
+msgstr "Видео больше 50 МБ."
+
+#: apps/chat/attachments.py
+msgid "Fayl 20 MB dan katta."
+msgstr "Файл больше 20 МБ."
+
+#: apps/chat/attachments.py
+msgid "Fayl bo'sh."
+msgstr "Файл пуст."
+
+#: apps/chat/attachments.py
+msgid "Ovozli xabar audio fayl bo'lishi kerak."
+msgstr "Голосовое сообщение должно быть аудиофайлом."
+
+#: apps/chat/attachments.py
+msgid "Ovozli xabar 10 MB dan katta."
+msgstr "Голосовое сообщение больше 10 МБ."
+
+#: apps/chat/channel_service.py
+msgid "Bu kanal sizniki emas."
+msgstr "Этот канал вам не принадлежит."
+
+#: apps/chat/channel_service.py
+msgid "UUID'lar ro'yxati kerak."
+msgstr "Нужен список UUID."
+
+#: apps/chat/channel_service.py
+msgid "Ro'yxatda sizniki bo'lmagan guruh bor."
+msgstr "В списке есть группа, которая вам не принадлежит."
+
+#: apps/chat/channel_service.py
+msgid "Ro'yxatda sizning o'quvchingiz bo'lmagan foydalanuvchi bor."
+msgstr "В списке есть пользователь, который не является вашим учащимся."
+
+#: apps/chat/channel_service.py
+msgid "Kanalni faqat o'qituvchi ochadi."
+msgstr "Создать канал может только преподаватель."
+
+#: apps/chat/channel_service.py
+msgid "Kanal nomi kerak (1-200 belgi)."
+msgstr "Нужно название канала (1–200 символов)."
+
+#: apps/chat/channel_service.py
+msgid "A'zo topilmadi."
+msgstr "Участник не найден."
+
+#: apps/chat/channel_service.py
+msgid "Bu guruh kanalga bog'lanmagan."
+msgstr "Эта группа не привязана к каналу."
+
+#: apps/chat/preview.py
+msgid "Bu turdagi faylni platforma ichida ko'rib bo'lmaydi."
+msgstr "Файл этого типа нельзя просмотреть на платформе."
+
+#: apps/chat/preview.py
+msgid "Faylni o'qib bo'lmadi: u buzilgan yoki formati noto'g'ri."
+msgstr "Не удалось прочитать файл: он повреждён или формат неверный."
+
+#: apps/chat/services.py
+msgid "Bu chatga kirish huquqingiz yo'q."
+msgstr "У вас нет доступа к этому чату."
+
+#: apps/chat/services.py
+msgid "Javob beriladigan xabar topilmadi."
+msgstr "Сообщение, на которое вы отвечаете, не найдено."
+
+#: apps/chat/services.py
+msgid "Juda uzun (maks. 64 belgi)."
+msgstr "Слишком длинный (макс. 64 символа)."
+
+#: apps/chat/services.py
+msgid "Bir xabarda ko'pi bilan 10 ta fayl."
+msgstr "Не более 10 файлов в одном сообщении."
+
+#: apps/chat/services.py
+msgid "Ovozli xabarga bitta audio fayl biriktiriladi."
+msgstr "К голосовому сообщению прикрепляется один аудиофайл."
+
+#: apps/chat/services.py
+msgid "Ovozli xabar uchun davomiylik shart (1 soniyadan 5 daqiqagacha)."
+msgstr "Для голосового сообщения обязательна длительность (от 1 секунды до 5 минут)."
+
+#: apps/chat/services.py
+msgid "Ovozli xabar uchun audio fayl kerak."
+msgstr "Для голосового сообщения нужен аудиофайл."
+
+#: apps/chat/services.py
+msgid "Noto'g'ri foydalanuvchi id'si."
+msgstr "Неверный идентификатор пользователя."
+
+#: apps/chat/services.py
+msgid "Bir xabarda ko'pi bilan 20 ta eslatma."
+msgstr "Не более 20 упоминаний в одном сообщении."
+
+#: apps/chat/services.py
+msgid "Vazifa kartasini faqat kurs o'qituvchisi yuboradi."
+msgstr "Карточку задания отправляет только преподаватель курса."
+
+#: apps/chat/services.py
+msgid "Vazifa bu guruhga tegishli emas yoki topilmadi."
+msgstr "Задание не относится к этой группе или не найдено."
+
+#: apps/chat/services.py
+msgid "Faqat guruh o'qituvchisi yoki kanal egasi rasmni o'zgartira oladi."
+msgstr "Фото может изменить только преподаватель группы или владелец канала."
+
+#: apps/chat/services.py
+msgid "Xabar bu chatda topilmadi."
+msgstr "Сообщение не найдено в этом чате."
+
+#: apps/chat/services.py
+msgid "Vaqt kelajakda bo'lishi kerak."
+msgstr "Время должно быть в будущем."
+
+#: apps/chat/services.py
+msgid "Xabarni faqat o'qituvchi qadashi mumkin."
+msgstr "Закрепить сообщение может только преподаватель."
+
+#: apps/chat/services.py
+msgid "Ko'pi bilan 20 ta xabar qadash mumkin."
+msgstr "Можно закрепить не более 20 сообщений."
+
+#: apps/chat/services.py
+msgid "Qadashni faqat o'qituvchi olib tashlashi mumkin."
+msgstr "Открепить может только преподаватель."
+
+#: apps/chat/services.py
+msgid "Faqat o'z xabaringizni tahrirlay olasiz."
+msgstr "Вы можете редактировать только свои сообщения."
+
+#: apps/chat/services.py
+msgid "Bu turdagi xabarni tahrirlab bo'lmaydi."
+msgstr "Сообщение этого типа нельзя редактировать."
+
+#: apps/chat/services.py
+msgid "'me' yoki 'everyone' bo'lishi kerak."
+msgstr "Должно быть 'me' или 'everyone'."
+
+#: apps/chat/services.py
+msgid "Xabarlar ro'yxati bo'sh."
+msgstr "Список сообщений пуст."
+
+#: apps/chat/services.py
+msgid "Bir martada ko'pi bilan 100 ta xabar."
+msgstr "Не более 100 сообщений за раз."
+
+#: apps/chat/services.py
+msgid "Bu xabarni hamma uchun o'chirish huquqingiz yo'q."
+msgstr "У вас нет прав удалить это сообщение для всех."
+
+#: apps/chat/services.py
+msgid "Bir martada ko'pi bilan 50 ta xabar."
+msgstr "Не более 50 сообщений за раз."
+
+#: apps/chat/services.py
+msgid "Tizim xabari va vazifa kartasini uzatib bo'lmaydi."
+msgstr "Системное сообщение и карточку задания нельзя переслать."
+
+#: apps/chat/services.py
+msgid "Chatlar ro'yxati bo'sh."
+msgstr "Список чатов пуст."
+
+#: apps/chat/services.py
+msgid "Bir martada ko'pi bilan 10 ta chatga."
+msgstr "Не более 10 чатов за раз."
+
+#: apps/chat/services.py
+msgid "Emoji noto'g'ri."
+msgstr "Неверный эмодзи."
+
+#: apps/chat/services.py
+msgid "Bu xabarga yana yangi emoji qo'shib bo'lmaydi."
+msgstr "К этому сообщению нельзя добавить ещё один новый эмодзи."
+
+#: apps/chat/services.py
+msgid "Qidiruv so'zi kerak."
+msgstr "Нужно поисковое слово."
+
+#: apps/chat/services.py
+msgid "Son bo'lishi kerak."
+msgstr "Должно быть числом."
+
+#: apps/chat/services.py
+msgid "{name} sizga shaxsiy chatda yozish uchun so'rov yubordi."
+msgstr "{name} запросил(а) переписку с вами в личном чате."
+
+#: apps/chat/services.py
+msgid "{name} siz bilan shaxsiy chat ochdi."
+msgstr "{name} открыл(а) с вами личный чат."
+
+#: apps/chat/services.py
+msgid "{name} yozish so'rovingizni qabul qildi. Endi yozishingiz mumkin."
+msgstr "{name} принял(а) ваш запрос на переписку. Теперь вы можете писать."
+
+#: apps/chat/services.py
+msgid "Faqat o'quvchi yoki kuzatuvchi so'rov yuboradi."
+msgstr "Запрос может отправить только учащийся или наблюдатель."
+
+#: apps/chat/services.py
+msgid "Faqat o'zingiz kuzatayotgan o'quvchining o'qituvchisiga yozish so'rovi yuborishingiz mumkin."
+msgstr "Вы можете отправить запрос на переписку только преподавателю учащегося, за которым наблюдаете."
+
+#: apps/chat/services.py
+msgid "Bu chat spam sifatida bloklangan. Uni faqat administrator ochishi mumkin."
+msgstr "Этот чат заблокирован как спам. Открыть его может только администратор."
+
+#: apps/chat/spam.py
+msgid "Faqat shaxsiy suhbatni spam deb belgilash mumkin."
+msgstr "Пометить как спам можно только личную переписку."
+
+#: apps/chat/spam.py
+msgid "insult, harassment, advertising yoki other bo'lishi kerak."
+msgstr "Должно быть insult, harassment, advertising или other."
+
+#: apps/chat/spam.py
+#, python-format
+msgid "Chatda shikoyat: %(reporter)s -> %(reported)s (%(reason)s)."
+msgstr "Жалоба в чате: %(reporter)s -> %(reported)s (%(reason)s)."
+
+#: apps/chat/spam.py
+msgid "open, resolved yoki dismissed."
+msgstr "Должно быть open, resolved или dismissed."
+
+#: apps/chat/spam.py
+msgid "resolve, dismiss yoki unblock."
+msgstr "Должно быть resolve, dismiss или unblock."
+
+#: apps/chat/views.py
+msgid "file yoki media bo'lishi kerak."
+msgstr "Должно быть file или media."
+
+#: apps/chat/views.py
+msgid "Biriktirma topilmadi."
+msgstr "Вложение не найдено."
+
+#: apps/chat/views.py
+msgid "Maydon kerak."
+msgstr "Поле обязательно."
+
+#: apps/chat/views.py
+msgid "O'quvchi ID noto'g'ri."
+msgstr "Неверный ID учащегося."
+
+#: apps/chat/views.py
+msgid "Ro'yxat kerak."
+msgstr "Нужен список."
+
+#: apps/chat/views.py
+msgid "Fayl topilmadi."
+msgstr "Файл не найден."
+
+#: apps/core/batch.py
+msgid "Faqat /api/v1/ yoki /api/admin/v1/ ostidagi yo'l (to'liq URL emas, batch'ning o'zi emas)."
+msgstr "Только путь под /api/v1/ или /api/admin/v1/ (не полный URL и не сам batch)."
+
+#: apps/core/batch.py
+msgid "Bunday manzil yo'q."
+msgstr "Такого адреса нет."
+
+#: apps/core/batch.py
+msgid "Bu manzil JSON qaytarmaydi: uni to'g'ridan-to'g'ri oling."
+msgstr "Этот адрес не возвращает JSON: запрашивайте его напрямую."
+
+#: apps/core/batch.py
+msgid "Serverda xatolik."
+msgstr "Ошибка на сервере."
+
+#: apps/core/exceptions.py
+msgid "Noto'g'ri qiymat."
+msgstr "Неверное значение."
+
+#: apps/core/mailer.py
+msgid "Email xizmati hali ulanmagan. Keyinroq urinib ko'ring yoki administrator bilan bog'laning."
+msgstr "Сервис электронной почты ещё не подключён. Попробуйте позже или свяжитесь с администратором."
+
+#: apps/core/mailer.py
+msgid "Xat yuborib bo'lmadi. Birozdan keyin qayta urinib ko'ring."
+msgstr "Не удалось отправить письмо. Повторите попытку чуть позже."
+
+#: apps/core/sms.py
+msgid "SMS xizmati hali ulanmagan. Keyinroq urinib ko'ring yoki administrator bilan bog'laning."
+msgstr "Сервис SMS ещё не подключён. Попробуйте позже или свяжитесь с администратором."
+
+#: apps/core/sms.py
+msgid "SMS yuborib bo'lmadi. Birozdan keyin qayta urinib ko'ring."
+msgstr "Не удалось отправить SMS. Повторите попытку чуть позже."
+
+#: apps/core/sms.py
+msgid "Bu raqamga SMS yuborib bo'lmaydi."
+msgstr "На этот номер нельзя отправить SMS."
+
+#: apps/core/sms.py
+msgid "Telefon raqami noto'g'ri."
+msgstr "Неверный номер телефона."
+
+#: apps/exams/serializers.py
+msgid "Boshlanish vaqtini kiriting yoki \"hozir boshlash\"ni tanlang."
+msgstr "Укажите время начала или выберите «начать сейчас»."
+
+#: apps/exams/services.py
+msgid "Kamida bitta bo'lim kerak."
+msgstr "Нужен хотя бы один раздел."
+
+#: apps/exams/services.py
+#, python-format
+msgid "%(n)s-element noto'g'ri formatda."
+msgstr "Элемент %(n)s имеет неверный формат."
+
+#: apps/exams/services.py
+#, python-format
+msgid "%(n)s-element turi 'section', 'break' yoki 'offline' bo'lishi kerak."
+msgstr "Тип элемента %(n)s должен быть 'section', 'break' или 'offline'."
+
+#: apps/exams/services.py
+#, python-format
+msgid "%(n)s-element kaliti lotin harf, raqam yoki _ dan iborat bo'lishi kerak."
+msgstr "Ключ элемента %(n)s должен состоять из латинских букв, цифр или _."
+
+#: apps/exams/services.py
+#, python-format
+msgid "Kalit takrorlangan: %(key)s."
+msgstr "Ключ повторяется: %(key)s."
+
+#: apps/exams/services.py
+#, python-format
+msgid "%(n)s-elementning nomi bo'sh."
+msgstr "Название элемента %(n)s пустое."
+
+#: apps/exams/services.py
+#, python-format
+msgid "%(n)s-elementning vaqti butun son bo'lishi kerak."
+msgstr "Время элемента %(n)s должно быть целым числом."
+
+#: apps/exams/services.py
+#, python-format
+msgid "%(n)s-element vaqti 1 dan %(max)s daqiqagacha bo'lishi kerak."
+msgstr "Время элемента %(n)s должно быть от 1 до %(max)s минут."
+
+#: apps/exams/services.py
+#, python-format
+msgid "%(n)s-element og'irligi 0 dan katta, 100 dan oshmasligi kerak."
+msgstr "Вес элемента %(n)s должен быть больше 0 и не превышать 100."
+
+#: apps/exams/services.py
+msgid "Kamida bitta vaqtli bo'lim bo'lishi kerak."
+msgstr "Нужен хотя бы один раздел с таймером."
+
+#: apps/exams/services.py
+msgid "Tanaffus birinchi yoki oxirgi bo'lishi mumkin emas."
+msgstr "Перерыв не может быть первым или последним."
+
+#: apps/exams/services.py
+#, python-format
+msgid "Imtihon jami %(max)s daqiqadan oshmasligi kerak."
+msgstr "Общая длительность экзамена не должна превышать %(max)s минут."
+
+#: apps/exams/services.py
+msgid "Noto'g'ri format."
+msgstr "Неверный формат."
+
+#: apps/exams/services.py
+msgid "Shkala butun son bo'lishi kerak."
+msgstr "Шкала должна быть целым числом."
+
+#: apps/exams/services.py
+msgid "Shkala 1 dan 1000 gacha bo'lishi kerak."
+msgstr "Шкала должна быть от 1 до 1000."
+
+#: apps/exams/services.py
+msgid "O'tish foizi son bo'lishi kerak."
+msgstr "Проходной процент должен быть числом."
+
+#: apps/exams/services.py
+msgid "O'tish foizi 0 dan 100 gacha bo'lishi kerak."
+msgstr "Проходной процент должен быть от 0 до 100."
+
+#: apps/exams/services.py
+msgid "Shablon topilmadi."
+msgstr "Шаблон не найден."
+
+#: apps/exams/services.py
+#, python-format
+msgid "Shablonda bunday bo'lim yo'q: %(keys)s."
+msgstr "В шаблоне нет такого раздела: %(keys)s."
+
+#: apps/exams/services.py
+#, python-format
+msgid "Bu bo'limlarga test biriktirilmagan: %(keys)s."
+msgstr "К этим разделам не прикреплён тест: %(keys)s."
+
+#: apps/exams/services.py
+msgid "Bir test imtihonda faqat bitta bo'limga biriktiriladi."
+msgstr "Один тест в экзамене прикрепляется только к одному разделу."
+
+#: apps/exams/services.py
+#, python-format
+msgid "%(key)s: bu test sizga tegishli emas."
+msgstr "%(key)s: этот тест вам не принадлежит."
+
+#: apps/exams/services.py
+#, python-format
+msgid "%(key)s: test e'lon qilinmagan (qoralama)."
+msgstr "%(key)s: тест не опубликован (черновик)."
+
+#: apps/exams/services.py
+#, python-format
+msgid "%(key)s: testda savol yo'q."
+msgstr "%(key)s: в тесте нет вопросов."
+
+#: apps/exams/services.py
+msgid "Bu imtihon sizga tegishli emas."
+msgstr "Этот экзамен вам не принадлежит."
+
+#: apps/exams/services.py
+msgid "Boshlangan imtihonni o'zgartirib bo'lmaydi."
+msgstr "Начатый экзамен нельзя изменить."
+
+#: apps/exams/services.py
+msgid "Boshlangan imtihonni o'chirib bo'lmaydi."
+msgstr "Начатый экзамен нельзя удалить."
+
+#: apps/exams/services.py
+msgid "Imtihon hali boshlanmagan."
+msgstr "Экзамен ещё не начался."
+
+#: apps/exams/services.py
+msgid "Siz imtihonni yakunlagansiz."
+msgstr "Вы уже завершили экзамен."
+
+#: apps/exams/services.py
+msgid "Savol bu imtihonga tegishli emas."
+msgstr "Вопрос не относится к этому экзамену."
+
+#: apps/exams/services.py
+msgid "Bu bo'lim hali boshlanmagan."
+msgstr "Этот раздел ещё не начался."
+
+#: apps/exams/services.py
+msgid "Bu bo'limning vaqti tugagan."
+msgstr "Время этого раздела истекло."
+
+#: apps/exams/services.py
+msgid "Imtihon hozir davom etmayapti."
+msgstr "Экзамен сейчас не проводится."
+
+#: apps/exams/services.py
+msgid "Bu oxirgi bo'lim - imtihonni yakunlang."
+msgstr "Это последний раздел — завершите экзамен."
+
+#: apps/exams/services.py
+msgid "Hozir o'tish mumkin bo'lgan bo'lim yo'q."
+msgstr "Сейчас нет раздела, на который можно перейти."
+
+#: apps/exams/services.py
+msgid "Noto'g'ri hodisa turi."
+msgstr "Неверный тип события."
+
+#: apps/exams/services.py
+msgid "Hozircha faqat 'group_chat'."
+msgstr "Пока только 'group_chat'."
+
+#: apps/exams/services.py
+msgid "Natijalar imtihon tugagach ulashiladi."
+msgstr "Результаты отправляются после завершения экзамена."
+
+#: apps/exams/services.py
+msgid "qatnashmadi"
+msgstr "не участвовал"
+
+#: apps/exams/services.py
+msgid "hisoblanmoqda"
+msgstr "подсчитывается"
+
+#: apps/exams/services.py
+msgid "AI Writing tahlili faqat IELTS imtihonida ishlaydi."
+msgstr "Анализ AI Writing доступен только для экзамена IELTS."
+
+#: apps/exams/services.py
+msgid "AI xizmati sozlanmagan."
+msgstr "AI-сервис не настроен."
+
+#: apps/exams/services.py
+msgid "O'quvchi imtihonda qatnashmagan."
+msgstr "Учащийся не участвовал в экзамене."
+
+#: apps/exams/services.py
+msgid "O'quvchi Writing bo'limiga javob yozmagan."
+msgstr "Учащийся не написал ответ в разделе Writing."
+
+#: apps/exams/services.py
+#, python-format
+msgid "Bu bo'limni qo'lda baholab bo'lmaydi: %(key)s."
+msgstr "Этот раздел нельзя оценить вручную: %(key)s."
+
+#: apps/exams/views.py
+msgid "Imtihon topilmadi."
+msgstr "Экзамен не найден."
+
+#: apps/exams/views.py
+msgid "Faqat boshlanmagan imtihonga eslatma qo'yiladi."
+msgstr "Напоминание можно поставить только на экзамен, который ещё не начался."
+
+#: apps/exams/views.py
+msgid "Natijalar imtihon tugagach ko'rinadi."
+msgstr "Результаты появятся после завершения экзамена."
+
+#: apps/exams/views.py
+msgid "Bu o'quvchi imtihonda qatnashmagan."
+msgstr "Этот учащийся не участвовал в экзамене."
+
+#: apps/exams/views.py
+msgid "Xato savol topilmadi — mashq kerak emas."
+msgstr "Неверных вопросов не найдено — тренировка не нужна."
+
+#: apps/homework/board.py
+msgid "Bu kursga yozilmagansiz — doskada vazifa yecha olmaysiz."
+msgstr "Вы не записаны на этот курс — решать задание на доске нельзя."
+
+#: apps/homework/board.py
+msgid "Kamida bitta sheet kerak."
+msgstr "Нужен хотя бы один лист."
+
+#: apps/homework/board.py
+#, python-format
+msgid "Eng ko'pi bilan %(n)s ta sheet."
+msgstr "Не более %(n)s листов."
+
+#: apps/homework/board.py
+msgid "Sheet shakli noto'g'ri."
+msgstr "Неверная форма листа."
+
+#: apps/homework/board.py
+msgid "Sheet to'ldi — yangisini oching."
+msgstr "Лист заполнен — откройте новый."
+
+#: apps/homework/board.py
+msgid "Chiziq shakli noto'g'ri."
+msgstr "Неверная форма линии."
+
+#: apps/homework/board.py
+msgid "Doska juda katta."
+msgstr "Доска слишком большая."
+
+#: apps/homework/board.py
+msgid "Doska bo'sh — avval vazifani yeching."
+msgstr "Доска пуста — сначала решите задание."
+
+#: apps/homework/questions.py
+msgid "Savollar ro'yxat bo'lishi kerak."
+msgstr "Вопросы должны быть списком."
+
+#: apps/homework/questions.py
+#, python-format
+msgid "Ko'pi bilan %(n)s ta savol."
+msgstr "Не более %(n)s вопросов."
+
+#: apps/homework/questions.py
+msgid "Savol obyekt bo'lishi kerak."
+msgstr "Вопрос должен быть объектом."
+
+#: apps/homework/questions.py
+msgid "single, multiple, short yoki long."
+msgstr "Должно быть single, multiple, short или long."
+
+#: apps/homework/questions.py
+msgid "Savol matni kerak (1-5000 belgi)."
+msgstr "Нужен текст вопроса (1–5000 символов)."
+
+#: apps/homework/questions.py
+msgid "Ball 1 dan 1000 gacha butun son."
+msgstr "Балл — целое число от 1 до 1000."
+
+#: apps/homework/questions.py
+msgid "2 dan 10 gacha bo'sh bo'lmagan variant kerak."
+msgstr "Нужно от 2 до 10 непустых вариантов."
+
+#: apps/homework/questions.py
+msgid "To'g'ri javob indekslari ro'yxati kerak."
+msgstr "Нужен список индексов правильных ответов."
+
+#: apps/homework/questions.py
+msgid "Bitta to'g'ri javobli savolda aynan bitta, boshqasida kamida bitta to'g'ri javob kerak."
+msgstr "В вопросе с одним правильным ответом должен быть ровно один, в остальных — хотя бы один правильный ответ."
+
+#: apps/homework/questions.py
+msgid "Javoblar ro'yxat bo'lishi kerak."
+msgstr "Ответы должны быть списком."
+
+#: apps/homework/questions.py
+msgid "Noma'lum savol."
+msgstr "Неизвестный вопрос."
+
+#: apps/homework/questions.py
+msgid "Bitta savolga ikki marta javob berilgan."
+msgstr "На один вопрос ответили дважды."
+
+#: apps/homework/questions.py
+msgid "Variant indeksi noto'g'ri."
+msgstr "Неверный индекс варианта."
+
+#: apps/homework/questions.py
+msgid "Bu savolda faqat bitta variant tanlanadi."
+msgstr "В этом вопросе можно выбрать только один вариант."
+
+#: apps/homework/questions.py
+msgid "Javob juda uzun."
+msgstr "Ответ слишком длинный."
+
+#: apps/homework/questions.py
+msgid "{savol_id: ball} ko'rinishida bo'lishi kerak."
+msgstr "Должно быть в виде {savol_id: ball}."
+
+#: apps/homework/questions.py
+msgid "Ball 0 dan savol balligacha bo'lishi kerak."
+msgstr "Балл должен быть от 0 до балла вопроса."
+
+#: apps/homework/services.py
+msgid "Xizmat vaqtincha mavjud emas."
+msgstr "Сервис временно недоступен."
+
+#: apps/homework/services.py
+msgid "Vazifa matni juda katta. Rasmlarni matnga joylamang, ularni yuklang."
+msgstr "Текст задания слишком большой. Не вставляйте изображения в текст, загрузите их отдельно."
+
+#: apps/homework/services.py
+msgid "Rasm fayl yuboring."
+msgstr "Отправьте файл изображения."
+
+#: apps/homework/services.py
+#, python-format
+msgid "Rasm %(max)s MB dan katta bo'lmasligi kerak."
+msgstr "Изображение не должно быть больше %(max)s МБ."
+
+#: apps/homework/services.py
+msgid "Rasmni o'qib bo'lmadi. PNG, JPG, WEBP yoki GIF yuboring."
+msgstr "Не удалось прочитать изображение. Отправьте PNG, JPG, WEBP или GIF."
+
+#: apps/homework/services.py
+msgid "Rasm formati qo'llab-quvvatlanmaydi. PNG, JPG, WEBP yoki GIF yuboring."
+msgstr "Формат изображения не поддерживается. Отправьте PNG, JPG, WEBP или GIF."
+
+#: apps/homework/services.py
+msgid "Rasm o'lchami juda katta."
+msgstr "Размер изображения слишком большой."
+
+#: apps/homework/services.py
+msgid "Bir soatda juda ko'p rasm yuklandi. Birozdan keyin urinib ko'ring."
+msgstr "За час загружено слишком много изображений. Попробуйте чуть позже."
+
+#: apps/homework/services.py
+msgid "Google Form havolasi kerak (https://docs.google.com/forms/... yoki https://forms.gle/...)."
+msgstr "Нужна ссылка на Google Form (https://docs.google.com/forms/... или https://forms.gle/...)."
+
+#: apps/homework/services.py
+msgid "draft yoki active (published) bo'lishi kerak."
+msgstr "Должно быть draft или active (published)."
+
+#: apps/homework/services.py
+msgid "five yoki none bo'lishi kerak."
+msgstr "Должно быть five или none."
+
+#: apps/homework/services.py
+#, python-format
+msgid "Ovoz %(max_mb)s MB dan katta."
+msgstr "Голосовой файл больше %(max_mb)s МБ."
+
+#: apps/homework/services.py
+msgid "Ovoz fayli bo'sh."
+msgstr "Голосовой файл пуст."
+
+#: apps/homework/services.py
+msgid "Davomiylik son bo'lishi kerak (millisekund)."
+msgstr "Длительность должна быть числом (миллисекунды)."
+
+#: apps/homework/services.py
+msgid "Davomiylik manfiy bo'lishi mumkin emas."
+msgstr "Длительность не может быть отрицательной."
+
+#: apps/homework/services.py
+#, python-format
+msgid "Ovoz %(minutes)s daqiqadan uzun bo'lmasin."
+msgstr "Голосовой файл не должен быть длиннее %(minutes)s минут."
+
+#: apps/homework/services.py
+msgid "Bazadagi (guruhsiz) vazifani darsga bog'lab bo'lmaydi."
+msgstr "Задание из банка (без группы) нельзя привязать к уроку."
+
+#: apps/homework/services.py
+msgid "Baholangan topshiriqlar bor — baholash turini o'zgartirib bo'lmaydi."
+msgstr "Есть оценённые работы — тип оценивания нельзя изменить."
+
+#: apps/homework/services.py
+msgid "Topshiriqlar bor — savollarni o'zgartirib bo'lmaydi."
+msgstr "Есть работы — вопросы нельзя изменить."
+
+#: apps/homework/services.py
+msgid "E'lon qilingan vazifani qoralamaga qaytarib bo'lmaydi."
+msgstr "Опубликованное задание нельзя вернуть в черновик."
+
+#: apps/homework/services.py
+msgid "Bu ovozni eshitish huquqingiz yo'q."
+msgstr "У вас нет прав прослушать эту запись."
+
+#: apps/homework/services.py
+msgid "Bu vazifada ovozli izoh yo'q."
+msgstr "К этому заданию нет голосового комментария."
+
+#: apps/homework/services.py
+msgid "O'quvchi bu vazifani allaqachon topshirgan."
+msgstr "Учащийся уже сдал это задание."
+
+#: apps/homework/services.py
+msgid "Eslatma soatiga bir marta yuboriladi."
+msgstr "Напоминание отправляется один раз в час."
+
+#: apps/homework/services.py
+msgid "Identifikatorlar ro'yxati kerak."
+msgstr "Нужен список идентификаторов."
+
+#: apps/homework/services.py
+msgid "Vazifa bazada topilmadi."
+msgstr "Задание не найдено в банке."
+
+#: apps/homework/services.py
+msgid "Kamida bitta guruhni tanlang."
+msgstr "Выберите хотя бы одну группу."
+
+#: apps/homework/services.py
+msgid "Noto'g'ri element."
+msgstr "Неверный элемент."
+
+#: apps/homework/services.py
+msgid "Guruh kerak."
+msgstr "Нужна группа."
+
+#: apps/homework/services.py
+msgid "Bu guruh ro'yxatda ikki marta."
+msgstr "Эта группа указана в списке дважды."
+
+#: apps/homework/services.py
+msgid "Faqat o'z guruhlaringizga vazifa bera olasiz."
+msgstr "Вы можете давать задания только своим группам."
+
+#: apps/homework/services.py
+msgid "Ba'zi o'quvchilar bu guruhda emas."
+msgstr "Некоторые учащиеся не состоят в этой группе."
+
+#: apps/homework/services.py
+msgid "Guruh yoki o'quvchilarni tanlang."
+msgstr "Выберите группу или учащихся."
+
+#: apps/homework/services.py
+msgid "Bu o'quvchi sizning guruhingizda emas."
+msgstr "Этот учащийся не состоит в вашей группе."
+
+#: apps/homework/services.py
+msgid "O'quvchi bir nechta guruhingizda — guruhni course_ids bilan ko'rsating."
+msgstr "Учащийся состоит в нескольких ваших группах — укажите группу через course_ids."
+
+#: apps/homework/services.py
+msgid "Faqat kurs o'qituvchisi ko'ra oladi."
+msgstr "Смотреть может только преподаватель курса."
+
+#: apps/homework/services.py
+msgid "Faqat kurs o'qituvchisi o'zgartira oladi."
+msgstr "Менять может только преподаватель курса."
+
+#: apps/homework/services.py
+msgid "Topshirish muddati tugagan — bu vazifaga endi topshirib bo'lmaydi."
+msgstr "Срок сдачи истёк — сдать это задание уже нельзя."
+
+#: apps/homework/services.py
+msgid "Bu vazifada savollar yo'q."
+msgstr "В этом задании нет вопросов."
+
+#: apps/homework/services.py
+msgid "Fayl yuklang yoki javobingizni izohga yozing."
+msgstr "Загрузите файл или напишите ответ в комментарии."
+
+#: apps/homework/services.py
+msgid "Javob yoki fayl kerak."
+msgstr "Нужен ответ или файл."
+
+#: apps/homework/services.py
+#, python-format
+msgid "Bir topshiriqda ko'pi bilan %(n)s ta fayl."
+msgstr "Не более %(n)s файлов в одной работе."
+
+#: apps/homework/services.py
+msgid "Bu vazifani allaqachon topshirgansiz. Qayta topshirish faqat o'qituvchi so'raganda mumkin."
+msgstr "Вы уже сдали это задание. Повторно сдать можно только по просьбе преподавателя."
+
+#: apps/homework/services.py
+#, python-format
+msgid "Bu vazifaga soatiga %(n)s martadan ko'p topshirib bo'lmaydi. Birozdan keyin urinib ko'ring."
+msgstr "Вы не можете сдавать это задание более %(n)s раз в час. Попробуйте чуть позже."
+
+#: apps/homework/services.py
+#, python-format
+msgid "Soatiga %(n)s tadan ko'p fayl topshirib bo'lmaydi. Birozdan keyin urinib ko'ring."
+msgstr "Нельзя загрузить больше %(n)s файлов в час. Попробуйте чуть позже."
+
+#: apps/homework/services.py
+msgid "Bu topshiriqda fayl yo'q (faqat matnli javob)."
+msgstr "В этой работе нет файла (только текстовый ответ)."
+
+#: apps/homework/services.py
+msgid "AI tekshiruv o'chirilgan. Topshiriqni o'zingiz baholang (ball qo'yib tasdiqlang)."
+msgstr "AI-проверка отключена. Оцените работу сами: поставьте балл и подтвердите."
+
+#: apps/homework/services.py
+msgid "AI tekshiruv allaqachon davom etmoqda."
+msgstr "AI-проверка уже выполняется."
+
+#: apps/homework/services.py
+msgid "Tasdiqlangan natijani qayta tekshirib bo'lmaydi."
+msgstr "Подтверждённый результат нельзя проверить повторно."
+
+#: apps/homework/services.py
+msgid "AI xizmati hozir javob bermayapti. Birozdan keyin urinib ko'ring."
+msgstr "Сервис AI сейчас не отвечает. Попробуйте чуть позже."
+
+#: apps/homework/services.py
+msgid "Faqat kurs o'qituvchisi baholaydi."
+msgstr "Оценивать может только преподаватель курса."
+
+#: apps/homework/services.py
+msgid "Faqat baholashni kutayotgan yoki baholangan topshiriqni baholash mumkin."
+msgstr "Оценить можно только работу, ожидающую оценки, или уже оценённую работу."
+
+#: apps/homework/services.py
+msgid "Raqam bo'lishi kerak."
+msgstr "Должно быть число."
+
+#: apps/homework/services.py
+msgid "Baho 1 dan 5 gacha bo'lishi kerak."
+msgstr "Оценка должна быть от 1 до 5."
+
+#: apps/homework/services.py
+msgid "Ball 0 dan 100 gacha bo'lishi kerak."
+msgstr "Балл должен быть от 0 до 100."
+
+#: apps/homework/services.py
+msgid "Baho kiritilishi shart."
+msgstr "Оценка обязательна."
+
+#: apps/homework/services.py
+msgid "Natija obyekt (JSON) shaklida bo'lishi kerak."
+msgstr "Результат должен быть объектом (JSON)."
+
+#: apps/homework/services.py
+msgid "Faqat kurs o'qituvchisi qayta topshirishni so'rashi mumkin."
+msgstr "Запросить пересдачу может только преподаватель курса."
+
+#: apps/homework/services.py
+msgid "Bu topshiriq hozir qayta topshirishga qaytarib bo'lmaydigan holatda."
+msgstr "Эта работа сейчас в состоянии, из которого нельзя вернуть её на пересдачу."
+
+#: apps/homework/services.py
+#, python-format
+msgid "Ko'pi bilan %(n)s ta matndan iborat ro'yxat bo'lishi kerak."
+msgstr "Список должен содержать не более %(n)s текстовых элементов."
+
+#: apps/homework/services.py
+msgid "Faqat kurs o'qituvchisi natijani tahrirlaydi."
+msgstr "Редактировать результат может только преподаватель курса."
+
+#: apps/homework/services.py
+msgid "Natijani faqat baholashni kutayotgan yoki baholangan topshiriqda tahrirlash mumkin."
+msgstr "Результат можно редактировать только у работы, ожидающей оценки, или у уже оценённой работы."
+
+#: apps/homework/services.py
+msgid "Tahrirlanadigan maydon yuborilmadi (feedback, questions yoki summary)."
+msgstr "Не передано поле для редактирования (feedback, questions или summary)."
+
+#: apps/homework/services.py
+msgid "Har bir element obyekt bo'lishi kerak."
+msgstr "Каждый элемент должен быть объектом."
+
+#: apps/homework/services.py
+msgid "`question_number` kerak."
+msgstr "Нужен `question_number`."
+
+#: apps/homework/services.py
+#, python-format
+msgid "%(n)s-savol natijada yo'q."
+msgstr "Вопроса %(n)s нет в результате."
+
+#: apps/homework/services.py
+msgid "Faqat o'z topshirig'ingiz bo'yicha yoza olasiz."
+msgstr "Писать можно только по своей работе."
+
+#: apps/homework/services.py
+msgid "O'qituvchi bilan shaxsiy chat yopilgan — unga yozib bo'lmaydi."
+msgstr "Личный чат с преподавателем закрыт — писать ему нельзя."
+
+#: apps/homework/services.py
+#, python-format
+msgid " (baho: %(g)s)"
+msgstr " (оценка: %(g)s)"
+
+#: apps/homework/services.py
+#, python-format
+msgid "«%(title)s» uy vazifasi%(grade)s bo'yicha:"
+msgstr "По домашнему заданию «%(title)s»%(grade)s:"
+
+#: apps/homework/services.py
+msgid "Faqat kurs o'qituvchisi eslatma yuboradi."
+msgstr "Напоминание отправляет только преподаватель курса."
+
+#: apps/homework/services.py
+msgid "Qoralama vazifaga eslatma yuborib bo'lmaydi."
+msgstr "На черновик задания нельзя отправить напоминание."
+
+#: apps/homework/services.py
+msgid "Xabar 500 belgidan oshmasligi kerak."
+msgstr "Сообщение не должно превышать 500 символов."
+
+#: apps/homework/services.py
+msgid "Eslatma yaqinda yuborilgan. Birozdan keyin qayta urinib ko'ring."
+msgstr "Напоминание было отправлено недавно. Повторите позже."
+
+#: apps/homework/services.py
+msgid "Faqat kurs o'qituvchisi guruh xulosasini ko'radi."
+msgstr "Сводку по группе видит только преподаватель курса."
+
+#: apps/homework/services.py
+msgid "AI xizmati ulanmagan (OPENAI_API_KEY)."
+msgstr "Сервис AI не подключён (OPENAI_API_KEY)."
+
+#: apps/homework/services.py
+msgid "Hali birorta topshiriq yo'q."
+msgstr "Пока нет ни одной работы."
+
+#: apps/homework/services.py
+msgid "today, week yoki month bo'lishi kerak."
+msgstr "Должно быть today, week или month."
+
+#: apps/homework/views.py
+msgid "O'quvchi majburiy."
+msgstr "Учащийся обязателен."
+
+#: apps/lessons/clubs.py
+msgid "Klub topilmadi."
+msgstr "Клуб не найден."
+
+#: apps/lessons/clubs.py
+msgid "Bu klub sizniki emas."
+msgstr "Этот клуб вам не принадлежит."
+
+#: apps/lessons/clubs.py
+#, python-format
+msgid "Siz «%(club)s» klubiga qo'shildingiz."
+msgstr "Вы присоединились к клубу «%(club)s»."
+
+#: apps/lessons/clubs.py
+msgid "Klubni faqat o'qituvchi ochadi."
+msgstr "Создать клуб может только преподаватель."
+
+#: apps/lessons/clubs.py
+msgid "Klub nomi kerak (1-200 belgi)."
+msgstr "Нужно название клуба (1–200 символов)."
+
+#: apps/lessons/filters.py
+msgid "Sana YYYY-MM-DD yoki ISO sana-vaqt ko'rinishida bo'lishi kerak."
+msgstr "Дата должна быть в формате YYYY-MM-DD или ISO дата-время."
+
+#: apps/lessons/filters.py
+msgid "Faqat o'zingizning ma'lumotingiz."
+msgstr "Только ваши данные."
+
+#: apps/lessons/payments.py
+#, python-format
+msgid "«%(course)s» guruhi to'lovi muddati %(due)s (%(days)s kun qoldi). %(fee)s"
+msgstr "Срок оплаты группы «%(course)s»: %(due)s (осталось %(days)s дн.). %(fee)s"
+
+#: apps/lessons/payments.py
+#, python-format
+msgid "O'quvchi %(child)s uchun «%(course)s» guruhi to'lovi muddati %(due)s (%(days)s kun qoldi). %(fee)s"
+msgstr "Срок оплаты группы «%(course)s» для ребёнка %(child)s: %(due)s (осталось %(days)s дн.). %(fee)s"
+
+#: apps/lessons/progress.py
+msgid "Faqat shu kurs o'qituvchisi uchun."
+msgstr "Только для преподавателя этого курса."
+
+#: apps/lessons/progress.py
+msgid "YYYY-MM ko'rinishida bo'lishi kerak."
+msgstr "Должно быть в формате YYYY-MM."
+
+#: apps/lessons/progress.py
+msgid "Oy ruxsat etilgan oraliqdan tashqarida."
+msgstr "Месяц вне допустимого диапазона."
+
+#: apps/lessons/progress.py
+msgid "O'quvchi bu kursda topilmadi."
+msgstr "Учащийся не найден в этом курсе."
+
+#: apps/lessons/progress.py
+msgid "Summa butun son bo'lishi kerak."
+msgstr "Сумма должна быть целым числом."
+
+#: apps/lessons/progress.py
+msgid "Summa 0 dan 1 000 000 000 gacha bo'lishi kerak."
+msgstr "Сумма должна быть от 0 до 1 000 000 000."
+
+#: apps/lessons/progress.py
+msgid "Izoh 200 belgidan oshmasligi kerak."
+msgstr "Комментарий не должен превышать 200 символов."
+
+#: apps/lessons/schedule.py
+msgid "`from` va `to` majburiy."
+msgstr "`from` и `to` обязательны."
+
+#: apps/lessons/schedule.py
+msgid "`to` `from`dan oldin bo'lmasin."
+msgstr "`to` не должен быть раньше `from`."
+
+#: apps/lessons/schedule.py
+msgid "Oraliq 100 kundan oshmasin."
+msgstr "Период не должен превышать 100 дней."
+
+#: apps/lessons/serializers.py
+msgid "Eslatma kunlari: 3, 5 va/yoki 7 (ro'yxat)."
+msgstr "Дни напоминаний: 3, 5 и/или 7 (список)."
+
+#: apps/lessons/serializers.py
+msgid "Eslatma uchun avval to'lov kunini belgilang (1-28)."
+msgstr "Чтобы включить напоминания, сначала укажите день оплаты (1–28)."
+
+#: apps/lessons/serializers.py
+msgid "Hozircha faqat haftalik takrorlanish (freq=weekly) bor."
+msgstr "Пока доступно только еженедельное повторение (freq=weekly)."
+
+#: apps/lessons/serializers.py
+msgid "`weeks` 1 dan 52 gacha butun son bo'lishi kerak."
+msgstr "`weeks` должно быть целым числом от 1 до 52."
+
+#: apps/lessons/serializers.py
+msgid "`weekdays` — hafta kunlari ro'yxati (0=dushanba … 6=yakshanba)."
+msgstr "`weekdays` — список дней недели (0=понедельник … 6=воскресенье)."
+
+#: apps/lessons/serializers.py
+msgid "Bu test boshqa kursga tegishli."
+msgstr "Этот тест относится к другому курсу."
+
+#: apps/lessons/serializers.py
+msgid "Bu test allaqachon boshqa darsga biriktirilgan."
+msgstr "Этот тест уже прикреплён к другому уроку."
+
+#: apps/lessons/services.py
+msgid "Bugun {time} da «{title}» darsi bo'ladi."
+msgstr "Сегодня в {time} состоится урок «{title}»."
+
+#: apps/lessons/services.py
+msgid "Takrorlanuvchi dars yarim tundan o'tib ketmasligi kerak."
+msgstr "Повторяющийся урок не должен заходить за полночь."
+
+#: apps/lessons/services.py
+msgid "Faqat kurs o'qituvchisi darsni bekor qila oladi."
+msgstr "Отменить урок может только преподаватель курса."
+
+#: apps/lessons/services.py
+msgid "'one' yoki 'series' bo'lishi kerak."
+msgstr "Должно быть 'one' или 'series'."
+
+#: apps/lessons/services.py
+msgid "Faqat rejalashtirilgan darsni bekor qilish mumkin."
+msgstr "Можно отменить только запланированный урок."
+
+#: apps/lessons/services.py
+msgid "Faqat kurs egasi darsni tahrirlay oladi."
+msgstr "Редактировать урок может только владелец курса."
+
+#: apps/lessons/services.py
+msgid "Taklif havolasini faqat kurs o'qituvchisi boshqaradi."
+msgstr "Ссылкой-приглашением управляет только преподаватель курса."
+
+#: apps/lessons/services.py
+msgid "1 dan 365 kungacha."
+msgstr "От 1 до 365 дней."
+
+#: apps/lessons/services.py
+msgid "Havola orqali faqat o'quvchi qo'shiladi."
+msgstr "По ссылке может присоединиться только учащийся."
+
+#: apps/lessons/services.py
+msgid "Taklif havolasi topilmadi yoki bekor qilingan."
+msgstr "Ссылка-приглашение не найдена или отменена."
+
+#: apps/lessons/services.py
+msgid "Taklif havolasining muddati tugagan."
+msgstr "Срок действия ссылки-приглашения истёк."
+
+#: apps/lessons/services.py
+msgid "Bu guruhga qo'shilish so'rovingiz rad etilgan."
+msgstr "Ваш запрос на вступление в эту группу отклонён."
+
+#: apps/lessons/services.py
+msgid "O'quvchi taklifni rad etgan. U guruhga taklif havolasi orqali qo'shilishi mumkin."
+msgstr "Учащийся отклонил приглашение. Он может вступить в группу по ссылке-приглашению."
+
+#: apps/lessons/services.py
+#, python-format
+msgid "%(teacher)s o'qituvchi %(student)s ni «%(title)s» guruhiga taklif qildi."
+msgstr "Преподаватель %(teacher)s пригласил(а) %(student)s в группу «%(title)s»."
+
+#: apps/lessons/services.py
+msgid "accept yoki decline bo'lishi kerak."
+msgstr "Должно быть accept или decline."
+
+#: apps/lessons/services.py
+msgid "Taklif topilmadi."
+msgstr "Приглашение не найдено."
+
+#: apps/lessons/services.py
+#, python-format
+msgid "%(student)s «%(title)s» guruhiga taklifni qabul qildi."
+msgstr "%(student)s принял(а) приглашение в группу «%(title)s»."
+
+#: apps/lessons/services.py
+#, python-format
+msgid "%(student)s «%(title)s» guruhiga taklifni rad etdi."
+msgstr "%(student)s отклонил(а) приглашение в группу «%(title)s»."
+
+#: apps/lessons/services.py
+msgid "Bu sizning taklifingiz: o'quvchi yoki ota-onasi javob beradi."
+msgstr "Это ваше приглашение: на него ответит учащийся или его родитель."
+
+#: apps/lessons/services.py
+#, python-format
+msgid "«%(title)s» guruhiga qo'shilish so'rovingiz tasdiqlandi."
+msgstr "Ваш запрос на вступление в группу «%(title)s» одобрен."
+
+#: apps/lessons/services.py
+#, python-format
+msgid "«%(title)s» guruhiga qo'shilish so'rovingiz rad etildi."
+msgstr "Ваш запрос на вступление в группу «%(title)s» отклонён."
+
+#: apps/lessons/services.py
+msgid "Bekor qilingan darsni tugatib bo'lmaydi."
+msgstr "Отменённый урок нельзя завершить."
+
+#: apps/lessons/services.py
+msgid "Faqat boshlanmagan darsga eslatma qo'yiladi."
+msgstr "Напоминание можно поставить только на урок, который ещё не начался."
+
+#: apps/lessons/services.py
+msgid "Daqiqa son bo'lishi kerak."
+msgstr "Минуты должны быть числом."
+
+#: apps/lessons/services.py
+msgid "1 dan 1440 gacha (24 soat)."
+msgstr "От 1 до 1440 (24 часа)."
+
+#: apps/lessons/services.py
+msgid "Sahifa topilmadi."
+msgstr "Страница не найдена."
+
+#: apps/lessons/services.py
+msgid "Noto'g'ri vaqt (ISO ko'rinishida bo'lishi kerak)."
+msgstr "Неверное время (должно быть в формате ISO)."
+
+#: apps/lessons/services.py
+msgid "1 dan 1440 daqiqagacha bo'lishi kerak."
+msgstr "Должно быть от 1 до 1440 минут."
+
+#: apps/lessons/services.py
+msgid "Faqat kurs o'qituvchisi yozuvni chatga yuboradi."
+msgstr "Запись в чат отправляет только преподаватель курса."
+
+#: apps/lessons/services.py
+msgid "Yozuv hali tayyor emas."
+msgstr "Запись ещё не готова."
+
+#: apps/lessons/services.py
+msgid "Serverda yozuv uchun joy qolmadi. Administratorga xabar bering."
+msgstr "На сервере не осталось места для записи. Сообщите администратору."
+
+#: apps/lessons/services.py
+msgid "Dars jonli emas: yozuv qabul qilinmaydi."
+msgstr "Урок не идёт в эфире: запись не принимается."
+
+#: apps/lessons/services.py
+msgid "Dars allaqachon tugagan: yozuv qabul qilinmaydi."
+msgstr "Урок уже завершён: запись не принимается."
+
+#: apps/lessons/services.py
+msgid "Dars yozuvi uchun hajm chegarasi tugadi."
+msgstr "Лимит объёма записей урока исчерпан."
+
+#: apps/lessons/services.py
+#, python-format
+msgid "Faqat kurs o'qituvchisi %(what)s yuklashi mumkin."
+msgstr "Только преподаватель курса может загрузить %(what)s."
+
+#: apps/lessons/services.py
+msgid "Manfiy bo'lishi mumkin emas."
+msgstr "Не может быть отрицательным."
+
+#: apps/lessons/services.py
+#, python-format
+msgid "Dars yozuvi tayyor: %(title)s"
+msgstr "Запись урока готова: %(title)s"
+
+#: apps/lessons/views.py
+msgid "all, 30d yoki month bo'lishi kerak."
+msgstr "Должно быть all, 30d или month."
+
+#: apps/lessons/views.py
+msgid "Kamida bitta dars yuboring."
+msgstr "Отправьте хотя бы один урок."
+
+#: apps/lessons/views.py
+#, python-format
+msgid "Bir vaqtda %(n)s tadan ko'p dars qo'shib bo'lmaydi."
+msgstr "За раз нельзя добавить больше %(n)s уроков."
+
+#: apps/lessons/views.py
+msgid "Noto'g'ri dars ma'lumoti."
+msgstr "Неверные данные урока."
+
+#: apps/lessons/views.py
+msgid "Darsni faqat o'z kursingizga ko'chira olasiz."
+msgstr "Урок можно перенести только в ваш курс."
+
+#: apps/lessons/views.py
+msgid "Faqat shu dars o'qituvchisi izoh qo'sha oladi."
+msgstr "Комментарий может добавить только преподаватель этого урока."
+
+#: apps/lessons/views.py
+msgid "Bu maydonni o'zgartirib bo'lmaydi."
+msgstr "Это поле нельзя изменить."
+
+#: apps/live/screen_access.py
+msgid "Dars jonli emas."
+msgstr "Урок не идёт в эфире."
+
+#: apps/live/screen_access.py
+msgid "Bu o'quvchi guruhda yo'q."
+msgstr "Этого учащегося нет в группе."
+
+#: apps/live/screen_access.py
+msgid "Jonli dars serveriga ulanib bo'lmadi. Birozdan keyin urinib ko'ring."
+msgstr "Не удалось подключиться к серверу урока. Попробуйте позже."
+
+#: apps/live/services.py
+msgid "Dars hali boshlanmagan. O'qituvchi boshlagandan keyin kira olasiz."
+msgstr "Урок ещё не начался. Вы сможете войти, когда преподаватель начнёт урок."
+
+#: apps/live/services.py
+msgid "Dars vaqti hali kelmagan. Darsni boshlanishiga 30 daqiqa qolganda boshlay olasiz."
+msgstr "Время урока ещё не наступило. Начать можно за 30 минут до начала урока."
+
+#: apps/live/services.py
+msgid "{name} darsga kirdi. «{title}» darsiga qo'shiling!"
+msgstr "{name} зашёл(а) на урок. Присоединяйтесь к уроку «{title}»!"
+
+#: apps/live/services.py
+msgid "audio (microphone), video (camera) yoki screen (screen_share) bo'lishi kerak."
+msgstr "Должно быть audio (microphone), video (camera) или screen (screen_share)."
+
+#: apps/live/services.py
+msgid "O'zingizni o'chirib bo'lmaydi."
+msgstr "Нельзя отключить микрофон самому себе."
+
+#: apps/live/services.py
+msgid "Bu o'quvchi darsdan chetlatilgan."
+msgstr "Этот учащийся исключён из урока."
+
+#: apps/materials/services.py
+msgid "Dars bu guruhda topilmadi."
+msgstr "Урок не найден в этой группе."
+
+#: apps/materials/services.py
+msgid "Faqat guruh o'qituvchisi material yuklay oladi."
+msgstr "Загружать материалы может только преподаватель группы."
+
+#: apps/materials/services.py
+#, python-format
+msgid "Bu turdagi fayl qo'llab-quvvatlanmaydi. Mumkin: %(allowed)s"
+msgstr "Файлы этого типа не поддерживаются. Допустимо: %(allowed)s"
+
+#: apps/materials/services.py
+#, python-format
+msgid "Fayl %(size).1f MB; chegara %(max)s MB."
+msgstr "Файл %(size).1f МБ; лимит %(max)s МБ."
+
+#: apps/materials/services.py
+msgid "Material topilmadi."
+msgstr "Материал не найден."
+
+#: apps/materials/services.py
+msgid "Materialni faqat guruh o'qituvchisi o'chira oladi."
+msgstr "Удалить материал может только преподаватель группы."
+
+#: apps/materials/services.py
+msgid "Bu materialni ko'rish huquqingiz yo'q."
+msgstr "У вас нет прав просматривать этот материал."
+
+#: apps/materials/services.py
+msgid "Bu guruh materiallarini ko'rish huquqingiz yo'q."
+msgstr "У вас нет прав просматривать материалы этой группы."
+
+#: apps/materials/services.py
+msgid "Oy 'YYYY-MM' ko'rinishida bo'lishi kerak."
+msgstr "Месяц должен быть в формате 'YYYY-MM'."
+
+#: apps/materials/services.py
+msgid "Bu dars materiallarini ko'rish huquqingiz yo'q."
+msgstr "У вас нет прав просматривать материалы этого урока."
+
+#: apps/monitoring/client_health.py
+msgid "Qiymat chegaradan tashqarida."
+msgstr "Значение вне допустимого диапазона."
+
+#: apps/monitoring/client_health.py
+#, python-format
+msgid "Manba: %(s)s"
+msgstr "Источник: %(s)s"
+
+#: apps/monitoring/client_health.py
+#, python-format
+msgid "Qiymat: %(s)s"
+msgstr "Значение: %(s)s"
+
+#: apps/monitoring/client_health.py
+msgid "Hisobot obyekt bo'lishi kerak."
+msgstr "Отчёт должен быть объектом."
+
+#: apps/monitoring/client_health.py
+#, python-format
+msgid "Ko'pi bilan %(n)s ta trek ro'yxati."
+msgstr "Не более %(n)s списков треков."
+
+#: apps/monitoring/client_health.py
+#, python-format
+msgid "Ko'pi bilan %(n)s ta qisqa matn."
+msgstr "Не более %(n)s коротких текстов."
+
+#: apps/monitoring/client_health.py
+msgid "true yoki false."
+msgstr "true или false."
+
+#: apps/notifications/services.py
+msgid "'user', 'users', 'parents_of', 'course' yoki 'all' bo'lishi kerak."
+msgstr "Должно быть 'user', 'users', 'parents_of', 'course' или 'all'."
+
+#: apps/notifications/services.py
+msgid "Foydalanuvchilar ro'yxati kerak."
+msgstr "Нужен список пользователей."
+
+#: apps/notifications/services.py
+msgid "Bu guruh sizniki emas."
+msgstr "Эта группа вам не принадлежит."
+
+#: apps/notifications/services.py
+msgid "O'qituvchi faqat o'z o'quvchilari yoki ularning ota-onalariga yubora oladi."
+msgstr "Преподаватель может отправлять сообщения только своим учащимся или их родителям."
+
+#: apps/notifications/views.py
+msgid "1 tadan 500 tagacha bildirishnoma id'si ro'yxati kerak."
+msgstr "Нужен список ID уведомлений: от 1 до 500."
+
+#: apps/quizzes/ai_answers.py
+msgid "AI hozir o'chirilgan (AI kaliti sozlanmagan). Javoblarni o'zingiz belgilang."
+msgstr "AI сейчас отключён (ключ AI не настроен). Укажите ответы сами."
+
+#: apps/quizzes/ai_jobs.py
+#, python-format
+msgid "Fayl turi qo'llab-quvvatlanmaydi. Ruxsat: %(types)s."
+msgstr "Тип файла не поддерживается. Допустимо: %(types)s."
+
+#: apps/quizzes/ai_jobs.py
+#, python-format
+msgid "Bir vaqtda ko'pi bilan %(n)s ta fayl yuklash mumkin."
+msgstr "За раз можно загрузить не более %(n)s файлов."
+
+#: apps/quizzes/ai_jobs.py
+#, python-format
+msgid "Fayllar umumiy hajmi %(max)s MB dan oshmasligi kerak."
+msgstr "Общий размер файлов не должен превышать %(max)s МБ."
+
+#: apps/quizzes/ai_jobs.py
+msgid "Til uz, uz_cyrl, ru yoki en bo'lishi kerak."
+msgstr "Язык должен быть uz, uz_cyrl, ru или en."
+
+#: apps/quizzes/ai_jobs.py
+msgid "AI bilan test yaratish hozir o'chirilgan. Testni qo'lda yarating yoki import qiling."
+msgstr "Создание теста с AI сейчас отключено. Создайте тест вручную или импортируйте его."
+
+#: apps/quizzes/ai_jobs.py
+msgid "Material fayli majburiy (bitta fayl)."
+msgstr "Файл материала обязателен (один файл)."
+
+#: apps/quizzes/ai_jobs.py
+msgid "AI bilan test yaratish hozir o'chirilgan (AI kaliti sozlanmagan). Testni qo'lda yarating yoki import qiling."
+msgstr "Создание теста с AI сейчас отключено (ключ AI не настроен). Создайте тест вручную или импортируйте его."
+
+#: apps/quizzes/ai_jobs.py
+#, python-format
+msgid "Matn juda uzun (%(max)s belgigacha)."
+msgstr "Текст слишком длинный (до %(max)s символов)."
+
+#: apps/quizzes/ai_jobs.py
+#, python-format
+msgid "Qoidalar matni juda uzun (%(max)s belgigacha)."
+msgstr "Текст правил слишком длинный (до %(max)s символов)."
+
+#: apps/quizzes/ai_jobs.py
+msgid "Mavzu yozing yoki material (fayl yoki matn) qo'shing."
+msgstr "Укажите тему или добавьте материал (файл или текст)."
+
+#: apps/quizzes/ai_jobs.py
+#, python-format
+msgid "Savollar soni %(min)s dan %(max)s gacha bo'lishi kerak."
+msgstr "Количество вопросов должно быть от %(min)s до %(max)s."
+
+#: apps/quizzes/ai_jobs.py
+#, python-format
+msgid "Sizda %(n)s ta test hali yaratilmoqda. Tugashini kuting."
+msgstr "У вас сейчас создаётся тестов: %(n)s. Дождитесь завершения."
+
+#: apps/quizzes/ai_jobs.py
+#, python-format
+msgid "Bir kunda %(n)s tadan ko'p AI test yaratib bo'lmaydi."
+msgstr "За один день нельзя создать больше %(n)s тестов с AI."
+
+#: apps/quizzes/ai_jobs.py
+msgid "Qo'yilgan matn"
+msgstr "Вставленный текст"
+
+#: apps/quizzes/google_forms_api.py
+msgid "Formaning TAHRIRLASH havolasini kiriting: formani oching va brauzer manzilidan nusxalang (docs.google.com/forms/d/.../edit). Ochiq to'ldirish havolasi (/forms/d/e/...) bu yo'lda ishlamaydi."
+msgstr "Укажите ссылку для РЕДАКТИРОВАНИЯ формы: откройте форму и скопируйте адрес из браузера (docs.google.com/forms/d/.../edit). Открытая ссылка для заполнения (/forms/d/e/...) в этом случае не работает."
+
+#: apps/quizzes/google_forms_api.py
+msgid "Ulanish muddati tugagan yoki noto'g'ri. Qaytadan urinib ko'ring."
+msgstr "Подключение недействительно или его срок истёк. Попробуйте снова."
+
+#: apps/quizzes/google_forms_api.py
+#, python-format
+msgid "Google'ga ulanib bo'lmadi: %(e)s"
+msgstr "Не удалось подключиться к Google: %(e)s"
+
+#: apps/quizzes/google_forms_api.py
+msgid "Google ruxsatni tasdiqlamadi. Qaytadan urinib ko'ring."
+msgstr "Google не подтвердил разрешение. Попробуйте снова."
+
+#: apps/quizzes/google_forms_api.py
+#, python-format
+msgid "Google Forms'ga ulanib bo'lmadi: %(e)s"
+msgstr "Не удалось подключиться к Google Forms: %(e)s"
+
+#: apps/quizzes/google_forms_api.py
+msgid "Forma topilmadi yoki unga kirish huquqingiz yo'q. Formani ochgan (egasi yoki tahrirlovchi) Google hisobingiz bilan kiring."
+msgstr "Форма не найдена или у вас нет к ней доступа. Войдите в тот Google-аккаунт, который открывает форму (владелец или редактор)."
+
+#: apps/quizzes/google_forms_api.py
+#, python-format
+msgid "Google Forms formani bermadi (%(c)s). Birozdan keyin urinib ko'ring."
+msgstr "Google Forms не вернул форму (%(c)s). Попробуйте чуть позже."
+
+#: apps/quizzes/google_forms_api.py
+msgid "Noto'g'ri kalit."
+msgstr "Неверный ключ."
+
+#: apps/quizzes/google_forms_api.py
+msgid "Natija topilmadi."
+msgstr "Результат не найден."
+
+#: apps/quizzes/grading.py
+msgid "Javobdagi element bu savolga tegishli emas."
+msgstr "Элемент в ответе не относится к этому вопросу."
+
+#: apps/quizzes/grading.py
+msgid "To'g'ri"
+msgstr "Верно"
+
+#: apps/quizzes/grading.py
+msgid "Noto'g'ri"
+msgstr "Неверно"
+
+#: apps/quizzes/serializers.py
+msgid "Kamida 1 ta to'g'ri variant belgilanishi kerak."
+msgstr "Нужно отметить хотя бы один правильный вариант."
+
+#: apps/quizzes/serializers.py
+msgid "To'g'ri javob (correct_bool) majburiy."
+msgstr "Правильный ответ (correct_bool) обязателен."
+
+#: apps/quizzes/serializers.py
+msgid "Kamida 1 ta qabul qilinadigan javob kerak."
+msgstr "Нужен хотя бы один принимаемый ответ."
+
+#: apps/quizzes/serializers.py
+msgid "Javoblar son ko'rinishida bo'lishi kerak (masalan 3.14)."
+msgstr "Ответы должны быть числами (например, 3.14)."
+
+#: apps/quizzes/serializers.py
+msgid "Tolerantlik chekli son bo'lishi kerak."
+msgstr "Погрешность должна быть конечным числом."
+
+#: apps/quizzes/serializers.py
+msgid "Kamida 1 ta bo'sh bo'lmagan javob kerak."
+msgstr "Нужен хотя бы один непустой ответ."
+
+#: apps/quizzes/serializers.py
+msgid "Kamida 2 ta juft kerak."
+msgstr "Нужно минимум 2 пары."
+
+#: apps/quizzes/serializers.py
+msgid "Juft qiymatlari bo'sh bo'lmasligi kerak."
+msgstr "Значения пар не должны быть пустыми."
+
+#: apps/quizzes/serializers.py
+msgid "Chap va o'ng qiymatlar takrorlanmasligi kerak."
+msgstr "Левые и правые значения не должны повторяться."
+
+#: apps/quizzes/serializers.py
+msgid "Kamida 2 ta bo'sh bo'lmagan element kerak."
+msgstr "Нужно минимум 2 непустых элемента."
+
+#: apps/quizzes/serializers.py
+msgid "Matndagi {{1}}, {{2}}... joylar soni blanks uzunligiga teng bo'lishi kerak."
+msgstr "Количество пропусков {{1}}, {{2}}… в тексте должно совпадать с длиной blanks."
+
+#: apps/quizzes/serializers.py
+msgid "Javoblar bo'sh bo'lmasligi kerak."
+msgstr "Ответы не должны быть пустыми."
+
+#: apps/quizzes/serializers.py
+msgid "Mavzu bo'sh bo'lishi mumkin emas."
+msgstr "Тема не может быть пустой."
+
+#: apps/quizzes/services.py
+msgid "Guruhsiz testni o'quvchilarga ajratib bo'lmaydi — avval guruhga bering."
+msgstr "Тест без группы нельзя назначить учащимся — сначала назначьте группу."
+
+#: apps/quizzes/services.py
+#, python-format
+msgid "%(n)s-savol mavjud bo'lmagan guruhga ishora qilmoqda."
+msgstr "Вопрос %(n)s ссылается на несуществующую группу."
+
+#: apps/quizzes/services.py
+msgid "Bir guruh ikki marta ko'rsatilgan."
+msgstr "Одна группа указана дважды."
+
+#: apps/quizzes/services.py
+msgid "Guruhsiz testni darsga biriktirib bo'lmaydi."
+msgstr "Тест без группы нельзя прикрепить к уроку."
+
+#: apps/quizzes/services.py
+#, python-format
+msgid "Quyidagi savollarda to'g'ri javob belgilanmagan yoki variantlar yetarli emas: %(numbers)s."
+msgstr "В следующих вопросах не отмечен правильный ответ или недостаточно вариантов: %(numbers)s."
+
+#: apps/quizzes/services.py
+msgid "Faqat .docx, .xlsx yoki .json (Test-creator) fayl qo'llab-quvvatlanadi."
+msgstr "Поддерживаются только файлы .docx, .xlsx или .json (Test-creator)."
+
+#: apps/quizzes/services.py
+msgid "Havola majburiy."
+msgstr "Ссылка обязательна."
+
+#: apps/quizzes/services.py
+msgid "Hujjatdan birorta ham savol topilmadi."
+msgstr "В документе не найден ни один вопрос."
+
+#: apps/quizzes/services.py
+msgid "Formadan birorta ham qo'llab-quvvatlanadigan savol topilmadi."
+msgstr "В форме не найдено ни одного поддерживаемого вопроса."
+
+#: apps/quizzes/services.py
+msgid "Matn majburiy."
+msgstr "Текст обязателен."
+
+#: apps/quizzes/services.py
+#, python-format
+msgid "Matn juda uzun: %(max)s belgigacha."
+msgstr "Текст слишком длинный: до %(max)s символов."
+
+#: apps/quizzes/services.py
+msgid "Matndan birorta ham savol topilmadi. Format: «1. Savol», «A) variant», «Javob: B»."
+msgstr "В тексте не найден ни один вопрос. Формат: «1. Вопрос», «A) вариант», «Ответ: B»."
+
+#: apps/quizzes/services.py
+msgid "Test allaqachon guruhga biriktirilgan."
+msgstr "Тест уже прикреплён к группе."
+
+#: apps/quizzes/services.py
+msgid "Bu guruh sizga tegishli emas."
+msgstr "Эта группа вам не принадлежит."
+
+#: apps/quizzes/services.py
+msgid "E'lon qilingan testni qoralamaga qaytarib bo'lmaydi."
+msgstr "Опубликованный тест нельзя вернуть в черновик."
+
+#: apps/quizzes/services.py
+msgid "Bu testda allaqachon urinish(lar) bor — savollarni o'zgartirib bo'lmaydi."
+msgstr "В этом тесте уже есть попытки — вопросы нельзя изменить."
+
+#: apps/quizzes/services.py
+msgid "Bu test imtihonga biriktirilgan — savollarni o'zgartirib bo'lmaydi."
+msgstr "Этот тест прикреплён к экзамену — вопросы нельзя изменить."
+
+#: apps/quizzes/services.py
+msgid "Testda savol yo'q."
+msgstr "В тесте нет вопросов."
+
+#: apps/quizzes/services.py
+msgid "Bu test imtihonga biriktirilgan — o'chirib bo'lmaydi."
+msgstr "Этот тест прикреплён к экзамену — удалить нельзя."
+
+#: apps/quizzes/services.py
+#, python-format
+msgid "Audio formati qo'llab-quvvatlanmaydi: %(allowed)s."
+msgstr "Формат аудио не поддерживается: %(allowed)s."
+
+#: apps/quizzes/services.py
+#, python-format
+msgid "Audio %(max)s MB dan katta bo'lmasligi kerak."
+msgstr "Аудио не должно быть больше %(max)s МБ."
+
+#: apps/quizzes/services.py
+msgid "Test muddati tugagan: endi uni yechib bo'lmaydi."
+msgstr "Срок теста истёк: пройти его уже нельзя."
+
+#: apps/quizzes/services.py
+msgid "Bu test sizga berilmagan."
+msgstr "Этот тест вам не назначен."
+
+#: apps/quizzes/services.py
+msgid "Urinishlar tugagan: bu testni yana topshirib bo'lmaydi."
+msgstr "Попытки закончились: этот тест нельзя пройти снова."
+
+#: apps/quizzes/services.py
+msgid "Vaqt 1 dan 600 daqiqagacha bo'lishi kerak."
+msgstr "Время должно быть от 1 до 600 минут."
+
+#: apps/quizzes/services.py
+msgid "Urinishlar soni 1 dan 20 gacha bo'lishi kerak."
+msgstr "Количество попыток должно быть от 1 до 20."
+
+#: apps/quizzes/services.py
+msgid "Matn/audioga bog'langan testda savollar sonini cheklab bo'lmaydi."
+msgstr "В тесте, привязанном к тексту или аудио, нельзя ограничить количество вопросов."
+
+#: apps/quizzes/services.py
+msgid "Savollar soni 1 dan testdagi savollar sonigacha bo'lishi kerak."
+msgstr "Количество вопросов должно быть от 1 до числа вопросов в тесте."
+
+#: apps/quizzes/services.py
+msgid "Test vaqti tugagan yoki test hali boshlanmagan — avval testni boshlang."
+msgstr "Время теста истекло или тест ещё не начат — сначала начните тест."
+
+#: apps/quizzes/services.py
+msgid "Hali hech kim bu testni topshirmagan."
+msgstr "Пока никто не прошёл этот тест."
+
+#: apps/quizzes/services.py
+#, python-format
+msgid "«%(title)s» test natijalari e'lon qilindi."
+msgstr "Результаты теста «%(title)s» опубликованы."
+
+#: apps/quizzes/services.py
+msgid "Mavzuni yozing."
+msgstr "Укажите тему."
+
+#: apps/quizzes/services.py
+msgid "Bankda bu mavzuga mos savol topilmadi."
+msgstr "В банке нет вопросов по этой теме."
+
+#: apps/quizzes/student_ai.py
+msgid "Bugungi AI so'rovlar limiti tugadi. Ertaga qayta urinib ko'ring."
+msgstr "Дневной лимит AI-запросов исчерпан. Попробуйте завтра."
+
+#: apps/quizzes/student_ai.py
+msgid "AI hozir o'chirilgan (kalit sozlanmagan)."
+msgstr "AI сейчас отключён (ключ не настроен)."
+
+#: apps/quizzes/student_ai.py
+msgid "AI hozir javob bermayapti. Birozdan keyin urinib ko'ring."
+msgstr "AI сейчас не отвечает. Попробуйте чуть позже."
+
+#: apps/quizzes/student_ai.py
+msgid "Savolni yozing."
+msgstr "Напишите вопрос."
+
+#: apps/quizzes/student_ai.py
+msgid "AI savollar yarata olmadi. Qayta urinib ko'ring."
+msgstr "AI не смог создать вопросы. Попробуйте снова."
+
+#: apps/quizzes/views.py
+msgid "Ish topilmadi."
+msgstr "Задача не найдена."
+
+#: apps/quizzes/views.py
+msgid "Google bilan ulanish hozircha sozlanmagan."
+msgstr "Подключение к Google пока не настроено."
+
+#: apps/quizzes/views.py
+msgid "Ulanish muddati tugagan. Bu oynani yopib, qaytadan urinib ko'ring."
+msgstr "Срок подключения истёк. Закройте это окно и попробуйте снова."
+
+#: apps/quizzes/views.py
+msgid "Google ulanishi bekor qilindi."
+msgstr "Подключение к Google отменено."
+
+#: apps/quizzes/views.py
+msgid "Tayyor! Bu oynani yopib, YolUp'ga qayting."
+msgstr "Готово! Закройте это окно и вернитесь в YolUp."
+
+#: apps/quizzes/views.py
+msgid "Google natijasi hali tayyor emas yoki muddati tugagan."
+msgstr "Результат Google ещё не готов или срок истёк."
+
+#: apps/quizzes/views.py
+msgid "O'quvchilar ro'yxatini yuboring (bo'sh ro'yxat — hammaga)."
+msgstr "Отправьте список учащихся (пустой список — для всех)."
+
+#: apps/quizzes/views.py
+msgid "Noto'g'ri o'quvchi identifikatori."
+msgstr "Неверный идентификатор учащегося."
+
+#: apps/quizzes/views.py
+msgid "Audio fayl yuboring."
+msgstr "Отправьте аудиофайл."
+
+#: apps/quizzes/views.py
+msgid "`answers` ro'yxat bo'lishi kerak (ko'pi bilan 500 ta)."
+msgstr "`answers` должен быть списком (не более 500 элементов)."
+
+#: apps/quizzes/views.py
+msgid "Savollar statistikasi faqat o'qituvchi va o'quvchiga."
+msgstr "Статистика по вопросам доступна только преподавателю и учащемуся."
+
+#: apps/quizzes/views.py
+msgid "Test id'si kerak."
+msgstr "Нужен ID теста."
+
+#: apps/quizzes/views.py
+msgid "1 tadan 30 tagacha savol id'si ro'yxati kerak."
+msgstr "Нужен список ID вопросов: от 1 до 30."
+
+#: apps/quizzes/views.py
+msgid "Bu testda bunday savol topilmadi."
+msgstr "В этом тесте такой вопрос не найден."
+
+#: apps/support/views.py
+msgid "Bu murojaatni ko'rish huquqingiz yo'q."
+msgstr "У вас нет прав просматривать это обращение."
+
+#: apps/support/views.py
+msgid "JSON bo'lishi kerak."
+msgstr "Должен быть JSON."
+
+#: apps/support/views.py
+msgid "Fayl biriktirish hozir o'chiq."
+msgstr "Прикрепление файлов сейчас отключено."
+
+#: apps/support/views.py
+#, python-format
+msgid "Eng ko'pi bilan %(n)s ta fayl biriktirish mumkin."
+msgstr "Можно прикрепить не более %(n)s файлов."
+
+#: apps/support/views.py
+msgid "Faqat PNG, JPG yoki PDF fayl mumkin."
+msgstr "Допустимы только файлы PNG, JPG или PDF."
+
+#: apps/support/views.py
+msgid "Xabarni yozing."
+msgstr "Напишите сообщение."
+
+#: apps/support/views.py
+#, python-format
+msgid "Mavzu noto'g'ri: %(values)s"
+msgstr "Неверная категория: %(values)s"
+
+#: apps/support/views.py
+#, python-format
+msgid "Yangi murojaat #%(n)s: %(subject)s"
+msgstr "Новое обращение #%(n)s: %(subject)s"
+
+#: apps/support/views.py
+msgid "Murojaat yaratilmadi, qayta urinib ko'ring."
+msgstr "Обращение не создано. Попробуйте снова."
+
+#: apps/support/views.py
+msgid "Murojaat yopilgan."
+msgstr "Обращение закрыто."
+
+#: apps/support/views.py
+#, python-format
+msgid "Murojaat #%(n)s ga yangi xabar: %(subject)s"
+msgstr "Новое сообщение в обращении #%(n)s: %(subject)s"
+
+#: apps/support/views.py
+msgid "Faqat murojaat egasi baholay oladi."
+msgstr "Оценить может только автор обращения."
+
+#: apps/support/views.py
+msgid "Faqat yopilgan murojaatni baholash mumkin."
+msgstr "Оценить можно только закрытое обращение."
+
+#: apps/support/views.py
+msgid "Murojaat allaqachon baholangan."
+msgstr "Обращение уже оценено."
+
+#: apps/support/views.py
+msgid "1 dan 5 gacha butun son bo'lishi kerak."
+msgstr "Должно быть целое число от 1 до 5."
+
+#: apps/support/views.py
+#, python-format
+msgid "Ruxsat etilgan qiymatlar: %(values)s"
+msgstr "Допустимые значения: %(values)s"
+
+#: apps/support/views.py
+msgid "500 belgidan oshmasin."
+msgstr "Не более 500 символов."
+
+#: apps/support/views.py
+msgid "Maqola kaliti noto'g'ri."
+msgstr "Неверный ключ статьи."
+
+#: apps/voice/services.py
+msgid "Xona hozir jonli emas."
+msgstr "Голосовая комната сейчас неактивна."
+
+#: apps/voice/services.py
+msgid "Bu xonaga kirish huquqingiz yo'q."
+msgstr "У вас нет прав на вход в эту голосовую комнату."
+
+#: apps/voice/services.py
+msgid "Bu xonaga kirish uchun avval so'rov yuboring va tasdiqlanishini kuting."
+msgstr "Чтобы войти в эту комнату, сначала отправьте запрос и дождитесь подтверждения."
+
+#: apps/voice/services.py
+msgid "Qo'l ko'targanlar ro'yxatini faqat xona egasi ko'ra oladi."
+msgstr "Список поднявших руку может видеть только владелец комнаты."
+
+#: apps/voice/services.py
+msgid "Faqat xona egasi ruxsat bera oladi."
+msgstr "Разрешение может дать только владелец комнаты."
+
+#: apps/voice/services.py
+msgid "Bu a'zo qo'l ko'tarmagan."
+msgstr "Этот участник не поднимал руку."
+
+#: apps/voice/services.py
+msgid "Xona topilmadi."
+msgstr "Комната не найдена."
+
+#: apps/voice/services.py
+msgid "Siz bu guruh a'zosi emassiz."
+msgstr "Вы не являетесь участником этой группы."
+
+#: apps/voice/services.py
+msgid "Bu guruhda allaqachon faol ovozli xona bor."
+msgstr "В этой группе уже есть активная голосовая комната."
+
+#: apps/voice/services.py
+msgid "Xona hali boshlanmagan."
+msgstr "Комната ещё не открыта."
+
+#: apps/voice/services.py
+msgid "Faqat xona egasi yoki kurs o'qituvchisi yopa oladi."
+msgstr "Закрыть может только владелец комнаты или преподаватель курса."
+
+#: apps/voice/services.py
+msgid "Bu xona ochiq — so'rov shart emas, to'g'ridan-to'g'ri kiring."
+msgstr "Эта комната открыта — запрос не нужен, входите напрямую."
+
+#: apps/voice/services.py
+msgid "Xona egasi/o'qituvchiga so'rov kerak emas."
+msgstr "Запрос владельцу комнаты или преподавателю не нужен."
+
+#: apps/voice/services.py
+msgid "Faqat xona egasi yoki kurs o'qituvchisi so'rovlarni ko'ra oladi."
+msgstr "Запросы может видеть только владелец комнаты или преподаватель курса."
+
+#: apps/voice/services.py
+msgid "Faqat xona egasi yoki kurs o'qituvchisi javob bera oladi."
+msgstr "Ответить может только владелец комнаты или преподаватель курса."

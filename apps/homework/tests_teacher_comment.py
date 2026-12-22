@@ -39,8 +39,8 @@ class TeacherCommentTests(HomeworkBase):
         self.assertEqual(resp.data['teacher_comment'], 'Saqlanadi')
         self.assertEqual(self.review(submission_id, {'overall_score': 75, 'teacher_comment': ''}).data['teacher_comment'], '')
 
-    def test_comment_must_be_text_and_is_capped(self):
+    def test_comment_must_be_text_and_too_long_is_refused(self):
         submission_id = self.pending()
         self.assertEqual(self.review(submission_id, {'overall_score': 70, 'teacher_comment': ['x']}).status_code, 400)
         resp = self.review(submission_id, {'overall_score': 70, 'teacher_comment': 'a' * 5000})
-        self.assertEqual(len(resp.data['teacher_comment']), 2000)
+        self.assertEqual(resp.status_code, 400)  # jim qirqilmaydi: o'qituvchi izohining oxiri yo'qolmasin

@@ -137,6 +137,11 @@ class UserSerializer(serializers.ModelSerializer):
             cache[obj.pk] = CertificateSerializer(certificates, many=True, context={'request': request}).data
         return cache[obj.pk]
 
+    def validate_lesson_reminder_minutes(self, value):
+        if value > 1440:  # 0 — eslatma kerak emas; ko'pi bir sutka
+            raise serializers.ValidationError(_("0 dan 1440 daqiqagacha (24 soat) bo'lishi kerak."))
+        return value
+
     def _rating_stats(self, obj):
         if not hasattr(obj, '_rating_stats_cache'):
             if obj.role != User.Role.TEACHER:
