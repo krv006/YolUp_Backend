@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-22 | Bildirishnoma turlari hujjati: ilgari yozilmagan 27 ta `kind` | backend o'zgarmagan | [ochish](changelog/2026-12-22-bildirishnoma-turlari.md) |
 | 2026-12-22 | Mobil ilovadan dars yozuvi: MP4 va M4A bo'laklari qabul qilinadi | main | [ochish](changelog/2026-12-22-mobil-dars-yozuvi.md) |
 | 2026-12-22 | Ruxsatlar: telefon raqami kimga ko'rinadi, guruhdan chiqarilganda ulanishlar yopiladi, jonli dars va doska shartlari | main | [ochish](changelog/2026-12-22-ruxsat-qoidalari.md) |
 | 2026-12-22 | Yangi bildirishnomalar: dars va imtihon vaqti o'zgardi, imtihon bekor qilindi, guruh yopildi; test xabari ochilganda | main | [ochish](changelog/2026-12-22-yangi-bildirishnomalar.md) |

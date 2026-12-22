@@ -72,6 +72,7 @@ Foydalanuvchi sozlamalari `me` orqali: `notify_messages, notify_email, notify_ch
 
 ## Bog'liq hujjatlar
 
+- [Bildirishnoma turlari](bildirishnoma-turlari.md)
 - [Bildirishnoma WebSocket](../../websocket/bildirishnomalar.md)
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)
 - [Xato formati](../../umumiy/xato-formati.md)
