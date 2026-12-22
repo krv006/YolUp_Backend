@@ -238,13 +238,13 @@ class MathBoardTests(TestCase):
         chat_services.ensure_course_room(self.eng_course)
         chat_services.ensure_course_room(self.chem_course)
         self.math_lesson = Lesson.objects.create(
-            course=self.math_course, starts_at=timezone.now(), duration_min=45,
+            course=self.math_course, starts_at=timezone.now(), duration_min=45, status='live',
         )
         self.eng_lesson = Lesson.objects.create(
-            course=self.eng_course, starts_at=timezone.now(), duration_min=45,
+            course=self.eng_course, starts_at=timezone.now(), duration_min=45, status='live',
         )
         self.chem_lesson = Lesson.objects.create(
-            course=self.chem_course, starts_at=timezone.now(), duration_min=45,
+            course=self.chem_course, starts_at=timezone.now(), duration_min=45, status='live',
         )
         self.client = APIClient()
         self.client.force_authenticate(self.teacher)
@@ -308,7 +308,7 @@ class ShapeStrokeTests(TestCase):
         course = Course.objects.create(teacher=self.teacher, title='SH', subject=Course.Subject.MATH)
         chat_services.ensure_course_room(course)
         self.lesson = Lesson.objects.create(
-            course=course, starts_at=timezone.now(), duration_min=45,
+            course=course, starts_at=timezone.now(), duration_min=45, status='live',
         )
         self.client = APIClient()
         self.client.force_authenticate(self.teacher)

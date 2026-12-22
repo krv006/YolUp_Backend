@@ -13,7 +13,9 @@ from rest_framework.response import Response
 from apps.accounts.models import User
 from apps.accounts.serializers import UserSerializer
 from apps.core.parsers import JSONParser
+from apps.core.limits import limited_text
 from apps.core.permissions import RequirePerm
+from apps.core.uploads import open_stored
 
 from apps.accounts import consent
 
@@ -539,7 +541,7 @@ class LessonViewSet(viewsets.ModelViewSet):
         from apps.board import services as board_services
 
         path = board_services.pdf_file(user=request.user, lesson_id=pk)
-        response = FileResponse(open(path, 'rb'), content_type='application/pdf')
+        response = FileResponse(open_stored(path), content_type='application/pdf')
         response['Content-Disposition'] = 'inline; filename="doska.pdf"'
         response['Cache-Control'] = 'no-store'
         response['X-Content-Type-Options'] = 'nosniff'
@@ -781,9 +783,12 @@ def _ranged_video_response(request, path):
     import re
 
     content_type = _VIDEO_CONTENT_TYPES.get(path.suffix.lower(), 'video/mp4')
-    size = path.stat().st_size
+    try:
+        size = path.stat().st_size
+    except FileNotFoundError:
+        raise NotFound(_('Fayl serverda topilmadi.')) from None
     range_header = request.META.get('HTTP_RANGE', '')
-    match = re.match(r'bytes=(\d+)-(\d*)', range_header)
+    match = re.match(r'bytes=(\d{1,18})-(\d{0,18})(?!\d)', range_header)
     if match and match.group(2) and int(match.group(2)) < int(match.group(1)):  # teskari oraliq (RFC 9110): e'tiborga olinmaydi
         match = None
     if size == 0:  # bo'sh fayl: `seek(-1)` 500 bermasin
@@ -795,13 +800,13 @@ def _ranged_video_response(request, path):
         start = min(start, size - 1)
         end = min(end, start + MAX_VIDEO_CHUNK - 1)
         length = end - start + 1
-        f = open(path, 'rb')
+        f = open_stored(path)
         f.seek(start)
         response = FileResponse(_FileSlice(f, length), status=206, content_type=content_type)
         response['Content-Range'] = f'bytes {start}-{end}/{size}'
         response['Content-Length'] = str(length)
     else:
-        response = FileResponse(open(path, 'rb'), content_type=content_type)
+        response = FileResponse(open_stored(path), content_type=content_type)
         response['Content-Length'] = str(size)
     response['Accept-Ranges'] = 'bytes'
     response['Content-Disposition'] = 'inline'
@@ -839,9 +844,9 @@ class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
         if unknown:
             raise ValidationError({field: _("Bu maydonni o'zgartirib bo'lmaydi.") for field in sorted(unknown)})
         if 'teacher_note' in data:
-            record.teacher_note = str(data['teacher_note'] or '').strip()[:2000]
+            record.teacher_note = limited_text(data['teacher_note'], 'teacher_note', 2000)
         if 'late_reason' in data:
-            record.late_reason = str(data['late_reason'] or '').strip()[:200]
+            record.late_reason = limited_text(data['late_reason'], 'late_reason', 200)
         record.save(update_fields=['teacher_note', 'late_reason', 'updated_at'])
         return Response(self.get_serializer(record).data)
 

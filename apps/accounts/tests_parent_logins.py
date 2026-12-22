@@ -114,7 +114,7 @@ class ParentLoginHistoryTests(APITestCase):
         self.assertTrue(next(r for r in self.history().json() if r['id'] == phone_row['id'])['recognized'])
         self.login(CHROME_WIN)
         self.login(ANDROID)  # endi tanish qurilma: yana xabar yo'q
-        self.assertEqual(len(inbox(self.parent, 'security.new_device')), 2)  # ...faqat Chrome<->Android almashuvi emas
+        self.assertEqual(len(inbox(self.parent, 'security.new_device')), 1)  # Chrome ham oldin ishlatilgan: qaytishi yangi qurilma emas
         latest_phone = next(r for r in self.history().json() if r['device_type'] == 'phone')
         self.assertFalse(latest_phone['new_device'])
         self.assertTrue(latest_phone['recognized'])

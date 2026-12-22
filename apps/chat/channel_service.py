@@ -1,5 +1,5 @@
 """Kanallar (2026-11-10): Telegram kanaliga o'xshash. Egasi — o'qituvchi (post yozadi); a'zolar — uning o'quvchilari va ularning
-tasdiqlangan ota-onalari (o'qiydi va har post ostida izoh qoldiradi).
+tasdiqlangan ota-onalari (faqat o'qiydi; izohlar 2026-12-22 da olib tashlangan).
 
 Guruh tanlanib (`course_ids`) ochilgan/qo'shilgan bo'lsa kanal shu guruhga BOG'LANADI (`ChannelCourse`): guruhga keyin qo'shilgan tasdiqlangan
 o'quvchi (va uning tasdiqlangan ota-onalari) avtomatik a'zo bo'ladi, guruhdan chiqqani chiqadi (apps/chat/signals.py). `student_ids` bilan
@@ -11,6 +11,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from apps.accounts.models import ParentChildLink, User
 from apps.core import audit
+from apps.core.limits import limited_text
 from apps.core.text import clean_text
 from apps.lessons.models import Course, Enrollment
 
@@ -18,6 +19,7 @@ from . import contacts, realtime, services
 from .models import ChannelCourse, ChatRoom, RoomMember
 
 MAX_TITLE = 200
+MAX_DESCRIPTION = 2000
 
 
 def _own_channel(teacher: User, room_id) -> ChatRoom:
@@ -153,7 +155,7 @@ def create_channel(*, teacher: User, title, description='', course_ids=None, stu
         raise ValidationError({'title': _("Kanal nomi kerak (1-200 belgi).")})
     students, explicit, linked = _resolve_split(teacher, course_ids, student_ids)
     room = ChatRoom.objects.create(
-        kind=ChatRoom.Kind.CHANNEL, teacher=teacher, title=title, description=clean_text(description, 'description'),
+        kind=ChatRoom.Kind.CHANNEL, teacher=teacher, title=title, description=limited_text(description, 'description', MAX_DESCRIPTION),
     )
     _link_courses(room, linked)
     _add_members(room, students, explicit)
@@ -165,12 +167,12 @@ def create_channel(*, teacher: User, title, description='', course_ids=None, stu
 def update_channel(*, teacher: User, room_id, title=None, description=None, request=None) -> ChatRoom:
     room = _own_channel(teacher, room_id)
     if title is not None:
-        title = str(title).strip()
+        title = clean_text(title, 'title')
         if not title or len(title) > MAX_TITLE:
             raise ValidationError({'title': _("Kanal nomi kerak (1-200 belgi).")})
         room.title = title
     if description is not None:
-        room.description = str(description).strip()
+        room.description = limited_text(description, 'description', MAX_DESCRIPTION)
     room.save(update_fields=['title', 'description', 'updated_at'])
     audit.record(action='chat.channel_update', actor=teacher, target=room, request=request)
     realtime.announce_room_updated(room, request)

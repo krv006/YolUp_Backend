@@ -1,7 +1,7 @@
 """Ovozli suhbat (guruh ichidagi voice chat) modellari.
 
 Oqim:
-  - Guruh a'zosi (o'qituvchi yoki o'quvchi) xona ochadi — ixtiyoriy
+  - Xonani faqat guruh o'qituvchisi ochadi, a'zolar kiradi — ixtiyoriy
     boshlanish vaqti (`scheduled_at`) bilan yoki darhol.
   - Bir guruhda bir vaqtning o'zida faqat BITTA faol (scheduled/live)
     xona bo'lishi mumkin (`unique_active_voice_room_per_course`).

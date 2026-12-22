@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.permissions import RequirePerm, RoomHost
+from apps.core.uploads import open_stored
 
 from . import services
 from .periodic_table_data import LATIN_NAMES, PERIODIC_TABLE
@@ -171,7 +172,7 @@ class PdfView(APIView):
 
     def get(self, request, lesson_id):
         path = services.pdf_file(user=request.user, lesson_id=lesson_id)
-        resp = FileResponse(open(path, 'rb'), content_type='application/pdf')
+        resp = FileResponse(open_stored(path), content_type='application/pdf')
         resp['Content-Disposition'] = 'inline; filename="doska.pdf"'
         resp['Cache-Control'] = 'no-store'
         resp['X-Content-Type-Options'] = 'nosniff'

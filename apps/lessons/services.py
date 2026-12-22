@@ -13,8 +13,9 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied, 
 from apps.accounts import selectors as account_selectors
 from apps.accounts.models import User
 from apps.core import audit
-from apps.core.text import clean_text, parse_moment
+from apps.core.text import clean_text, minutes_left, parse_moment
 
+from . import selectors
 from .models import Attendance, Course, Enrollment, Lesson, LessonReminder, ReminderPref, archive_membership
 
 
@@ -196,7 +197,7 @@ def _notify_teacher_lesson_finished(lesson: Lesson) -> None:
     from apps.notifications.services import send_notification
 
     teacher = lesson.course.teacher
-    start = timezone.localtime(lesson.live_started_at or lesson.starts_at).strftime('%H:%M')
+    start = timezone.localtime(lesson.began_at).strftime('%H:%M')
     end = timezone.localtime().strftime('%H:%M')
     attended = lesson.attendances.filter(joined_at__isnull=False).count()
     topic = f' — {lesson.title}' if lesson.title else ''
@@ -938,7 +939,8 @@ def delete_course(*, teacher: User, course: Course, request=None) -> None:
             msg.file.delete(save=False)
         room.delete()
 
-    # A'zolik — barcha userlar guruhdan chiqib ketadi
+    # A'zolik — barcha userlar guruhdan chiqib ketadi (kim, qachondan a'zo bo'lgani tarixda qoladi, klub o'chirilganidagidek)
+    archive_membership(list(course.enrollments.all()))
     course.enrollments.all().delete()
 
     # Kurs/darslar — SOFT delete (Attendance/LessonRating tarixi saqlanishi uchun)
@@ -1106,8 +1108,6 @@ def _can_see_lesson(user: User, lesson: Lesson) -> bool:
 
 
 def lessons_visible_to(user: User):
-    from . import selectors
-
     return selectors.lessons_for(user)
 
 
@@ -1180,7 +1180,7 @@ def send_personal_reminders(*, now=None) -> int:
         try:
             send_notification(
                 sender=sender,
-                description=f"«{title}» {pref.minutes_before} daqiqadan keyin boshlanadi ({timezone.localtime(starts_at).strftime('%d.%m.%Y %H:%M')}).",
+                description=f"«{title}» {minutes_left(starts_at - now)} daqiqadan keyin boshlanadi ({timezone.localtime(starts_at).strftime('%d.%m.%Y %H:%M')}).",
                 target_type=Notification.Target.USER, user_id=pref.user_id, kind=kind, link_type=link, link_id=str(pref.target_id),
             )
         except Exception:  # noqa: BLE001 — bitta xato qolgan eslatmalarni to'xtatmasin
@@ -1242,7 +1242,7 @@ def send_lesson_reminders(*, now=None) -> int:
                     sender=lesson.course.teacher,
                     description=(
                         f'«{lesson.title or lesson.course.title}» darsi '
-                        f'{user.lesson_reminder_minutes} daqiqadan keyin boshlanadi '
+                        f'{minutes_left(lesson.starts_at - now)} daqiqadan keyin boshlanadi '
                         f"({timezone.localtime(lesson.starts_at).strftime('%d.%m.%Y %H:%M')})."
                     ),
                     target_type=Notification.Target.USER, user_id=user.id,
@@ -1303,10 +1303,6 @@ def mark_joined(*, lesson: Lesson, student: User) -> Attendance:
     return attendance
 
 
-def _lesson_real_start(lesson: Lesson):
-    return lesson.live_started_at or lesson.starts_at
-
-
 def _attendance_recipients(student: User, *, absence_like: bool) -> list:
     """Farzandning tasdiqlangan ota-onalari. `analytics` roziligi o'chiq bo'lsa davomat xabari yuborilmaydi; `absence_like`
     (kechikdi/kelmadi) uchun ota-ona `notify_child_absent` ni o'chirib qo'ygan bo'lsa ham."""
@@ -1349,7 +1345,7 @@ def notify_parents_attendance(*, lesson: Lesson, student: User, at) -> None:
     LATE_AFTER_MINUTES dan keyin kirgan bo'lsa `attendance.late`."""
     from apps.accounts.services import _display_name
 
-    late_minutes = int((at - _lesson_real_start(lesson)).total_seconds() // 60) if lesson.live_started_at else 0
+    late_minutes = int((at - lesson.began_at).total_seconds() // 60) if lesson.live_started_at else 0
     clock = timezone.localtime(at).strftime('%d.%m.%Y %H:%M')  # 2026-11-10: sana ham (avval faqat soat edi)
     name, course = _display_name(student), lesson.course.title
     if late_minutes > LATE_AFTER_MINUTES:
@@ -1366,14 +1362,14 @@ def notify_parents_attendance(*, lesson: Lesson, student: User, at) -> None:
 
 def notify_absent_students(lesson: Lesson) -> int:
     """Dars bo'yicha hali kirmagan (tasdiqlangan yozilgan) o'quvchilarning ota-onalariga `attendance.missed` — har o'quvchi
-    uchun faqat BIR marta (qayta chaqirilsa takrorlanmaydi). Qaytaradi: nechta o'quvchi uchun yuborildi."""
+    uchun faqat BIR marta (qayta chaqirilsa takrorlanmaydi). Guruhga dars boshlangandan keyin qabul qilingan o'quvchi bu darsga
+    "kelmadi" emas (davomat hisobi bilan bir xil qoida). Qaytaradi: nechta o'quvchi uchun yuborildi."""
     from apps.accounts.services import _display_name
     from apps.notifications.models import Notification
 
     joined = Attendance.objects.filter(lesson=lesson, joined_at__isnull=False).values('student_id')
-    absent = User.objects.filter(
-        enrollments__course=lesson.course, enrollments__status=Enrollment.Status.APPROVED,
-    ).exclude(pk__in=joined).distinct()
+    members = Enrollment.objects.filter(selectors.joined_by(lesson.began_at), course=lesson.course, status=Enrollment.Status.APPROVED)
+    absent = User.objects.filter(pk__in=members.values('student_id')).exclude(pk__in=joined)
     # allaqachon xabar berilganlar bitta so'rov bilan (har o'quvchi uchun JSON maydon bo'yicha qidiruv o'rniga)
     notified = {
         str((data or {}).get('student_id')) for data in Notification.objects.filter(
@@ -1395,9 +1391,9 @@ def send_absence_alerts(*, now=None) -> int:
     """Jonli dars boshlanib ABSENT_AFTER_MINUTES o'tgan, hali davom etayotgan darslar bo'yicha kelmaganlar haqida ota-onaga xabar
     (rejalashtiruvchi har daqiqada). Qaytaradi: yuborilgan xabarlar soni."""
     now = now or timezone.now()
-    lessons = Lesson.objects.filter(
+    lessons = Lesson.objects.annotate(_began=selectors.began_at_expr()).filter(
         status=Lesson.Status.LIVE, live_started_at__isnull=False,
-        live_started_at__lte=now - timedelta(minutes=ABSENT_AFTER_MINUTES), live_started_at__gte=now - timedelta(hours=6),
+        _began__lte=now - timedelta(minutes=ABSENT_AFTER_MINUTES), _began__gte=now - timedelta(hours=6),
     ).select_related('course')
     return sum(notify_absent_students(lesson) for lesson in lessons)
 
@@ -1529,8 +1525,9 @@ def lesson_conflicts(*, teacher: User, start, duration, exclude=None) -> dict:
     Bekor qilingan/tugagan darslar hisobga olinmaydi."""
     from datetime import timedelta
 
+    from apps.core.limits import check_ahead
 
-    moment = parse_moment(start, 'start')
+    moment = check_ahead(parse_moment(start, 'start'), 'start')
     if moment is None:
         raise ValidationError({'start': _("Noto'g'ri vaqt (ISO ko'rinishida bo'lishi kerak).")})
     try:
@@ -1769,9 +1766,6 @@ def _check_chunk_quota(*, kind: str, lesson: Lesson, path, incoming: int) -> Non
     if min_free and free - incoming < min_free:
         logging.getLogger('apps').error('recording: diskda joy qolmadi (%s MB)', free // (1024 * 1024))
         raise InsufficientStorage()
-
-
-LATE_CHUNK_WARNING = "Yakunlash boshlangandan keyin %s bo'lagi keldi, yakuniy faylga kirmagan bo'lishi mumkin"
 
 
 LATE_CHUNK_WARNING = "Yakunlash boshlangandan keyin %s bo'lagi keldi, yakuniy faylga kirmagan bo'lishi mumkin"

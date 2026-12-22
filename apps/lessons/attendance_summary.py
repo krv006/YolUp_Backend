@@ -23,7 +23,7 @@ def _name(user: User) -> str:
 
 
 def _lesson_end(lesson: Lesson):
-    return (lesson.live_started_at or lesson.starts_at) + timedelta(minutes=lesson.duration_min)
+    return lesson.began_at + timedelta(minutes=lesson.duration_min)
 
 
 def _percent(part: float, whole: float):
@@ -77,7 +77,7 @@ def course_summary(*, course, viewer: User, range_key: str = 'all', now=None) ->
 
     def eligible(student_id) -> list:
         member = members.get(student_id)
-        return [x for x in lessons if member is None or member.member_at(x.live_started_at or x.starts_at)]
+        return [x for x in lessons if member is None or member.member_at(x.began_at)]
 
     attendance = {
         (a.student_id, a.lesson_id): a

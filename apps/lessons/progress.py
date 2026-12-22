@@ -264,7 +264,7 @@ def student_progress(*, course, viewer: User, student_id, range_key: str = 'all'
     for lesson in Lesson.objects.filter(course=course, is_deleted=False, status=Lesson.Status.FINISHED).order_by('-starts_at'):
         record = attendance.get(lesson.pk)
         attended = record is not None and record.joined_at is not None
-        if not attended and not enrollment.member_at(lesson.live_started_at or lesson.starts_at):
+        if not attended and not enrollment.member_at(lesson.began_at):
             continue  # guruhda bo'lmagan paytdagi dars: "kelmadi" emas
         lessons.append({
             'lesson_id': str(lesson.pk), 'title': lesson.title or course.title, 'starts_at': lesson.starts_at,

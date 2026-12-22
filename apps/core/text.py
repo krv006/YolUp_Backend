@@ -1,4 +1,5 @@
 """Kirish ma'lumotlari yordamchilari: matn va vaqt."""
+import math
 from datetime import datetime
 
 from django.utils import timezone
@@ -32,6 +33,20 @@ def parse_moment(value, field: str = 'detail', *, tz=None):
         return timezone.make_aware(value, tz) if timezone.is_naive(value) else value
     except (ValueError, OverflowError):
         raise ValidationError({field: _("Vaqt formati noto'g'ri.")}) from None
+
+
+def minutes_left(delta) -> int:
+    """Qolgan vaqt daqiqada, yuqoriga yaxlitlangan (59 daqiqa 20 soniya — 60), kamida 1."""
+    return max(1, math.ceil(delta.total_seconds() / 60))
+
+
+def time_left(delta) -> str:
+    """Eslatma matni uchun haqiqatan qolgan vaqt: `24 soat`, `3 soat`, `2 soat 30 daqiqa`, `20 daqiqa`."""
+    hours, minutes = divmod(minutes_left(delta), 60)
+    parts = [f'{hours} soat'] if hours else []
+    if minutes:
+        parts.append(f'{minutes} daqiqa')
+    return ' '.join(parts)
 
 
 def search_term(q) -> str:

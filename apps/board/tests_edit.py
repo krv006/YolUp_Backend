@@ -34,7 +34,7 @@ class EditBase(TestCase):
         chat_services.ensure_course_room(self.course)
         for student in (self.student, self.other):
             Enrollment.objects.create(course=self.course, student=student, status=Enrollment.Status.APPROVED)
-        self.lesson = Lesson.objects.create(course=self.course, starts_at=timezone.now(), duration_min=45)
+        self.lesson = Lesson.objects.create(course=self.course, starts_at=timezone.now(), duration_min=45, status='live')
         self.client = APIClient()
 
     def as_user(self, user):
@@ -91,7 +91,7 @@ class CodeBlockTests(EditBase):
 
     def test_code_flag_off_for_other_subjects_but_element_still_allowed(self):
         math = Course.objects.create(teacher=self.teacher, title='Algebra', subject=Course.Subject.MATH)
-        lesson = Lesson.objects.create(course=math, starts_at=timezone.now(), duration_min=45)
+        lesson = Lesson.objects.create(course=math, starts_at=timezone.now(), duration_min=45, status='live')
         client = self.as_user(self.teacher)
         self.assertFalse(client.get(f'/api/v1/board/{lesson.id}/').data['code_enabled'])
         response = client.post(f'/api/v1/board/{lesson.id}/stroke/', {'sheet': 0, 'stroke': {'type': 'code', 'text': 'a'}}, format='json')
@@ -266,7 +266,7 @@ class UpdateWebSocketTests(TransactionTestCase):
         self.course = Course.objects.create(teacher=self.teacher, title='W', subject=Course.Subject.COMPUTER_SCIENCE)
         chat_services.ensure_course_room(self.course)
         Enrollment.objects.create(course=self.course, student=self.student, status=Enrollment.Status.APPROVED)
-        self.lesson = Lesson.objects.create(course=self.course, starts_at=timezone.now(), duration_min=45)
+        self.lesson = Lesson.objects.create(course=self.course, starts_at=timezone.now(), duration_min=45, status='live')
 
     def ws(self, user):
         from channels.testing import WebsocketCommunicator

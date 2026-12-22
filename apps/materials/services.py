@@ -9,6 +9,8 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import ParentChildLink, User
+from apps.core.text import clean_text
+from apps.core.uploads import original_file_name
 from apps.lessons import selectors as lesson_selectors
 from apps.lessons.models import Course, Enrollment, Lesson
 
@@ -24,6 +26,10 @@ KINDS = {
     'other': {'.zip'},
 }
 ALLOWED = set().union(*KINDS.values())
+MONTH_NAMES = (
+    _('Yanvar'), _('Fevral'), _('Mart'), _('Aprel'), _('May'), _('Iyun'),
+    _('Iyul'), _('Avgust'), _('Sentabr'), _('Oktabr'), _('Noyabr'), _('Dekabr'),
+)
 
 
 def kind_of(name: str) -> str:
@@ -86,7 +92,7 @@ def upload(*, teacher: User, course_id, file, title: str = '', lesson_id=None) -
     lesson = get_lesson(course, lesson_id) if lesson_id else None
     if file is None:
         raise ValidationError({'file': _('Fayl majburiy.')})
-    name = file.name or 'material'
+    name = original_file_name(file.name, 'material')
     if Path(name).suffix.lower() not in ALLOWED:
         raise ValidationError({'file': _("Bu turdagi fayl qo'llab-quvvatlanmaydi. Mumkin: %(allowed)s") % {
             'allowed': ', '.join(sorted(ALLOWED))}})
@@ -190,6 +196,69 @@ def course_folders(user: User) -> list:
     ]
 
 
+# ── Kanal bo'limi: kanalga yuborilgan fayllar (2026-12-22) ──────────────────────────────────────────
+
+def _channels(user: User):
+    from apps.chat import selectors as chat_selectors
+    from apps.chat.models import ChatRoom
+
+    return chat_selectors.rooms_for(user).filter(kind=ChatRoom.Kind.CHANNEL)
+
+
+def _channel_files(user: User, room_ids):
+    """Kanal postlaridagi hujjat, rasm va videolar (ovozli xabarsiz); o'chirilgan va foydalanuvchi o'zidan yashirgan postlarsiz."""
+    from apps.chat.models import Message, MessageAttachment
+
+    return (
+        MessageAttachment.objects.filter(
+            message__room_id__in=room_ids, message__kind=Message.Kind.USER, message__deleted_at__isnull=True,
+            message__thread_root__isnull=True,
+        ).exclude(message__message_type=Message.Type.VOICE).exclude(message__hides__user=user)
+    )
+
+
+def channel_folders(user: User) -> list:
+    """Foydalanuvchining kanallari (egasi, a'zo o'quvchi va kuzatuvchi) va ulardagi fayllar soni; yangi kanal birinchi."""
+    rooms = list(_channels(user).order_by('-created_at'))
+    counts = dict(
+        _channel_files(user, [r.id for r in rooms]).order_by().values('message__room_id').annotate(n=Count('id', distinct=True))
+        .values_list('message__room_id', 'n'),
+    )
+    return [{
+        'id': str(room.id), 'title': room.title, 'kind': 'channel', 'image': room.image.url if room.image else None,
+        'is_owner': room.teacher_id == user.id, 'file_count': counts.get(room.id, 0),
+    } for room in rooms]
+
+
+def channel_files(*, user: User, room_id, kind=None, search=None) -> tuple:
+    """Bitta kanal papkasi: (kanal, fayllar qatorlari — yangisi birinchi). Fayl `url` bo'yicha chat ruxsati bilan ochiladi."""
+    from apps.chat import selectors as chat_selectors
+    from apps.chat.models import ChatRoom
+
+    room = ChatRoom.objects.filter(pk=room_id, kind=ChatRoom.Kind.CHANNEL).select_related('teacher').first()
+    if room is None:
+        raise NotFound(_('Kanal topilmadi.'))
+    if not chat_selectors.can_read(user, room):
+        raise PermissionDenied(_("Bu kanal materiallarini ko'rish huquqingiz yo'q."))
+    if kind and kind not in KINDS:
+        raise ValidationError({'kind': _("Fayl turi noto'g'ri. Mumkin: %(kinds)s") % {'kinds': ', '.join(KINDS)}})
+    needle = clean_text(search, 'search').lower()
+    rows = []
+    for item in _channel_files(user, [room.id]).select_related('message__sender').order_by('-message__created_at', 'order'):
+        name = item.name or Path(item.file.name).name
+        if (kind and kind_of(name) != kind) or needle not in name.lower():
+            continue
+        sender = item.message.sender
+        rows.append({
+            'id': str(item.id), 'channel_id': str(room.id), 'message_id': str(item.message_id), 'title': Path(name).stem, 'name': name,
+            'size': item.size, 'kind': kind_of(name), 'mime': item.mime, 'url': f'/api/v1/chat/attachments/{item.id}/', 'source': 'channel',
+            'can_download': chat_selectors.can_download(user, room, item.message),
+            'uploaded_by': {'id': str(sender.id), 'name': sender.get_full_name() or sender.username} if sender else None,
+            'created_at': item.created_at,
+        })
+    return room, rows
+
+
 def _board_exists(lesson_ref):
     from apps.board.models import BoardSheet
 
@@ -220,18 +289,22 @@ def lesson_folders(*, user: User, course_id, month: str | None = None) -> dict:
             file_count=Count('materials', distinct=True),
             has_recording=_recording_exists(OuterRef('pk'), is_owner), has_board=_board_exists(OuterRef('pk')),
         )
-        .order_by('-starts_at')
+        .order_by('starts_at')  # kurs boshidan oxirigacha: oylar ham, darslar ham (2026-12-22)
     )
     if not is_owner:
         lessons = lessons.filter(Q(file_count__gt=0) | Q(has_recording=True) | Q(has_board=True))
     lessons = list(lessons)
     numbers = lesson_selectors.lesson_numbers(course.id)  # "N-dars": mavzusiz darslar ajralib tursin
-    # Oyma-oy (2026-12-18): `months` — hamma oylar xulosasi (yangidan eskiga), `month=YYYY-MM` — faqat shu oy darslari.
+    # Oyma-oy (2026-12-18): `months` — hamma oylar xulosasi (kurs boshidan oxirigacha), `month=YYYY-MM` — faqat shu oy darslari.
     # Oy chegarasi foydalanuvchi vaqt mintaqasida (Asia/Tashkent) hisoblanadi, UTC'da emas.
     months: dict = {}
     for lesson in lessons:
-        key = timezone.localtime(lesson.starts_at).strftime('%Y-%m')
-        row = months.setdefault(key, {'month': key, 'lesson_count': 0, 'video_count': 0, 'file_count': 0})
+        moment = timezone.localtime(lesson.starts_at)
+        key = moment.strftime('%Y-%m')
+        row = months.setdefault(key, {
+            'month': key, 'year': moment.year, 'label': f'{MONTH_NAMES[moment.month - 1]} {moment.year}',
+            'lesson_count': 0, 'video_count': 0, 'file_count': 0,
+        })
         row['lesson_count'] += 1
         row['video_count'] += int(bool(lesson.has_recording))
         row['file_count'] += lesson.file_count + int(bool(lesson.has_recording)) + int(bool(lesson.has_board))

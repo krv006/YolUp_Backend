@@ -297,7 +297,7 @@ def save_push_subscription(*, user: User, endpoint: str, p256dh: str, auth: str)
 
 
 def remove_push_subscription(*, user: User, endpoint: str) -> bool:
-    deleted, _ = PushSubscription.objects.filter(user=user, endpoint=endpoint).delete()
+    deleted, _details = PushSubscription.objects.filter(user=user, endpoint=endpoint).delete()
     return bool(deleted)
 
 
@@ -369,7 +369,7 @@ def _own_session(user: User, session_id):
 
 
 def remove_push_device(*, user: User, device_id: str) -> bool:
-    deleted, _ = PushDevice.objects.filter(user=user, device_id=device_id).delete()
+    deleted, _details = PushDevice.objects.filter(user=user, device_id=device_id).delete()
     return bool(deleted)
 
 

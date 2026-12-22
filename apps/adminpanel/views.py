@@ -59,7 +59,7 @@ class PlansOverviewView(AdminView):
 
 class PlansUpdateView(AdminView):
     def put(self, request):
-        services.update_plans(request.data)
+        services.update_plans(request.data, admin=request.user, request=request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -75,17 +75,19 @@ class TeacherSubscriptionView(AdminView):
 
 class MovePlanView(AdminView):
     def post(self, request, teacher_id):
-        return Response(services.move_plan(teacher_id=teacher_id, plan_id=request.data.get('planId'), months=request.data.get('months')))
+        return Response(services.move_plan(
+            teacher_id=teacher_id, plan_id=request.data.get('planId'), months=request.data.get('months'), admin=request.user, request=request))
 
 
 class ExtendSubscriptionView(AdminView):
     def post(self, request, teacher_id):
-        return Response(services.extend_subscription(teacher_id=teacher_id, months=request.data.get('months')))
+        return Response(services.extend_subscription(
+            teacher_id=teacher_id, months=request.data.get('months'), admin=request.user, request=request))
 
 
 class ExtendTrialView(AdminView):
     def post(self, request, teacher_id):
-        return Response(services.extend_trial(teacher_id=teacher_id, days=request.data.get('days')))
+        return Response(services.extend_trial(teacher_id=teacher_id, days=request.data.get('days'), admin=request.user, request=request))
 
 
 class DemoTeachersView(AdminView):
@@ -164,7 +166,8 @@ class TeacherPaymentsView(AdminView):
 
 class TestCreationView(AdminView):
     def patch(self, request, teacher_id):
-        return Response(content.set_test_creation(teacher_id=teacher_id, enabled=request.data.get('enabled')))
+        return Response(content.set_test_creation(
+            teacher_id=teacher_id, enabled=request.data.get('enabled'), admin=request.user, request=request))
 
 
 # ── Tizim ──

@@ -15,7 +15,9 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.core.parsers import JSONParser
+from apps.core.limits import limited_text
 from apps.core.text import clean_text
+from apps.core.uploads import original_file_name
 from apps.notifications.models import Notification
 from apps.notifications.services import send_notification
 
@@ -183,7 +185,7 @@ def _validate_attachments(files, *, allow_voice: bool = False) -> list:
 
 def _save_attachments(message: SupportMessage, validated: list) -> None:
     for file, mime in validated:
-        SupportAttachment.objects.create(message=message, file=file, name=(file.name or 'file')[:255], size=file.size, mime=mime)
+        SupportAttachment.objects.create(message=message, file=file, name=original_file_name(file.name, 'file'), size=file.size, mime=mime)
 
 
 def _next_number() -> int:
@@ -212,8 +214,8 @@ class TicketListCreateView(APIView):
         return Response([ticket_dict(t, viewer=request.user, queue=queue, reply_minutes=minutes) for t in qs[:100]])
 
     def post(self, request):
-        subject = clean_text(request.data.get('subject'), 'subject')
-        message = clean_text(request.data.get('message'), 'message')
+        subject = limited_text(request.data.get('subject'), 'subject', 200)
+        message = limited_text(request.data.get('message'), 'message')
         category = clean_text(request.data.get('category'), 'category') or SupportTicket.Category.TECH
         if not subject:
             raise ValidationError({'subject': _('Mavzuni yozing.')})
@@ -237,10 +239,10 @@ class TicketListCreateView(APIView):
             try:
                 with transaction.atomic():
                     ticket = SupportTicket.objects.create(
-                        user=user, subject=subject[:200], number=_next_number(), category=category, device_info=device_info,
+                        user=user, subject=subject, number=_next_number(), category=category, device_info=device_info,
                         user_seen_at=timezone.now(),
                     )
-                    first = SupportMessage.objects.create(ticket=ticket, author=user, body=message[:5000])
+                    first = SupportMessage.objects.create(ticket=ticket, author=user, body=message)
                     _save_attachments(first, files)
                 return ticket
             except IntegrityError:
@@ -268,16 +270,16 @@ class TicketReplyView(APIView):
 
     def post(self, request, pk):
         ticket = _get_ticket(request.user, pk)
-        body = clean_text(request.data.get('message'), 'message')
+        body = limited_text(request.data.get('message'), 'message')
         if not body:
             raise ValidationError({'message': _('Xabarni yozing.')})
         files = _validate_attachments(request.FILES.getlist('attachments'))
-        staff = _is_staff(request.user)
+        staff = _is_staff(request.user) and ticket.user_id != request.user.id  # xodimning o'z murojaati: savol, javob emas
         with transaction.atomic():
             ticket = SupportTicket.objects.select_for_update().get(pk=ticket.pk)  # fayl yuklanguncha yopilgan bo'lishi mumkin
             if ticket.status == SupportTicket.Status.CLOSED:
                 raise ValidationError({'detail': _('Murojaat yopilgan.')})
-            message = SupportMessage.objects.create(ticket=ticket, author=request.user, body=body[:5000], from_staff=staff)
+            message = SupportMessage.objects.create(ticket=ticket, author=request.user, body=body, from_staff=staff)
             _save_attachments(message, files)
             ticket.status = SupportTicket.Status.ANSWERED if staff else SupportTicket.Status.OPEN
             fields = ['status', 'updated_at']

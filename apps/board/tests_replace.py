@@ -18,7 +18,7 @@ class ReplaceStrokeTests(TestCase):
         self.student = User.objects.create_user(username='rp_s', password='x', role=User.Role.STUDENT)
         course = Course.objects.create(teacher=self.teacher, title='Algebra')
         Enrollment.objects.create(course=course, student=self.student, status=Enrollment.Status.APPROVED)
-        self.lesson = Lesson.objects.create(course=course, starts_at=timezone.now())
+        self.lesson = Lesson.objects.create(course=course, starts_at=timezone.now(), status='live')
         BoardGrant.objects.create(lesson=self.lesson, student=self.student)
         self.client = APIClient()
 

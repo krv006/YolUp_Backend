@@ -144,7 +144,7 @@ class TextOnlySubmissionTests(HomeworkBase):
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertEqual(len(Submission.objects.get(pk=resp.data['id']).comment), 9000)
         resp = self.post(self.assignment(), comment='b' * 12000)
-        self.assertEqual(len(Submission.objects.get(pk=resp.data['id']).comment), 10000)
+        self.assertEqual(resp.status_code, 400, resp.content)  # jim qirqilmaydi: javobning oxiri yo'qolmasin
 
     def test_neither_a_file_nor_a_comment_is_still_rejected(self):
         aid = self.assignment()

@@ -4,6 +4,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
+from apps.core.limits import MAX_NOTE, check_ahead
 from apps.core.uploads import check_picture
 from apps.accounts.models import User
 from apps.accounts.serializers import ContactUserSerializer, UserSerializer
@@ -46,6 +47,7 @@ class CourseSerializer(serializers.ModelSerializer):
             'lessons_per_week': {'min_value': 1, 'max_value': 14},
             'monthly_fee': {'min_value': 0, 'max_value': 1_000_000_000},
             'payment_day': {'min_value': 1, 'max_value': 28, 'allow_null': True},
+            'description': {'max_length': MAX_NOTE},
         }
 
     def validate_payment_reminder_days(self, value):
@@ -168,7 +170,10 @@ class LessonSerializer(serializers.ModelSerializer):
             'attendance_opens_at', 'has_reminder', 'reminder_minutes', 'number', 'is_missed', 'blocks_slot',
         ]
         read_only_fields = ['room_name', 'status', 'recurrence_id', 'post_recording']
-        extra_kwargs = {'duration_min': {'min_value': 1, 'max_value': 720}}  # 0 va 100000 daqiqalik dars bo'lmaydi
+        extra_kwargs = {
+            'duration_min': {'min_value': 1, 'max_value': 720},  # 0 va 100000 daqiqalik dars bo'lmaydi
+            'note': {'max_length': MAX_NOTE},
+        }
 
     def validate_recurrence(self, value):
         """`{freq: 'weekly', weeks: 1..52, weekdays: [0..6]}` — faqat dars YARATILGANDA (seriya ochish) ma'noli."""
@@ -198,6 +203,7 @@ class LessonSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        check_ahead(attrs.get('starts_at'), 'starts_at', current=getattr(self.instance, 'starts_at', None))
         quiz = attrs.get('quiz')
         if quiz is not None:
             course = attrs.get('course') or (self.instance.course if self.instance else None)
@@ -257,9 +263,8 @@ class LessonSerializer(serializers.ModelSerializer):
     def _students(self, obj) -> int:
         value = getattr(obj, 'card_students', None)
         if value is None:
-            moment = obj.live_started_at or obj.starts_at
             value = Enrollment.objects.filter(course_id=obj.course_id, status=Enrollment.Status.APPROVED).filter(
-                selectors.joined_by(moment),
+                selectors.joined_by(obj.began_at),
             ).count()
         return value or 0
 
@@ -363,7 +368,7 @@ class LessonRatingSerializer(serializers.ModelSerializer):
 
 class RateLessonSerializer(serializers.Serializer):
     stars = serializers.IntegerField(min_value=1, max_value=5)
-    description = serializers.CharField(required=False, allow_blank=True, default='')
+    description = serializers.CharField(required=False, allow_blank=True, default='', max_length=2000)
 
 
 class ScheduleLessonsSerializer(serializers.Serializer):
@@ -376,7 +381,7 @@ class ScheduleLessonsSerializer(serializers.Serializer):
     end_time = serializers.TimeField()
     weeks = serializers.IntegerField(min_value=1, max_value=52)
     start_date = serializers.DateField()
-    note = serializers.CharField(required=False, allow_blank=True, default='')
+    note = serializers.CharField(required=False, allow_blank=True, default='', max_length=MAX_NOTE)
 
     def validate(self, data):
         if data['end_time'] <= data['start_time']:
@@ -387,6 +392,7 @@ class ScheduleLessonsSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 {'start_date': _("Boshlanish sanasi o'tgan bo'lishi mumkin emas.")},
             )
+        check_ahead(data['start_date'], 'start_date')
         return data
 
 

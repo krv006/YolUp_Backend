@@ -395,7 +395,7 @@ class MaterialMonthTests(MaterialTests):
             Lesson.objects.create(course=self.course, starts_at=datetime(year, month, day, 10, 0, tzinfo=dt_tz.utc), duration_min=45)
         url = f'/api/v1/materials/courses/{self.course.id}/lessons/'
         body = self.api(self.teacher).get(url).json()
-        self.assertEqual([(m['month'], m['lesson_count']) for m in body['months']], [('2027-01', 1), ('2026-12', 2)])
+        self.assertEqual([(m['month'], m['lesson_count']) for m in body['months']], [('2026-12', 2), ('2027-01', 1)])
         self.assertEqual(len(body['lessons']), 3)
         filtered = self.api(self.teacher).get(url + '?month=2026-12').json()
         self.assertEqual(len(filtered['lessons']), 2)

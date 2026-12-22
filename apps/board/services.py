@@ -56,14 +56,32 @@ def _is_teacher(user: User, lesson: Lesson) -> bool:
     return lesson.host_delegate_id == user.id and lesson.status == Lesson.Status.LIVE
 
 
-def can_view(user: User, lesson: Lesson) -> bool:
-    if _is_teacher(user, lesson):
-        return True
-    if lesson.status == Lesson.Status.LIVE and LessonBan.objects.filter(lesson=lesson, student=user).exists():
-        return False  # jonli darsdan chetlatilgan; dars tugagach doska materiallarda ochiladi
+def _is_student(user: User, lesson: Lesson) -> bool:
     return Enrollment.objects.filter(
         course=lesson.course, student=user, status=Enrollment.Status.APPROVED,
     ).exists()
+
+
+def not_open_reason(user: User, lesson: Lesson):
+    """Guruh a'zosiga doska hozir nega yopiq (ochiq bo'lsa yoki a'zo bo'lmasa None). O'quvchi doskani dars boshlangach ko'radi:
+    jonli darsga kirish (`issue_room_token`) kabi, aks holda boshlanmagan darsning tayyorlab qo'yilgan doskasi ko'rinib qoladi."""
+    if _is_teacher(user, lesson) or not _is_student(user, lesson):
+        return None
+    if lesson.status == Lesson.Status.SCHEDULED:
+        return _('Dars hali boshlanmagan.')
+    if lesson.status == Lesson.Status.CANCELLED:
+        return _('Dars bekor qilingan.')
+    return None
+
+
+def can_view(user: User, lesson: Lesson) -> bool:
+    if _is_teacher(user, lesson):
+        return True
+    if lesson.status not in (Lesson.Status.LIVE, Lesson.Status.FINISHED):
+        return False
+    if lesson.status == Lesson.Status.LIVE and LessonBan.objects.filter(lesson=lesson, student=user).exists():
+        return False  # jonli darsdan chetlatilgan; dars tugagach doska materiallarda ochiladi
+    return _is_student(user, lesson)
 
 
 def can_draw(user: User, lesson: Lesson) -> bool:
@@ -144,7 +162,7 @@ def set_current_sheet(*, user: User, lesson_id, index) -> int:
 def get_board(*, user: User, lesson_id) -> dict:
     lesson = _get_lesson(lesson_id)
     if not can_view(user, lesson):
-        raise PermissionDenied(_("Doskani ko'rish huquqingiz yo'q."))
+        raise PermissionDenied(not_open_reason(user, lesson) or _("Doskani ko'rish huquqingiz yo'q."))
     sheets = list(lesson.board_sheets.all())
     if not sheets:
         # dars boshida hamma birdan ochadi: birinchisi yaratadi, qolganlari o'shani oladi
@@ -197,7 +215,7 @@ def _xy(stroke: dict) -> tuple:
 def _text_size(stroke: dict, default: int = 24) -> int:
     try:
         return max(12, min(48, int(stroke.get('size', default))))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValidationError({'stroke': _("O'lcham noto'g'ri.")})
 
 
@@ -252,7 +270,7 @@ def _validate_stroke(stroke: dict) -> dict:
             'latex': latex[:2000],
             'x': round(max(0, min(SHEET_W - 40, x)), 1),
             'y': round(max(0, min(SHEET_H - 20, y)), 1),
-            'size': max(12, min(48, int(stroke.get('size', 24)))),
+            'size': _text_size(stroke),
             'color': str(stroke.get('color', '#1c1e3a'))[:9],
         }
     # Matn elementi (formula bloklari) — chiziq emas
@@ -507,6 +525,8 @@ def erase_strokes(*, user: User, lesson_id, sheet_index: int, stroke_ids: list, 
     """O'chirish. Sabab IXTIYORIY (2026-11-25, mahsulot egasi): bo'sh bo'lsa o'quvchiga xabar ketmaydi
     (`reason: ""`), lekin o'chirish jurnali va audit yozuvi saqlanadi."""
     reason = str(reason or '').strip()
+    if stroke_ids and not (isinstance(stroke_ids, list) and all(isinstance(i, str) for i in stroke_ids)):
+        raise ValidationError({'stroke_ids': _("Element id'lari ro'yxati bo'lishi kerak.")})
     if not stroke_ids:
         raise ValidationError({'stroke_ids': _("Nimani o'chirish ko'rsatilmadi.")})
     lesson = _get_lesson(lesson_id)
@@ -637,7 +657,7 @@ def grant_draw(*, teacher: User, lesson_id, student_id) -> bool:
         student = User.objects.get(pk=student_id, role=User.Role.STUDENT)
     except (User.DoesNotExist, ValueError, TypeError):
         raise NotFound(_("O'quvchi topilmadi."))
-    if not can_view(student, lesson):
+    if not _is_student(student, lesson):  # dars boshlanishidan oldin ham berib qo'yiladi, lekin dars boshlangach ishlaydi
         raise NotFound(_("O'quvchi topilmadi yoki bu kursda emas."))
     BoardGrant.objects.get_or_create(lesson=lesson, student=student)
     audit.record(action='board.grant', actor=teacher, target=lesson, meta={'student_id': str(student_id)})
@@ -689,7 +709,9 @@ def grant_many(*, teacher: User, lesson_id, student_ids=None, mode: str = '') ->
         targets = enrolled
     else:
         allowed = {str(student.id): student for student in enrolled}
-        wanted = [str(i) for i in (student_ids or [])]
+        if student_ids and not isinstance(student_ids, (list, tuple)):
+            raise ValidationError({'student_ids': _("Ro'yxat bo'lishi kerak.")})
+        wanted = list(dict.fromkeys(str(i) for i in (student_ids or [])))
         if not wanted:
             raise ValidationError({'student_ids': _("O'quvchilar ro'yxati yoki mode kerak.")})
         unknown = [i for i in wanted if i not in allowed]
@@ -844,11 +866,11 @@ def generate_pdf(lesson: Lesson):
                 except ValueError:
                     c.setFillColor(HexColor('#1c1e3a'))
                 size = max(6, s.get('size', 24) * scale)
-                c.setFont('Courier', size)
+                font = _pdf_mono_font()  # Courier faqat latin-1: kirill va `oʻ` harflari "?" bo'lib qolardi
+                c.setFont(font, size)
                 y = page_h - s.get('y', 60) * scale
                 for line in str(s.get('text', '')).splitlines():
-                    # Courier faqat latin-1 — unicode ramkalarni yaqin belgilarga almashtiramiz
-                    safe = line.encode('latin-1', 'replace').decode('latin-1')
+                    safe = line if font != 'Courier' else line.encode('latin-1', 'replace').decode('latin-1')
                     c.drawString(s.get('x', 60) * scale, y, safe)
                     y -= size * 1.3
                 continue
@@ -973,7 +995,7 @@ def solve_formula(*, user: User, lesson_id, expr: str) -> dict:
     """
     lesson = _get_lesson(lesson_id)
     if not can_view(user, lesson):
-        raise PermissionDenied(_("Ruxsat yo'q."))
+        raise PermissionDenied(not_open_reason(user, lesson) or _("Ruxsat yo'q."))
     if not is_math_lesson(lesson):
         raise ValidationError({'expr': (
             _('Formula yechuvchi faqat matematika kurslarida ishlaydi.')
@@ -988,5 +1010,5 @@ def solve_formula(*, user: User, lesson_id, expr: str) -> dict:
 def pdf_file(*, user: User, lesson_id):
     lesson = _get_lesson(lesson_id)
     if not can_view(user, lesson):
-        raise PermissionDenied(_("Ruxsat yo'q."))
+        raise PermissionDenied(not_open_reason(user, lesson) or _("Ruxsat yo'q."))
     return fresh_pdf(lesson)

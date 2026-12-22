@@ -58,18 +58,17 @@ def bounds(period: str, now, offset: int = 0):
 # ── hisoblash qismlari ─────────────────────────────────────────────────────
 
 def _lesson_end(lesson: Lesson):
-    return (lesson.live_started_at or lesson.starts_at) + timedelta(minutes=lesson.duration_min)
+    return lesson.began_at + timedelta(minutes=lesson.duration_min)
 
 
 def finished_lessons_for(student: User, start, end):
     """O'quvchining tugagan darslari: faqat guruhga QABUL QILINGANDAN keyin o'tganlari (oldingilari "kelmadi" emas)."""
     from django.db.models import F
-    from django.db.models.functions import Coalesce
 
-    from apps.lessons.selectors import joined_by
+    from apps.lessons.selectors import began_at_expr, joined_by
 
     # Barcha shart BITTA filter() da: aks holda ko'p-qiymatli bog'lanish boshqa o'quvchilarning yozuvlariga ham mos kelib qoladi
-    return Lesson.objects.annotate(_moment=Coalesce(F('live_started_at'), F('starts_at'))).filter(
+    return Lesson.objects.annotate(_moment=began_at_expr()).filter(
         joined_by(F('_moment'), 'course__enrollments__'),
         is_deleted=False, status=Lesson.Status.FINISHED, starts_at__gte=start, starts_at__lt=end,
         course__enrollments__student=student, course__enrollments__status=Enrollment.Status.APPROVED,
@@ -185,6 +184,7 @@ def _score_points(student: User, viewer: User, now) -> list:
     from apps.exams import services as exam_services
     from apps.exams.models import ExamAttempt
     from apps.quizzes.models import QuizAttempt
+    from apps.quizzes.selectors import names_in_course
 
     points = []
     latest = set()
@@ -199,12 +199,13 @@ def _score_points(student: User, viewer: User, now) -> list:
                 'title': sub.assignment.title, 'score_10': round(sub.overall_score / 10, 1),
             })
     seen_quizzes = set()
+    names = names_in_course(QuizAttempt.objects.filter(student=student).values('quiz__course_id'))
     for attempt in QuizAttempt.objects.filter(student=student, max_score__gt=0).select_related('quiz').order_by('-created_at'):
         if attempt.quiz_id in seen_quizzes:
             continue
         seen_quizzes.add(attempt.quiz_id)
         points.append({
-            'date': attempt.created_at, 'kind': 'quiz', 'title': attempt.quiz.title or attempt.quiz.topic,
+            'date': attempt.created_at, 'kind': 'quiz', 'title': names[attempt.quiz_id],
             'score_10': round(attempt.score * 10 / attempt.max_score, 1),
         })
     attempts = ExamAttempt.objects.filter(student=student).select_related('exam')

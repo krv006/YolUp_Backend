@@ -617,7 +617,8 @@ def group_average(exam: Exam, now=None):
     """Guruh o'rtachasi, foizda (qatnashgan o'quvchilar bo'yicha). Imtihon tugamaguncha yoki natija yo'q bo'lsa None."""
     if exam_state(exam, now or timezone.now()) != 'finished':
         return None
-    attempts = list(ExamAttempt.objects.filter(exam=exam).select_related('student'))
+    attempts = list(ExamAttempt.objects.filter(
+        exam=exam, student__in=selectors.enrolled_students(exam)).select_related('student'))  # natijalar ro'yxatidagi tarkib
     percents = [
         item['total']['score'] * 100 / item['total']['max']
         for item in build_results(exam, attempts, True)
@@ -824,6 +825,7 @@ def _review(exam: Exam, student_id) -> list:
     return rows
 
 
+@transaction.atomic
 def set_manual_scores(*, teacher: User, exam: Exam, student_id, scores: dict, comment=None) -> dict:
     if not _is_owner(exam, teacher):
         raise PermissionDenied(_('Bu imtihon sizga tegishli emas.'))
@@ -839,7 +841,9 @@ def set_manual_scores(*, teacher: User, exam: Exam, student_id, scores: dict, co
             cleaned[key] = scoring_engines.validate_manual(exam.scoring, key, value)
         except scoring_engines.ManualScoreError as exc:
             raise ValidationError({'scores': f'{key}: {exc}'})
-    attempt, _created = ExamAttempt.objects.get_or_create(exam=exam, student=student)
+    ExamAttempt.objects.get_or_create(exam=exam, student=student)
+    # Writing va Speaking bali ikki oynadan bir vaqtda saqlansa biri ikkinchisini o'chirib yubormasin
+    attempt = ExamAttempt.objects.select_for_update().get(exam=exam, student=student)
     attempt.manual_scores = {**(attempt.manual_scores or {}), **cleaned}
     fields = ['manual_scores', 'updated_at']
     if comment is not None:  # o'qituvchi izohi (ota-ona/o'quvchi natijada ko'radi)

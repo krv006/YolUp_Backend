@@ -219,6 +219,24 @@ def display_name(title: str, topic: str = '') -> str:
     return clean_text(title, 'title') or clean_text(topic, 'topic')
 
 
+def _own_names(teacher: User, exclude=None) -> set:
+    rows = Quiz.objects.filter(author=teacher, source_quiz__isnull=True)
+    if exclude is not None:
+        rows = rows.exclude(pk=exclude.pk)
+    return {display_name(title, topic).casefold() for title, topic in rows.values_list('title', 'topic').iterator()}
+
+
+def free_name(teacher: User, base: str) -> str:
+    """Tizim o'zi qo'yadigan nom (mini-test, bankdan test): band bo'lsa `(2)`, `(3)`... qo'shiladi. O'qituvchi bu nomni yozmagan,
+    shuning uchun undan "boshqa nom qo'ying" deb so'rab bo'lmaydi."""
+    taken, name, number = _own_names(teacher), base[:200], 1
+    while name.casefold() in taken:
+        number += 1
+        suffix = f' ({number})'
+        name = f'{base[:200 - len(suffix)]}{suffix}'
+    return name
+
+
 def ensure_unique_name(*, teacher: User, title: str, topic: str = '', exclude=None) -> None:
     """O'qituvchida bir xil nomli test bo'lmaydi (2026-12-18): ko'rinadigan nom (`title`, bo'sh bo'lsa `topic`) uning
     boshqa (asl, nusxa emas) testida bor bo'lsa — 400, nom o'zgartirilmaydi, o'qituvchi boshqa nom qo'yadi. Katta-kichik
@@ -226,13 +244,8 @@ def ensure_unique_name(*, teacher: User, title: str, topic: str = '', exclude=No
     name = display_name(title, topic)
     if not name:
         return
-    rows = Quiz.objects.filter(author=teacher, source_quiz__isnull=True)
-    if exclude is not None:
-        rows = rows.exclude(pk=exclude.pk)
-    wanted = name.casefold()
-    for row_title, row_topic in rows.values_list('title', 'topic').iterator():
-        if display_name(row_title, row_topic).casefold() == wanted:
-            raise ValidationError({'title': _("«%(name)s» nomli test sizda allaqachon bor. Boshqa nom qo'ying.") % {'name': name}})
+    if name.casefold() in _own_names(teacher, exclude):
+        raise ValidationError({'title': _("«%(name)s» nomli test sizda allaqachon bor. Boshqa nom qo'ying.") % {'name': name}})
 
 
 @transaction.atomic
@@ -944,5 +957,5 @@ def build_from_bank(*, teacher, topic: str, count: int = 10, course=None, title:
     questions = [dict(row.payload) for row in picked if row.payload]
     return create_quiz(
         teacher=teacher, topic=topic[:200], questions=questions, course=course, subject=course.subject if course else 'other',
-        title=(title or f'{topic} — bankdan')[:200], status=Quiz.Status.DRAFT,
+        title=clean_text(title, 'title')[:200] or free_name(teacher, f'{topic} — bankdan'), status=Quiz.Status.DRAFT,
     )
