@@ -42,6 +42,7 @@ python manage.py compilemessages                                      # gettext 
 
 - Yozuvni birlashtirish/o'girish testlari tizimdagi haqiqiy `ffmpeg`, `ffprobe`, `mkvmerge` bilan ishlaydi.
 - Linter/formatter sozlanmagan.
+- Lokal `.venv` da `ModuleNotFoundError` (masalan `apps.accounts.tests_email_check` da `dns`) chiqsa, venv `requirements.txt` dan orqada qolgan: `pip install` ni qayta yuriting.
 - `DJANGO_SETTINGS_MODULE=root.settings.stagetest` — `DEBUG=False` + manifest static bilan lokal diagnostika.
 - `Makefile` target'lari (`make up/migrate/fake/shell/...`) lokal dev uchun emas: hammasi `docker-compose.prod.yml` stack'ida ishlaydi.
 
@@ -70,7 +71,6 @@ Katta modullarda qo'shimcha mantiq alohida fayllarda (masalan `lessons/{schedule
 
 - **Ota-ona ↔ farzand o'qituvchisi chati:** tasdiqlangan `ParentChildLink` + tasdiqlangan `Enrollment` bo'lsa `apps/chat/parent_rooms.py` 1:1 xonani darhol `ACTIVE` ochadi (signal: `apps/chat/signals.py`); mavjud bloklangan/spam/kutilayotgan xona o'zgarmaydi. Bog'lanish uzilsa xona qoladi, lekin `selectors.can_write` ota-ona uchun `children_teacher_ids` ni tekshirib yozishni yopadi.
 - **Email almashtirish:** `User.email_ever_verified` (bir marta tasdiqlangan email bo'lgan, o'chirilmaydi) `True` bo'lsa `me/email/request/` joriy parol so'raydi; birinchi email parolsiz. `PATCH /auth/me/` orqali `email` o'zgarmaydi (faqat kod bilan). `MeSerializer.email_password_required` frontendga parol maydonini ko'rsatish-ko'rsatmaslikni aytadi. Shu qoidani yumshatmang: ochiq seansdan parol tiklash orqali akkaunt egallanadi.
-
 - **A'zolik va davomat:** o'quvchi faqat guruhga QABUL QILINGANDAN keyingi (va chiqib turgan davridan tashqari) darslar bo'yicha hisoblanadi. `Enrollment.joined_at` (asl birinchi qo'shilgan payt; NULL bo'lsa `created_at`), `absent_from/absent_to` (oxirgi yo'qlik oralig'i). Chiqarilganda `Enrollment` o'chadi, lekin `archive_membership` izini `EnrollmentHistory` ga yozadi va qayta qo'shilganda `Enrollment.save()` asl sanani tiklaydi. Davomatning HAMMA hisobi (`lessons/selectors.joined_by`, `with_enrolled_at_lesson`, `attendance_summary.py`, `analytics/child.finished_lessons_for`, `analytics/selectors`) shu bitta qoidadan foydalanadi: yangi hisob yozsangiz ularni qayta ishlating. Ko'p-qiymatli bog'lanishda (`course__enrollments__...`) hamma shartni BITTA `filter()` ga yozing, aks holda boshqa o'quvchilarning yozuvlari ham mos keladi. Darsni baholash faqat darsga haqiqatan kirgan (`Attendance.joined_at`) o'quvchiga mumkin.
 - **Bildirishnoma qoidasi:** har doim `kind` bering (bo'sh bo'lsa `muted_kinds` ishlamaydi). Yangi `kind` uchun `notifications/serializers.py` dagi `KIND_TITLES` va kerak bo'lsa `category_of` ga yozuv qo'shing, aks holda ro'yxat kartasida noto'g'ri sarlavha chiqadi. Ko'p qabul qiluvchiga `send_event` (o'chirib qo'ygan turni o'zi o'tkazib yuboradi). Ota-onaga xabar faqat tasdiqlangan `ParentChildLink` bo'yicha; bir ota-onaning ikki bolasi bitta guruhda bo'lsa BITTA xabar.
 - **Dars vaqti va holati:** boshlangan, tugagan yoki bekor qilingan darsning vaqti ham, guruhi ham o'zgarmaydi (`lessons/services.check_lesson_move`); vaqt ko'chsa `lesson_rescheduled` eslatmalarni qayta yoqadi va guruhga bitta xabar beradi. Dars boshqa guruhga ko'chsa `detach_foreign_work` eski guruhning testi, vazifasi va materialini darsdan ajratadi. Jonli dars o'chirilmaydi, avval yakunlanadi.
@@ -94,6 +94,7 @@ Katta modullarda qo'shimcha mantiq alohida fayllarda (masalan `lessons/{schedule
 ### API yuzalari (`root/urls.py`)
 
 - `/api/v1/...` — asosiy API (snake_case).
+- `POST /api/v1/batch/` (panel uchun `/api/admin/v1/batch`) — 20 tagacha GET bitta so'rovda (`apps/core/batch.py`).
 - `/api/v1/admin/...` — `accounts` va `chat` ning admin endpointlari.
 - `/api/admin/v1/...` — `apps/adminpanel`, `stats-yolup` paneli uchun alohida kontrakt: javoblar **camelCase** (TypeScript tiplariga mos), URL'lar oxirida `/` yo'q, hammasi `user.manage` ruxsati bilan.
 
@@ -107,7 +108,7 @@ Bildirishnoma yuborish uchun `apps/notifications/services.py` dagi `send_notific
 
 ### Fon ishlari
 
-Celery yo'q. Davriy ishlar — management command'lar, ularni bitta jarayon yurgizadi: `python manage.py run_scheduler` (ro'yxat `apps/core/management/commands/run_scheduler.py` dagi `JOBS`). Yangi davriy buyruqni shu ro'yxatga qo'shmasangiz, productionda hech qachon ishlamaydi. Uzoq tashqi ishlar (AI test, uy vazifasi AI, imtihon Writing) `queued → ...` holatli yozuv sifatida saqlanadi va `sync_*` buyruqlari bilan bosqichma-bosqich yuritiladi.
+Celery yo'q. Davriy ishlar — management command'lar, ularni bitta jarayon yurgizadi: `python manage.py run_scheduler` (ro'yxat `apps/core/management/commands/run_scheduler.py` dagi `JOBS`). Yangi davriy buyruqni shu ro'yxatga qo'shmasangiz, productionda hech qachon ishlamaydi. Fayl o'chiradigan vazifalar `OPTIONAL_JOBS` da turadi va faqat `--only` bilan aniq so'ralganda yuradi. Uzoq tashqi ishlar (AI test, uy vazifasi AI, imtihon Writing) `queued → ...` holatli yozuv sifatida saqlanadi va `sync_*` buyruqlari bilan bosqichma-bosqich yuritiladi.
 
 ### AI
 
@@ -117,7 +118,9 @@ Celery yo'q. Davriy ishlar — management command'lar, ularni bitta jarayon yurg
 
 ### Dars yozuvlari
 
-O'qituvchi brauzeri video/audio'ni bo'lak-bo'lak yuklaydi; `apps/live/services.py` ularni qayta kodlashsiz birlashtiradi, `convert_recordings` (alohida `transcoder` xizmati) iOS uchun MP4 qiladi. Fayllar faqat auth/imzolangan stream orqali beriladi. Birlashtirishning biror qadami bajarilmasa yozuv baribir ochiladi, lekin sabab `merge_warning` ga yoziladi; yangi qadam qo'shsangiz xatoni shu ro'yxatga qo'shing, chunki `prune_recordings` shu maydonga qarab xom fayllarni saqlaydi (qo'shimcha ravishda o'chirishdan oldin nusxa davomiyligini asl fayllar bilan solishtiradi va qisqa nusxada sababni shu maydonga o'zi yozadi). Server tomonda LiveKit Egress ishlatilmaydi; koddagi `egress_id`, `EGRESS_OUTPUT_PREFIX` va `LessonRecording` dagi egress izohlari — eski qoldiq.
+O'qituvchi brauzeri (WebM) yoki mobil ilovasi (MP4/M4A) video/audio'ni bo'lak-bo'lak yuklaydi. `apps/live/services.py` (`_normalize_webm`) WebM'ni qayta kodlashsiz birlashtiradi; telefon bo'laklari `ftyp` bo'yicha taniladi va kerak bo'lsa `_to_webm` orqali o'giriladi. Formatni bo'lak nomi yoki `Content-Type` bo'yicha taxmin qilmang.
+
+`convert_recordings` (alohida `transcoder` xizmati) iOS uchun MP4 qiladi. Fayllar faqat auth/imzolangan stream orqali beriladi. Birlashtirishning biror qadami bajarilmasa yozuv baribir ochiladi, lekin sabab `merge_warning` ga yoziladi; yangi qadam qo'shsangiz xatoni shu ro'yxatga qo'shing, chunki `prune_recordings` shu maydonga qarab xom fayllarni saqlaydi (qo'shimcha ravishda o'chirishdan oldin nusxa davomiyligini asl fayllar bilan solishtiradi va qisqa nusxada sababni shu maydonga o'zi yozadi). Server tomonda LiveKit Egress ishlatilmaydi; koddagi `egress_id`, `EGRESS_OUTPUT_PREFIX` va `LessonRecording` dagi egress izohlari — eski qoldiq.
 
 ### Deploy topologiyasi
 
