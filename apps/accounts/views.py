@@ -45,6 +45,7 @@ from .serializers import (
     PasswordResetVerifySerializer,
     RegisterSerializer,
 )
+from .services import ACCOUNT_FAIL_LIMIT, ACCOUNT_FAIL_WINDOW
 
 
 class RegisterView(APIView):
@@ -253,9 +254,8 @@ class MeAvatarView(APIView):
 # shuning uchun har bir (IP + login) juftligi uchun muvaffaqiyatsiz urinishlar alohida sanaladi.
 LOGIN_FAIL_LIMIT = 10
 LOGIN_FAIL_WINDOW = 600  # soniya
-# Hisob bo'yicha (IP dan qat'i nazar): IP almashtirib bitta akkauntga cheksiz parol sinab bo'lmasin (2026-12-06 audit)
-ACCOUNT_FAIL_LIMIT = 20
-ACCOUNT_FAIL_WINDOW = 900
+# Hisob bo'yicha (IP dan qat'i nazar): IP almashtirib bitta akkauntga cheksiz parol sinab bo'lmasin (2026-12-06 audit).
+# Chegara va kalit `services` da: akkaunt bog'lash ham shu hisoblagichdan foydalanadi.
 
 
 def _login_fail_key(request) -> str:
@@ -266,7 +266,7 @@ def _login_fail_key(request) -> str:
 
 def _account_fail_key(request) -> str:
     data = request.data if hasattr(request.data, 'get') else {}
-    return f'login_fail_acct:{services.canonical_login(str(data.get("username", "")).strip()[:150])}'
+    return services.account_fail_key(data.get('username', ''))
 
 
 class LoginView(TokenObtainPairView):
@@ -276,17 +276,9 @@ class LoginView(TokenObtainPairView):
     throttle_classes = [ScopedRateThrottle]
     serializer_class = sessions.SessionTokenObtainPairSerializer
 
-    @staticmethod
-    def _count_failure(fail_key, window=LOGIN_FAIL_WINDOW):
-        cache.add(fail_key, 0, window)
-        try:
-            cache.incr(fail_key)
-        except ValueError:
-            cache.set(fail_key, 1, window)
-
     def _count_failures(self, fail_key, account_key):
-        self._count_failure(fail_key)
-        self._count_failure(account_key, ACCOUNT_FAIL_WINDOW)
+        services.count_failure(fail_key, LOGIN_FAIL_WINDOW)
+        services.count_failure(account_key, ACCOUNT_FAIL_WINDOW)
 
     def post(self, request, *args, **kwargs):
         fail_key = _login_fail_key(request)

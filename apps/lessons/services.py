@@ -172,15 +172,17 @@ def cancel_lesson(*, teacher: User, lesson: Lesson, scope: str = 'one', request=
     if scope not in ('one', 'series'):
         raise ValidationError({'scope': _("'one' yoki 'series' bo'lishi kerak.")})
     # Holat qulf ostida qayta o'qiladi: parallel ikki so'rov ikkalasi ham "rejalashtirilgan" ko'rib, ikki marta xabar yubormasin
-    lesson.status = Lesson.objects.select_for_update().values_list('status', flat=True).get(pk=lesson.pk)
+    if scope == 'series' and lesson.recurrence_id:
+        # seriyaning hamma qatori BITTA tartibda qulflanadi: ikki darsidan parallel bekor qilish deadlock va ikki xabar berardi
+        series = list(Lesson.objects.select_for_update(no_key=True).filter(
+            recurrence_id=lesson.recurrence_id, course=lesson.course).order_by('pk'))
+        lesson.status = next((row.status for row in series if row.pk == lesson.pk), Lesson.Status.CANCELLED)
+        targets = sorted((row for row in series if row.status == Lesson.Status.SCHEDULED), key=lambda row: row.starts_at)
+    else:
+        lesson.status = Lesson.objects.select_for_update(no_key=True).values_list('status', flat=True).get(pk=lesson.pk)
+        targets = [lesson]
     if lesson.status != Lesson.Status.SCHEDULED:
         raise ValidationError({'detail': _("Faqat rejalashtirilgan darsni bekor qilish mumkin.")})
-    if scope == 'series' and lesson.recurrence_id:
-        targets = list(Lesson.objects.filter(
-            recurrence_id=lesson.recurrence_id, course=lesson.course, status=Lesson.Status.SCHEDULED,
-        ))
-    else:
-        targets = [lesson]
     for target in targets:
         target.status = Lesson.Status.CANCELLED
         target.save(update_fields=['status', 'updated_at'])
@@ -358,6 +360,8 @@ def schedule_recurring(*, teacher: User, course: Course, days: list[int],
 
     if course.teacher_id != teacher.id:
         raise PermissionDenied(_("Faqat kurs egasi dars qo'sha oladi."))
+    # to'qnashuv tekshiruvi o'qituvchi bo'yicha navbatga turadi: ikki marta bosilgan tugma ikkita seriya yaratmasin
+    User.objects.select_for_update(no_key=True).values_list('pk', flat=True).get(pk=teacher.pk)
 
     duration_min = int(
         (datetime.combine(start_date, end_time) - datetime.combine(start_date, start_time)).total_seconds() // 60,
@@ -912,7 +916,8 @@ def delete_course(*, teacher: User, course: Course, request=None) -> None:
     # Video yozuvlar — fayl + baza yozuvi butunlay o'chadi
     from .models import LessonRecording
     for recording in LessonRecording.objects.filter(lesson_id__in=lesson_ids):
-        remove_recording_files(recording)
+        # fayl commit'dan keyin o'chadi: keyingi qadamda xato bo'lsa yozuv ham, fayli ham qoladi
+        transaction.on_commit(lambda r=recording: remove_recording_files(r), robust=True)
         recording.delete()
 
     # Doska — chizmalar, chizish ruxsatlari, o'chirish jurnali + PDF fayllar
@@ -935,10 +940,11 @@ def delete_course(*, teacher: User, course: Course, request=None) -> None:
     room = ChatRoom.objects.filter(kind=ChatRoom.Kind.COURSE, course=course).first()
     if room is not None:
         from apps.chat import realtime as chat_realtime
+        from apps.chat import services as chat_services
         chat_realtime.announce_room_deleted(room)  # a'zolik o'chirilishidan oldin
-        for msg in room.messages.exclude(file=''):
-            msg.file.delete(save=False)
+        names = chat_services.room_file_names(room)
         room.delete()
+        chat_services.delete_unused_files(names)  # boshqa chatga uzatilgan fayl qoladi
 
     # A'zolik — barcha userlar guruhdan chiqib ketadi (kim, qachondan a'zo bo'lgani tarixda qoladi, klub o'chirilganidagidek)
     archive_membership(list(course.enrollments.all()))
@@ -960,6 +966,9 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
     video yozuv to'xtatilib O'QITUVCHI BERGAN NOM bilan guruh chatga e'lon qilinadi."""
     if lesson.course.teacher_id != teacher.id:
         raise PermissionDenied(_("Faqat o'qituvchi darsni tugata oladi."))
+    # holat qulf ostida qayta o'qiladi: ikki marta bosilgan tugma yoki avtomatik yakunlash bilan bir payt kelgan so'rov
+    # eskirgan `live` ni ko'rib, xabar va doska PDF'ini ikki marta yubormasin
+    lesson.status = Lesson.objects.select_for_update(no_key=True).values_list('status', flat=True).get(pk=lesson.pk)
     if lesson.status == Lesson.Status.CANCELLED:
         raise ValidationError({'detail': _("Bekor qilingan darsni tugatib bo'lmaydi.")})
     recording_title = limited_text(recording_title, 'recording_title', 200)  # dars yakunlanishidan oldin tekshiriladi
@@ -1007,8 +1016,9 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
     # Doska lentasi -> PDF -> guruh chat (EduTech.docx). Xato yakunlashni to'xtatmaydi.
     try:
         from apps.board import services as board_services
-        with transaction.atomic():
-            board_services.publish_board_pdf(lesson)
+        if not was_finished:  # qayta yakunlash chatga ikkinchi nusxa tashlamaydi (`send-to-chat` qo'lda qoladi)
+            with transaction.atomic():
+                board_services.publish_board_pdf(lesson)
     except Exception:  # noqa: BLE001 — PDF muammosi dars yakunidan muhimroq emas
         import logging
         logging.getLogger('apps').exception('board pdf publish failed')
@@ -1155,6 +1165,17 @@ def lesson_label(lesson: Lesson) -> str:
     return f'{lesson.course.title} · {number}-dars' if number else lesson.course.title
 
 
+def _may_still_be_reminded(pref: ReminderPref, target) -> bool:
+    """Eslatma qo'yilgandan keyin guruhdan chiqqan (yoki guruhi arxivlangan) odamga yuborilmaydi."""
+    if not target.course.is_active:
+        return False
+    if pref.kind == ReminderPref.Kind.LESSON:
+        return _can_see_lesson(pref.user, target)
+    from apps.exams.selectors import exams_for
+
+    return exams_for(pref.user).filter(pk=target.pk).exists()
+
+
 def send_personal_reminders(*, now=None) -> int:
     """Shaxsiy eslatmalar (dars va imtihon): vaqti kelganlarini yuboradi (bir marta — `sent_at`)."""
     from apps.exams.models import Exam
@@ -1174,8 +1195,8 @@ def send_personal_reminders(*, now=None) -> int:
             title, link, kind = target.title if target else '', 'exam', 'exam_reminder'
             sender = target.course.teacher if target else None
         starts_at = target.starts_at if target else None
-        if target is None or starts_at <= now:
-            ReminderPref.objects.filter(pk=pref.pk).delete()  # dars/imtihon o'tib ketgan, bekor yoki o'chirilgan
+        if target is None or starts_at <= now or not _may_still_be_reminded(pref, target):
+            ReminderPref.objects.filter(pk=pref.pk).delete()  # o'tib ketgan, bekor, o'chirilgan yoki guruhdan chiqqan
             continue
         if now < starts_at - timedelta(minutes=pref.minutes_before):
             continue
@@ -1214,7 +1235,7 @@ def send_lesson_reminders(*, now=None) -> int:
     upper_bound = now + timedelta(hours=24)
     lessons = (
         Lesson.objects.filter(
-            status=Lesson.Status.SCHEDULED, starts_at__gt=now, starts_at__lte=upper_bound,
+            status=Lesson.Status.SCHEDULED, starts_at__gt=now, starts_at__lte=upper_bound, course__is_active=True,
         )
         .select_related('course', 'course__teacher')
     )
@@ -1298,10 +1319,13 @@ ABSENT_AFTER_MINUTES = 10   # jonli dars boshlanib shuncha o'tsa va o'quvchi kir
 def mark_joined(*, lesson: Lesson, student: User) -> Attendance:
     attendance, _created = Attendance.objects.get_or_create(lesson=lesson, student=student)
     if attendance.joined_at is None:
-        attendance.joined_at = timezone.now()
-        attendance.save(update_fields=['joined_at'])
-        joined_at = attendance.joined_at
-        transaction.on_commit(lambda: notify_parents_attendance(lesson=lesson, student=student, at=joined_at))
+        joined_at = timezone.now()
+        # shartli yozuv: ikki qurilma bir paytda kirsa ham ota-onaga "darsga kirdi" bir marta ketadi
+        if Attendance.objects.filter(pk=attendance.pk, joined_at__isnull=True).update(joined_at=joined_at):
+            attendance.joined_at = joined_at
+            transaction.on_commit(lambda: notify_parents_attendance(lesson=lesson, student=student, at=joined_at))
+        else:
+            attendance.refresh_from_db(fields=['joined_at'])
     return attendance
 
 
@@ -1362,6 +1386,7 @@ def notify_parents_attendance(*, lesson: Lesson, student: User, at) -> None:
         )
 
 
+@transaction.atomic
 def notify_absent_students(lesson: Lesson) -> int:
     """Dars bo'yicha hali kirmagan (tasdiqlangan yozilgan) o'quvchilarning ota-onalariga `attendance.missed` — har o'quvchi
     uchun faqat BIR marta (qayta chaqirilsa takrorlanmaydi). Guruhga dars boshlangandan keyin qabul qilingan o'quvchi bu darsga
@@ -1369,6 +1394,8 @@ def notify_absent_students(lesson: Lesson) -> int:
     from apps.accounts.services import _display_name
     from apps.notifications.models import Notification
 
+    # dars qatori qulflanadi: cron va "darsni yakunlash" bir paytda kelsa ota-onaga ikkita xabar ketmasin
+    Lesson.all_objects.select_for_update(no_key=True).values_list('pk', flat=True).filter(pk=lesson.pk).first()
     joined = Attendance.objects.filter(lesson=lesson, joined_at__isnull=False).values('student_id')
     members = Enrollment.objects.filter(selectors.joined_by(lesson.began_at), course=lesson.course, status=Enrollment.Status.APPROVED)
     absent = User.objects.filter(pk__in=members.values('student_id')).exclude(pk__in=joined)
@@ -1394,7 +1421,7 @@ def send_absence_alerts(*, now=None) -> int:
     (rejalashtiruvchi har daqiqada). Qaytaradi: yuborilgan xabarlar soni."""
     now = now or timezone.now()
     lessons = Lesson.objects.annotate(_began=selectors.began_at_expr()).filter(
-        status=Lesson.Status.LIVE, live_started_at__isnull=False,
+        status=Lesson.Status.LIVE, live_started_at__isnull=False, course__is_active=True,
         _began__lte=now - timedelta(minutes=ABSENT_AFTER_MINUTES), _began__gte=now - timedelta(hours=6),
     ).select_related('course')
     return sum(notify_absent_students(lesson) for lesson in lessons)
@@ -1711,6 +1738,7 @@ def recording_stream_path(*, lesson: Lesson, token: str):
     return path
 
 
+@transaction.atomic
 def delete_recording(*, teacher: User, lesson: Lesson) -> None:
     """Faqat kurs o'qituvchisi. Fayllar (yakuniy + xom video/audio) ham,
     yozuv ham o'chadi."""
@@ -1722,7 +1750,8 @@ def delete_recording(*, teacher: User, lesson: Lesson) -> None:
     recording = LessonRecording.objects.filter(lesson=lesson).first()
     if recording is None:
         raise NotFound(_("Yozuv yo'q."))
-    remove_recording_files(recording)
+    audit.record(action='recording.delete', actor=teacher, target=lesson, meta={'recording': str(recording.pk)})
+    transaction.on_commit(lambda: remove_recording_files(recording), robust=True)
     recording.delete()
 
 

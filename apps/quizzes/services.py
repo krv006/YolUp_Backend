@@ -6,7 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
@@ -60,6 +60,7 @@ def can_attend(quiz: Quiz, student: User) -> bool:
     return not quiz.assigned_students.exists() or quiz.assigned_students.filter(pk=student.pk).exists()
 
 
+@transaction.atomic
 def set_audience(*, teacher: User, quiz: Quiz, student_ids) -> list:
     """Testni guruhning faqat ba'zi o'quvchilariga berish. `student_ids` bo'sh/None yoki guruhning hamma o'quvchisi
     bo'lsa — cheklov olib tashlanadi (hamma). Yangi qo'shilgan o'quvchilarga e'lon qilingan test haqida xabar boradi.
@@ -73,6 +74,7 @@ def set_audience(*, teacher: User, quiz: Quiz, student_ids) -> list:
     unknown = ids - set(enrolled)
     if unknown:
         raise ValidationError({'student_ids': _("Ba'zi o'quvchilar bu guruhda emas.")})
+    Quiz.objects.select_for_update(no_key=True).values_list('pk', flat=True).get(pk=quiz.pk)  # ikki marta saqlash bitta xabar bersin
     before = set(quiz.assigned_students.values_list('pk', flat=True))
     everyone_before = not before
     if not ids or ids == set(enrolled):
@@ -623,11 +625,13 @@ def assign_copy(
     return copy
 
 
+@transaction.atomic
 def delete_quiz(*, teacher: User, quiz: Quiz) -> None:
     if not _is_owner(quiz, teacher):
         raise PermissionDenied(_('Bu test sizga tegishli emas.'))
     if _used_in_exam(quiz):
         raise ValidationError({'detail': _("Bu test imtihonga biriktirilgan — o'chirib bo'lmaydi.")})
+    audit.record(action='quiz.delete', actor=teacher, target=quiz, meta={'title': quiz.title, 'attempts': quiz.attempts.count()})
     quiz.delete()
 
 
@@ -683,9 +687,10 @@ def set_group_audio(*, teacher: User, quiz: Quiz, group_id, upload) -> QuestionG
             'allowed': ', '.join(sorted(ALLOWED_AUDIO_EXTENSIONS))}})
     if upload.size > MAX_AUDIO_MB * 1024 * 1024:
         raise ValidationError({'file': _("Audio %(max)s MB dan katta bo'lmasligi kerak.") % {'max': MAX_AUDIO_MB}})
-    if group.audio:
-        group.audio.delete(save=False)
+    previous = group.audio.name if group.audio else ''
     group.audio.save(upload.name, upload, save=True)
+    if previous and previous != group.audio.name:  # eskisi yangisi saqlangandan KEYIN o'chadi: xatoda audio yo'qolmaydi
+        group.audio.storage.delete(previous)
     return group
 
 
@@ -777,9 +782,27 @@ def _raise_closed():
 
 def take_state(quiz: Quiz, student: User) -> dict:
     """O'quvchi uchun: urinishlar, faol seans va savollarni ko'rsatish mumkinmi."""
-    used = attempts_used(quiz, student)
+    return take_states([quiz], student)[quiz.pk]
+
+
+def take_states(quizzes: list, student: User) -> dict:
+    """`{test_id: holat}` — ro'yxatdagi hamma test uchun ikki so'rov (har testga uchtadan so'rov o'rniga)."""
+    ids = [quiz.pk for quiz in quizzes]
+    finished = dict(QuizAttempt.objects.filter(quiz_id__in=ids, student=student).order_by().values_list('quiz_id').annotate(
+        total=Count('pk')))
+    unsubmitted: dict = {}
+    for session in QuizSession.objects.filter(quiz_id__in=ids, student=student, attempt__isnull=True).order_by('-started_at'):
+        unsubmitted.setdefault(session.quiz_id, []).append(session)
+    return {quiz.pk: _take_state(quiz, student, finished.get(quiz.pk, 0), unsubmitted.get(quiz.pk, [])) for quiz in quizzes}
+
+
+def _take_state(quiz: Quiz, student: User, finished: int, unsubmitted: list) -> dict:
+    """`finished` — topshirilgan urinishlar, `unsubmitted` — topshirilmagan seanslar (yangisi birinchi). Qoida `attempts_used`
+    va `active_session` bilan bir xil: vaqti (kechikish muhlati bilan) o'tgani sarflangan urinish, qolgani faol seans."""
+    expired_before = timezone.now() - SESSION_GRACE
+    used = finished + sum(1 for row in unsubmitted if row.ends_at is not None and row.ends_at < expired_before)
+    session = next((row for row in unsubmitted if row.ends_at is None or row.ends_at >= expired_before), None)
     left = attempts_left(quiz, used)
-    session = active_session(quiz, student)
     return {
         'used': used, 'left': left, 'session': session, 'seed': shuffle_seed(quiz, student, used),
         'needs_start': bool(quiz.time_limit_minutes) and session is None,

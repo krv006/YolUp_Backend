@@ -219,12 +219,33 @@ def create_child(*, creator: User, username: str, password: str, request=None, c
     return child
 
 
+# Ochiq seans bilan joriy parolni taxmin qilish ham chegaralanadi (umumiy 'auth' chegarasi daqiqasiga 30 urinishga yo'l beradi)
+CURRENT_PASSWORD_FAIL_LIMIT = 10
+CURRENT_PASSWORD_FAIL_WINDOW = 900
+
+
+def _password_matches(user: User, password) -> bool:
+    """Kirgan foydalanuvchining joriy parolini tekshiradigan YAGONA joy."""
+    from django.core.cache import cache
+
+    key = f'password-check-fail:{user.pk}'
+    if cache.get(key, 0) >= CURRENT_PASSWORD_FAIL_LIMIT:
+        raise Throttled(wait=CURRENT_PASSWORD_FAIL_WINDOW)
+    if not password:
+        return False  # bo'sh maydon taxmin emas
+    if user.check_password(password):
+        cache.delete(key)
+        return True
+    count_failure(key, CURRENT_PASSWORD_FAIL_WINDOW)
+    return False
+
+
 def change_password(*, user: User, current_password: str, new_password: str, request=None):
     """Parolni o'zgartiradi. Qaytaradi: `password_changed_at`."""
     from django.contrib.auth.password_validation import validate_password
     from django.core.exceptions import ValidationError as DjangoValidationError
 
-    if not user.check_password(current_password or ''):
+    if not _password_matches(user, current_password):
         raise ValidationError({'detail': _("Joriy parol noto'g'ri")})
     if not new_password or new_password == current_password:
         raise ValidationError({'new_password': _("Yangi parol joriy paroldan farq qilishi kerak.")})
@@ -418,7 +439,7 @@ def two_factor_enable(*, user: User, password: str) -> dict:
     """SMS kod yuboradi; yoqish `two_factor_confirm` bilan tugaydi."""
     from . import otp
 
-    if not user.check_password(password or ''):
+    if not _password_matches(user, password):
         raise ValidationError({'password': _("Parol noto'g'ri.")})
     if not user.phone:
         raise ValidationError({'detail': _("Avval profilda telefon raqamingizni kiriting.")})
@@ -441,7 +462,7 @@ def two_factor_confirm(*, user: User, code: str, request=None) -> dict:
 
 
 def two_factor_disable(*, user: User, password: str, request=None) -> dict:
-    if not user.check_password(password or ''):
+    if not _password_matches(user, password):
         raise ValidationError({'password': _("Parol noto'g'ri.")})
     user.two_factor_enabled = False
     user.save(update_fields=['two_factor_enabled'])
@@ -600,7 +621,7 @@ def consume_phone_token(token: str, phone) -> bool:
 def _require_current_password(user: User, password) -> None:
     """Tiklash kanali (telefon/email) o'zgarishidan oldin joriy parol: ochiq qolgan seans egasi o'z raqamini yozib, keyin parolni
     tiklab akkauntni egallab olmasin (2026-12-06 audit). Paroli yo'q (Google/Apple) akkauntda talab qilinmaydi."""
-    if user.has_usable_password() and not user.check_password(password or ''):
+    if user.has_usable_password() and not _password_matches(user, password):
         raise ValidationError({'password': _("Joriy parol noto'g'ri.")})
 
 
@@ -717,6 +738,25 @@ def canonical_login(identifier) -> str:
     return identifier.lower()
 
 
+# Hisob bo'yicha parol urinishlari (IP va so'rov egasidan qat'i nazar): kirish va akkaunt bog'lash BITTA hisoblagichdan foydalanadi
+ACCOUNT_FAIL_LIMIT = 20
+ACCOUNT_FAIL_WINDOW = 900
+
+
+def account_fail_key(identifier) -> str:
+    return f'login_fail_acct:{canonical_login(str(identifier).strip()[:150])}'
+
+
+def count_failure(key: str, window: int) -> None:
+    from django.core.cache import cache
+
+    cache.add(key, 0, window)
+    try:
+        cache.incr(key)
+    except ValueError:
+        cache.set(key, 1, window)
+
+
 def account_by_username(username, password) -> User | None:
     """Login bo'yicha akkaunt, katta-kichik harfdan qat'i nazar (`Kamron` = `kamron`). Aniq yozilgani birinchi. Faqat harf kattaligi
     bilan farq qiladigan bir nechta eski login bo'lsa — paroli mos kelgani (aynan bitta bo'lsa), aks holda `None`."""
@@ -791,7 +831,7 @@ def deactivate_account(*, user: User, password: str | None = None, request=None)
 
     if user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN) or user.is_superuser:
         raise PermissionDenied(_("Admin akkauntini o'zingiz o'chira olmaysiz."))
-    if password is not None and not user.check_password(password):
+    if password is not None and not _password_matches(user, password):
         raise ValidationError({'password': _("Parol noto'g'ri.")})
     with transaction.atomic():
         user.is_active = False
@@ -1538,13 +1578,17 @@ def review_certificate(*, admin: User, certificate_id, verify: bool, reason: str
     return certificate
 
 
+@transaction.atomic
 def delete_certificate(*, teacher: User, certificate_id) -> None:
     try:
         certificate = TeacherCertificate.objects.get(pk=certificate_id, teacher=teacher)
     except (TeacherCertificate.DoesNotExist, ValueError, TypeError):
         raise NotFound(_('Sertifikat topilmadi.'))
-    certificate.file.delete(save=False)
+    audit.record(action='certificate.delete', actor=teacher, target=certificate, meta={'title': certificate.title})
+    storage, name = certificate.file.storage, certificate.file.name
     certificate.delete()
+    if name:
+        transaction.on_commit(lambda: storage.delete(name), robust=True)  # qator o'chmasa fayl ham qoladi
 
 
 def switch_account(*, current_user: User, target_id, request=None) -> User:
@@ -1693,6 +1737,8 @@ def switch_or_provision_role(*, current_user: User, role: str, request=None) -> 
 
     if not _sel.has_switch_contact(current_user):
         raise ValidationError({'role': _("Rol almashtirish uchun avval emailingizni tasdiqlang yoki telefon raqamingizni kiriting.")})
+    # shu odamning so'rovlari navbatga turadi va bog'lanish qayta o'qiladi: tugma ikki marta bosilsa ikkita akkaunt ochilmasin
+    current_user.link_group = User.objects.select_for_update(no_key=True).values_list('link_group', flat=True).get(pk=current_user.pk)
 
     from . import selectors
 
@@ -1763,15 +1809,15 @@ def link_account_with_password(*, current_user: User, username: str, password: s
         raise Throttled(wait=LINK_FAIL_WINDOW)
 
     username = clean_text(username, 'username')
+    target_key = account_fail_key(username)  # ko'p akkauntdan bitta nishonga taxmin qilib bo'lmasin
+    if cache.get(target_key, 0) >= ACCOUNT_FAIL_LIMIT:
+        raise Throttled(wait=ACCOUNT_FAIL_WINDOW)
     target = account_by_username(username, password)
     if target is None or not target.is_active or not target.check_password(password or ''):
-        cache.add(fail_key, 0, LINK_FAIL_WINDOW)
-        try:
-            cache.incr(fail_key)
-        except ValueError:
-            cache.set(fail_key, 1, LINK_FAIL_WINDOW)
+        count_failure(fail_key, LINK_FAIL_WINDOW)
+        count_failure(target_key, ACCOUNT_FAIL_WINDOW)
         raise ValidationError({'password': _("Login yoki parol noto'g'ri.")})
-    cache.delete(fail_key)
+    cache.delete_many([fail_key, target_key])
 
     if target.pk == current_user.pk:
         raise ValidationError({'username': _("Bu sizning joriy akkauntingiz.")})

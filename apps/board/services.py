@@ -28,7 +28,7 @@ def _sheet_index(value) -> int:
     """Sahifa raqami: 0..MAX_SHEETS-1. Noto'g'ri/manfiy qiymat 400 (avval 500 berardi)."""
     try:
         index = int(value or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValidationError({'sheet': _("Sahifa raqami butun son bo'lishi kerak.")}) from None
     if not 0 <= index < MAX_SHEETS:
         raise ValidationError({'sheet': _("Sahifa raqami 0 dan %(n)s gacha.") % {'n': MAX_SHEETS - 1}})
@@ -153,7 +153,7 @@ def set_current_sheet(*, user: User, lesson_id, index) -> int:
         raise PermissionDenied(_("Joriy sahifani faqat o'qituvchi belgilaydi."))
     try:
         index = int(index)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValidationError({'sheet': _("Sahifa raqami son bo'lishi kerak.")}) from None
     if not lesson.board_sheets.filter(index=index).exists():
         raise ValidationError({'sheet': _("Bunday sahifa yo'q.")})
@@ -210,7 +210,7 @@ def _xy(stroke: dict) -> tuple:
     try:
         x = float(stroke.get('x', 60))
         y = float(stroke.get('y', 60))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValidationError({'stroke': _("Koordinata noto'g'ri.")})
     return round(max(0, min(SHEET_W - 40, x)), 1), round(max(0, min(SHEET_H - 20, y)), 1)
 
@@ -229,7 +229,7 @@ def _box_width(stroke: dict, x: float):
         return None
     try:
         width = float(raw)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValidationError({'stroke': _("Kenglik noto'g'ri.")})
     return round(max(40.0, min(SHEET_W - x, width)), 1)
 
@@ -268,7 +268,7 @@ def _validate_stroke(stroke: dict) -> dict:
         try:
             x = float(stroke.get('x', 60))
             y = float(stroke.get('y', 60))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise ValidationError({'stroke': _("Koordinata noto'g'ri.")})
         return {
             'type': 'math',
@@ -287,7 +287,7 @@ def _validate_stroke(stroke: dict) -> dict:
         try:
             x = float(stroke.get('x', 60))
             y = float(stroke.get('y', 60))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise ValidationError({'stroke': _("Koordinata noto'g'ri.")})
         clean = {
             'type': 'text',
@@ -309,7 +309,7 @@ def _validate_stroke(stroke: dict) -> dict:
         def _coord(name, limit):
             try:
                 return round(max(0, min(limit, float(stroke.get(name, 0)))), 1)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise ValidationError({
                     'stroke': _("'%(name)s' koordinatasi noto'g'ri.") % {'name': name},
                 })
@@ -341,7 +341,7 @@ def _validate_stroke(stroke: dict) -> dict:
     for p in points:
         try:
             x, y = float(p[0]), float(p[1])
-        except (TypeError, ValueError, IndexError):
+        except (TypeError, ValueError, IndexError, OverflowError, KeyError):
             raise ValidationError({'stroke': _("Nuqta formati noto'g'ri.")})
         clean.append([round(max(0, min(SHEET_W, x)), 1), round(max(0, min(SHEET_H, y)), 1)])
     color = str(stroke.get('color', '#1c1e3a'))[:9]
@@ -351,7 +351,7 @@ def _validate_stroke(stroke: dict) -> dict:
     # PDF'da ham xuddi shu shaffoflik qo'llanadi
     try:
         opacity = float(stroke.get('opacity', 1))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         opacity = 1
     if opacity < 1:
         result['opacity'] = round(max(0.15, min(1, opacity)), 2)
@@ -369,7 +369,13 @@ def add_stroke(*, user: User, lesson_id, sheet_index: int, stroke: dict) -> dict
     clean['by'] = user.first_name or user.username
     clean['by_id'] = str(user.id)
     # `strokes` (megabaytlab JSON) Python'ga yuklanmaydi: qator qulflanadi, PostgreSQL'da chiziq `||` bilan oxiriga qo'shiladi
-    sheet, _created = BoardSheet.objects.select_for_update().only('id', 'index', 'lesson_id').get_or_create(lesson=lesson, index=index)
+    sheets = BoardSheet.objects.select_for_update().only('id', 'index', 'lesson_id')
+    if index == 0 or _is_teacher(user, lesson):
+        sheet, _created = sheets.get_or_create(lesson=lesson, index=index)
+    else:
+        sheet = sheets.filter(lesson=lesson, index=index).first()  # yangi varaq ochish o'qituvchida (`add_sheet`)
+        if sheet is None:
+            raise ValidationError({'sheet': _("Bunday sahifa yo'q.")})
     if connection.vendor == 'postgresql':
         with connection.cursor() as cursor:
             cursor.execute(
@@ -420,7 +426,7 @@ def _moved(element: dict, dx, dy) -> dict:
     matn/formula/kod langari esa validatsiyada kesiladi."""
     try:
         dx, dy = float(dx), float(dy)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValidationError({'move': _("Surish [dx, dy] sonlar bo'lishi kerak.")}) from None
     bounds = _bounds(element)
     moved = dict(element)
@@ -952,6 +958,7 @@ def fresh_pdf(lesson: Lesson):
     return path
 
 
+@transaction.atomic  # xabar, biriktirma qatori va xona vaqti birga saqlanadi
 def publish_board_pdf(lesson: Lesson):
     """finish_lesson'dan chaqiriladi: PDF yaratib, guruh chatga FAYL sifatida tashlaydi
     (nusxa ko'chirish/yuklab olishdan himoyalangan — faqat platforma ichida ochiladi).
@@ -962,7 +969,6 @@ def publish_board_pdf(lesson: Lesson):
     if path is None:
         return None
     from django.core.files import File
-    from django.db import transaction
 
     from apps.chat import realtime
     from apps.chat import services as chat_services

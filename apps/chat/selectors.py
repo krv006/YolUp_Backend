@@ -85,6 +85,11 @@ def can_read(user: User, room: ChatRoom) -> bool:
     return memo[user.id]
 
 
+def remember_membership(user: User, room: ChatRoom, is_member: bool) -> None:
+    """Ro'yxat a'zolarni birdan olgan bo'lsa `can_read` har xonaga alohida so'ramaydi."""
+    room.__dict__.setdefault('_can_read_memo', {})[user.id] = is_member
+
+
 def can_write(user: User, room: ChatRoom) -> bool:
     if not can_read(user, room):
         return False
@@ -176,6 +181,20 @@ def hidden_filter(user: User):
     return RoomRead.objects.filter(user=user, hidden_at__isnull=False).annotate(
         has_new=Exists(newer),
     ).filter(has_new=False)
+
+
+def member_ids_map(rooms: list) -> dict:
+    """`{xona_id: a'zolar}` — ro'yxat uchun: kurs guruhlari a'zolari bitta so'rov bilan (tarkib `member_ids` bilan bir xil)."""
+    students: dict = {}
+    course_ids = [room.course_id for room in rooms if room.kind == ChatRoom.Kind.COURSE and room.course_id]
+    for course_id, student_id in Enrollment.objects.filter(
+            course_id__in=course_ids, status=Enrollment.Status.APPROVED).values_list('course_id', 'student_id'):
+        students.setdefault(course_id, []).append(student_id)
+    return {
+        room.pk: [room.course.teacher_id, *students.get(room.course_id, [])]
+        if room.kind == ChatRoom.Kind.COURSE and room.course_id else member_ids(room)
+        for room in rooms
+    }
 
 
 def member_ids(room: ChatRoom) -> list:

@@ -2,6 +2,8 @@ import math
 import random
 import re
 
+from django.db.models import Prefetch, prefetch_related_objects
+from django.db.models.manager import BaseManager
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
@@ -310,8 +312,23 @@ class AudienceMixin(serializers.Serializer):
         user = getattr(self.context.get('request'), 'user', None)
         if user is None or getattr(user, 'role', None) not in ('teacher', 'admin', 'super_admin'):
             return None
-        ids = [str(pk) for pk in obj.assigned_students.values_list('pk', flat=True)]
+        ids = [str(student.pk) for student in obj.assigned_students.all()]  # ro'yxatda oldindan yuklangan
         return ids or None
+
+
+class QuizRowsSerializer(serializers.ListSerializer):
+    """Ro'yxat: savollar soni, auditoriya va o'quvchi holati hamma test uchun oldindan (har testga alohida so'rov emas)."""
+
+    def to_representation(self, data):
+        quizzes = list(data.all() if isinstance(data, BaseManager) else data)
+        prefetch_related_objects(
+            quizzes, Prefetch('questions', queryset=Question.objects.only('id', 'quiz_id', 'order', 'created_at')), 'assigned_students')
+        user = getattr(self.context.get('request'), 'user', None)
+        if getattr(user, 'role', None) == 'student':
+            from . import services
+
+            self.context.setdefault('_take_state', {}).update(services.take_states([q for q in quizzes if q.course_id], user))
+        return super().to_representation(quizzes)
 
 
 class QuizListSerializer(AudienceMixin, SubjectLabelMixin, serializers.ModelSerializer):
@@ -357,6 +374,7 @@ class QuizListSerializer(AudienceMixin, SubjectLabelMixin, serializers.ModelSeri
         return state['closed'] if state else services.deadline_passed(obj)
 
     class Meta:
+        list_serializer_class = QuizRowsSerializer
         model = Quiz
         fields = [
             'id', 'course', 'subject', 'subject_label', 'lesson', 'status', 'topic', 'title', 'description',

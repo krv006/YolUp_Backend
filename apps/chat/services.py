@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timezone as dt_timezone
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.files.storage import default_storage
 from django.db import IntegrityError, transaction
 from django.db.models import Max, Q
 from django.utils import timezone
@@ -258,6 +259,7 @@ def send_message(*, user: User, room_id, text='', **kwargs) -> Message:
     return send_message_ex(user=user, room_id=room_id, text=text, **kwargs)[0]
 
 
+@transaction.atomic  # chaqiruvchi xatoni yutadi: savepoint bo'lmasa Postgres'da uning butun tranzaksiyasi buzilardi
 def _create_assignment_card(assignment, sender: User | None = None) -> Message:
     room = ensure_course_room(assignment.course)
     message = Message.objects.create(
@@ -696,6 +698,25 @@ def delete_messages(*, user: User, ids: list, scope: str) -> int:
 
 
 @transaction.atomic
+def room_file_names(room) -> set:
+    """Xona xabarlariga biriktirilgan hamma fayl nomi (xonani o'chirishdan OLDIN olinadi)."""
+    names = set(Message._base_manager.filter(room=room).exclude(file='').values_list('file', flat=True))
+    names.update(MessageAttachment._base_manager.filter(message__room=room).values_list('file', flat=True))
+    return {name for name in names if name}
+
+
+def delete_unused_files(names: set) -> None:
+    """Uzatilgan xabar asl faylning O'ZINI ishlatadi: boshqa yozuv ko'rsatib turgan fayl diskda qoladi. Fayl commit'dan
+    keyin o'chadi — tranzaksiya bekor bo'lsa hech narsa yo'qolmaydi."""
+    if not names:
+        return
+    used = set(Message._base_manager.filter(file__in=names).values_list('file', flat=True))
+    used.update(MessageAttachment._base_manager.filter(file__in=names).values_list('file', flat=True))
+    for name in names - used:
+        transaction.on_commit(lambda n=name: default_storage.delete(n), robust=True)
+
+
+@transaction.atomic  # bitta xabar rad etilsa (yoki xato chiqsa) oldingilari ham uzatilmay qoladi
 def forward_messages(*, user: User, room_id, message_ids: list) -> list:
     """Xabarlarni (o'qiy oladigan chatlardan) `room_id` chatiga uzatadi — tartibi asl vaqt bo'yicha. Asl manba
     (xabar, muallif, chat) zanjir bo'ylab saqlanadi."""

@@ -52,3 +52,7 @@ class SchedulerTests(SimpleTestCase):
     def test_unknown_job_is_rejected(self):
         with self.assertRaises(CommandError):
             run_scheduler.select_jobs(only=['nope'])
+
+    def test_expired_login_tokens_are_flushed(self):
+        """`token_blacklist` jadvallari har yangilashda o'sadi: eskirganlari kuniga bir marta tozalanadi."""
+        self.assertIn('flushexpiredtokens', [command for _name, command, _args, _period in run_scheduler.JOBS])

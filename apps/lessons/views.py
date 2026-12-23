@@ -393,6 +393,7 @@ class LessonViewSet(viewsets.ModelViewSet):
                 qs = selectors.with_student_marks(qs, self.request.user)
         return qs
 
+    @transaction.atomic  # seriya va unga biriktirilgan test birga saqlanadi
     def perform_create(self, serializer):
         data = dict(serializer.validated_data)
         course = data.pop('course')

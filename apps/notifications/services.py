@@ -16,6 +16,7 @@ from apps.core import audit, background
 
 from . import realtime
 from .models import Notification, NotificationRecipient, PushDevice, PushSubscription
+from .push_safety import NoRedirectSession, is_public_endpoint
 
 logger = logging.getLogger('apps')
 _firebase_app = None
@@ -314,6 +315,7 @@ def send_web_push(notification: Notification, recipients: list[User], title: str
     subs = PushSubscription.objects.filter(user_id__in=user_ids)
     if not subs:
         return
+    session = NoRedirectSession()
     payload = json.dumps({
         'title': title,
         'body': strip_html(notification.description)[:200],  # OS bannerida HTML teglar ko'rinmasin (mobil push bilan bir xil)
@@ -322,6 +324,11 @@ def send_web_push(notification: Notification, recipients: list[User], title: str
         'link_id': notification.link_id,
     })
     for sub in subs:
+        if not is_public_endpoint(sub.endpoint, resolve=True):
+            logger.warning('web push: ochiq bo\'lmagan manzil o\'tkazib yuborildi (user %s)', sub.user_id)
+            if not is_public_endpoint(sub.endpoint):  # manzilning o'zi yaroqsiz — qayta urinishdan foyda yo'q
+                sub.delete()
+            continue
         try:
             webpush(
                 subscription_info={
@@ -332,6 +339,7 @@ def send_web_push(notification: Notification, recipients: list[User], title: str
                 vapid_private_key=settings.VAPID_PRIVATE_KEY,
                 vapid_claims={'sub': settings.VAPID_CLAIM_EMAIL},
                 timeout=WEBPUSH_TIMEOUT,  # busiz javob bermagan push serveri fon oqimini cheksiz band qiladi
+                requests_session=session,
             )
         except WebPushException as exc:
             status_code = getattr(exc.response, 'status_code', None)

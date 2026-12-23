@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -85,3 +87,11 @@ class SearchTests(TestCase):
         page3 = self.search(q='present dars', type='lessons', page_size=10, page=3)
         self.assertEqual(len(page3['results']), 5)
         self.assertIsNone(page3['next'])
+
+    def test_null_byte_never_reaches_the_database_query(self):
+        """NUL belgisi PostgreSQL'da 500 beradi (sqlite'da sezilmaydi), shuning uchun so'rovga bormasligi shart."""
+        client = APIClient()
+        client.force_authenticate(self.teacher)
+        with mock.patch('apps.search.views._page', return_value=([], 0)) as page:
+            self.assertEqual(client.get('/api/v1/search/?q=Al%00ge&type=groups').status_code, 200)
+        self.assertEqual(page.call_args.args[1], 'Alge')

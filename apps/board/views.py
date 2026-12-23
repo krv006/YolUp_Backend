@@ -159,6 +159,7 @@ class SolveView(APIView):
     """Photomath uslubi: formula matnini yechish (SymPy)."""
 
     permission_classes = [RequirePerm('room.token')]
+    throttle_scope = 'solve'  # SymPy protsessorni band qiladi: foydalanuvchi boshiga chegara
 
     def post(self, request, lesson_id):
         result = services.solve_formula(

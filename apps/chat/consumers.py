@@ -35,6 +35,9 @@ import time
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from django.conf import settings
+from django.core.cache import cache
+from django.utils.translation import gettext as _
 
 from .presence import PresenceMixin
 from .ws_auth import ResilientJsonMixin, SessionBoundMixin
@@ -129,8 +132,12 @@ class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJs
             return
 
         if kind == 'message':
-            text = (content.get('text') or '').strip()
+            text = content.get('text')
+            text = text.strip() if isinstance(text, str) else ''
             if not text:
+                return
+            if not await self._within_message_rate(user):
+                await self.send_json({'type': 'error', 'detail': str(_("Xabarlar juda tez yuborilyapti. Biroz kutib qayta urinib ko'ring."))})
                 return
             # services.send_message o'zi broadcast qiladi (realtime.py) —
             # shuning uchun bu yerda qayta yuborilmaydi
@@ -197,6 +204,17 @@ class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJs
         """Xona butunlay o'chirildi (kurs, klub yoki kanal) — hamma ulanish yopiladi."""
         await self.send_json({'type': 'removed', 'reason': 'room_deleted', 'room': event['room']})
         await self.close(code=4403)
+
+    async def _within_message_rate(self, user) -> bool:
+        """REST'dagi so'rov chegarasining WebSocket'dagi ko'rinishi: daqiqasiga bitta foydalanuvchidan cheklangan xabar."""
+        key = f'chat-ws-rate:{user.id}'
+        await cache.aadd(key, 0, 60)
+        try:
+            sent = await cache.aincr(key)
+        except ValueError:  # ikki qadam orasida muddati tugadi
+            await cache.aset(key, 1, 60)
+            sent = 1
+        return sent <= settings.CHAT_WS_MESSAGES_PER_MINUTE
 
     # ── sync DB yordamchilari ──
     async def _may_type(self, user) -> bool:

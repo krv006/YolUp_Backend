@@ -177,7 +177,7 @@ def course_folders(user: User) -> list:
     ids = [c.id for c in courses]
     lessons = (
         Lesson.objects.filter(course_id__in=ids, is_deleted=False).exclude(status=Lesson.Status.CANCELLED)
-        .annotate(has_recording=_recording_exists(OuterRef('pk'), sees_all), has_board=_board_exists(OuterRef('pk')))
+        .annotate(has_recording=_recording_exists(OuterRef('pk'), sees_all), has_board=_board_exists(OuterRef('pk'), user, sees_all))
     )
 
     def per_course(flag: str) -> dict:
@@ -261,10 +261,34 @@ def channel_files(*, user: User, room_id, kind=None, search=None) -> tuple:
     return room, rows
 
 
-def _board_exists(lesson_ref):
+BOARD_OPEN_STATUSES = (Lesson.Status.LIVE, Lesson.Status.FINISHED)
+
+
+def _owns(user: User, course: Course) -> bool:
+    return course.teacher_id == user.id or user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN) or user.is_superuser
+
+
+def _board_open(user: User, lesson: Lesson) -> bool:
+    """O'quvchi va ota-ona doskani faqat jonli yoki tugagan darsda ko'radi, jonli darsdan chetlatilgan o'quvchi dars
+    tugaguncha ko'rmaydi (`board/services.can_view` bilan bir xil qoida: materiallar boshqa eshik bo'lib qolmasin)."""
+    from apps.lessons.models import LessonBan
+
+    if _owns(user, lesson.course):
+        return True
+    if lesson.status == Lesson.Status.LIVE:
+        return not LessonBan.objects.filter(lesson=lesson, student=user).exists()
+    return lesson.status in BOARD_OPEN_STATUSES
+
+
+def _board_exists(lesson_ref, user: User, is_owner: bool):
     from apps.board.models import BoardSheet
 
-    return Exists(BoardSheet.objects.filter(lesson=lesson_ref).exclude(strokes=[]))
+    sheets = BoardSheet.objects.filter(lesson=lesson_ref).exclude(strokes=[])
+    if not is_owner:  # `_board_open` ning so'rovdagi ko'rinishi: ro'yxat va sanoq ham yopiq doskani ko'rsatmaydi
+        sheets = sheets.filter(lesson__status__in=BOARD_OPEN_STATUSES).exclude(
+            lesson__status=Lesson.Status.LIVE, lesson__bans__student=user,
+        )
+    return Exists(sheets)
 
 
 def _recording_exists(lesson_ref, viewer_is_teacher: bool):
@@ -284,12 +308,12 @@ def lesson_folders(*, user: User, course_id, month: str | None = None) -> dict:
     course = get_course(course_id)
     if not can_view(user, course):
         raise PermissionDenied(_("Bu guruh materiallarini ko'rish huquqingiz yo'q."))
-    is_owner = course.teacher_id == user.id or user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN) or user.is_superuser
+    is_owner = _owns(user, course)
     lessons = (
         Lesson.objects.filter(course=course, is_deleted=False).exclude(status=Lesson.Status.CANCELLED)
         .annotate(
             file_count=Count('materials', distinct=True),
-            has_recording=_recording_exists(OuterRef('pk'), is_owner), has_board=_board_exists(OuterRef('pk')),
+            has_recording=_recording_exists(OuterRef('pk'), is_owner), has_board=_board_exists(OuterRef('pk'), user, is_owner),
         )
         .order_by('starts_at')  # kurs boshidan oxirigacha: oylar ham, darslar ham (2026-12-22)
     )
@@ -348,7 +372,7 @@ def lesson_folder(*, user: User, lesson_id) -> dict:
     from apps.board.models import BoardSheet
     from apps.lessons.models import LessonRecording
 
-    is_owner = lesson.course.teacher_id == user.id or user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN) or user.is_superuser
+    is_owner = _owns(user, lesson.course)
     from apps.lessons import transcode
 
     recording = LessonRecording.objects.filter(lesson=lesson).first()
@@ -360,7 +384,7 @@ def lesson_folder(*, user: User, lesson_id) -> dict:
         recording.status != LessonRecording.Status.COMPLETED or transcode.is_converting(recording)
     ):
         recording = None
-    has_board = BoardSheet.objects.filter(lesson=lesson).exclude(strokes=[]).exists()
+    has_board = BoardSheet.objects.filter(lesson=lesson).exclude(strokes=[]).exists() and _board_open(user, lesson)
     files = list(Material.objects.filter(lesson=lesson).select_related('course', 'uploaded_by'))
     return {
         'lesson': {
@@ -382,5 +406,12 @@ def board_pdf_for(*, user: User, lesson_id):
     """Doska PDF'i Materiallar orqali (ota-onada `room.token` ruxsati yo'q, shuning uchun alohida yo'l)."""
     from apps.board import services as board_services
 
-    lesson = lesson_folder(user=user, lesson_id=lesson_id)['lesson']  # ruxsatni tekshiradi
-    return board_services.fresh_pdf(Lesson.objects.get(pk=lesson['id']))
+    folder = lesson_folder(user=user, lesson_id=lesson_id)  # guruh ruxsatini tekshiradi
+    lesson = Lesson.objects.select_related('course').get(pk=folder['lesson']['id'])
+    if not _board_open(user, lesson):
+        if lesson.status == Lesson.Status.SCHEDULED:
+            raise PermissionDenied(_('Dars hali boshlanmagan.'))
+        if lesson.status == Lesson.Status.CANCELLED:
+            raise PermissionDenied(_('Dars bekor qilingan.'))
+        raise PermissionDenied(_("Ruxsat yo'q."))
+    return board_services.fresh_pdf(lesson)

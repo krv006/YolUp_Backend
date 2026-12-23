@@ -154,9 +154,13 @@ REST_FRAMEWORK = {
         'login': os.getenv('THROTTLE_LOGIN', '300/min'),
         'client_health': os.getenv('THROTTLE_CLIENT_HEALTH', '12/min'),  # mijoz salomatlik hisoboti (darsda ~har 30 s)
         'lookup': os.getenv('THROTTLE_LOOKUP', '120/min'),  # yozish paytidagi tekshiruvlar (login bandligi)
+        'solve': os.getenv('THROTTLE_SOLVE', '20/min'),  # formula yechuvchi (protsessor)
     },
     'EXCEPTION_HANDLER': 'apps.core.exceptions.custom_exception_handler',
 }
+
+# WebSocket orqali chat xabari DRF chegarasidan o'tmaydi: bitta foydalanuvchiga daqiqasiga shuncha xabar
+CHAT_WS_MESSAGES_PER_MINUTE = int(os.getenv('CHAT_WS_MESSAGES_PER_MINUTE', '120'))
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),

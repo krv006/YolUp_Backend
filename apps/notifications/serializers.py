@@ -1,8 +1,10 @@
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from apps.accounts.serializers import ContactUserSerializer, UserSerializer
 
 from .models import Notification, NotificationRecipient, PushDevice
+from .push_safety import is_public_endpoint
 
 
 CATEGORIES = (
@@ -167,6 +169,11 @@ class PushSubscribeSerializer(serializers.Serializer):
 
     endpoint = serializers.URLField(max_length=500)
     keys = serializers.DictField(child=serializers.CharField())
+
+    def validate_endpoint(self, value):
+        if not is_public_endpoint(value):  # server shu manzilga o'zi so'rov yuboradi
+            raise serializers.ValidationError(_("Push manzili noto'g'ri."))
+        return value
 
     def validate_keys(self, value):
         missing = {'p256dh', 'auth'} - set(value)
