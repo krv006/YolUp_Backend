@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.db.models import OuterRef
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -264,7 +265,7 @@ class LessonSerializer(serializers.ModelSerializer):
         value = getattr(obj, 'card_students', None)
         if value is None:
             value = Enrollment.objects.filter(course_id=obj.course_id, status=Enrollment.Status.APPROVED).filter(
-                selectors.joined_by(obj.began_at),
+                selectors.counts_for(obj.began_at, lesson=obj, student=OuterRef('student_id')),
             ).count()
         return value or 0
 
@@ -297,7 +298,10 @@ class LessonSerializer(serializers.ModelSerializer):
         if obj.status != Lesson.Status.FINISHED:
             return None
         students = self._students(obj)
-        return round(self._attended(obj) * 100 / students) if students else 0
+        attended = getattr(obj, 'card_members_attended', None)  # guruhdan chiqib ketganlar foizni 100 dan oshirmasin
+        if attended is None:
+            attended = selectors.with_attended_members(Lesson.objects.filter(pk=obj.pk), 'n').values_list('n', flat=True).first()
+        return round((attended or 0) * 100 / students) if students else 0
 
     def get_joined_count(self, obj) -> int | None:
         """Jonli darsda hozir xonada turgan o'quvchilar soni (kirgan, hali chiqmagan)."""

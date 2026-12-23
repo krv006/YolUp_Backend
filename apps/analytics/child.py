@@ -62,14 +62,15 @@ def _lesson_end(lesson: Lesson):
 
 
 def finished_lessons_for(student: User, start, end):
-    """O'quvchining tugagan darslari: faqat guruhga QABUL QILINGANDAN keyin o'tganlari (oldingilari "kelmadi" emas)."""
-    from django.db.models import F
+    """O'quvchining tugagan darslari: guruhga QABUL QILINGANDAN keyingilari va dars o'rtasida qabul qilinib kirgani
+    (`selectors.counts_for`; qolgan oldingi darslar "kelmadi" emas)."""
+    from django.db.models import F, OuterRef
 
-    from apps.lessons.selectors import began_at_expr, joined_by
+    from apps.lessons.selectors import began_at_expr, counts_for
 
     # Barcha shart BITTA filter() da: aks holda ko'p-qiymatli bog'lanish boshqa o'quvchilarning yozuvlariga ham mos kelib qoladi
     return Lesson.objects.annotate(_moment=began_at_expr()).filter(
-        joined_by(F('_moment'), 'course__enrollments__'),
+        counts_for(F('_moment'), lesson=OuterRef('pk'), student=student, prefix='course__enrollments__'),
         is_deleted=False, status=Lesson.Status.FINISHED, starts_at__gte=start, starts_at__lt=end,
         course__enrollments__student=student, course__enrollments__status=Enrollment.Status.APPROVED,
     ).distinct()
