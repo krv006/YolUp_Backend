@@ -1,4 +1,5 @@
-# LiveKit — MEDIA server (bitta tugun). Kalitlar LIVEKIT_KEYS env orqali beriladi (deploy/media_server/docker-compose.yml).
+# LiveKit — MEDIA server (bitta tugun).
+# Server yozuvi (Egress) yoqilganda buning o'rniga livekit.egress.yaml ishlatiladi — u yerda ham xuddi shu sozlamalar bo'lsin. Kalitlar LIVEKIT_KEYS env orqali beriladi (deploy/media_server/docker-compose.yml).
 # Signaling (7880) tashqariga ochilmaydi — Caddy (HTTPS) proxy qiladi.
 # LiveKit `network_mode: host` da ishlaydi (deploy/media_server/docker-compose.yml): signaling faqat shu mashinaning ichida (Caddy 127.0.0.1:7880 ga proksi qiladi).
 port: 7880

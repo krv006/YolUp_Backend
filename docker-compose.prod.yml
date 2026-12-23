@@ -160,6 +160,31 @@ services:
       db:
         condition: service_healthy
 
+  # Server yozuvi (LiveKit Egress, ixtiyoriy): darsni server o'zi yozadi (telefondan o'tkazilgan dars ham). Og'ir: bitta dars
+  # ~1,5–3 yadro. Yoqish: .env da COMPOSE_PROFILES=egress va RECORDING_EGRESS=1 (backend, cron'ga ham). Batafsil: deploy/media_server.
+  egress:
+    image: livekit/egress:${EGRESS_VERSION:-v1.14.1}
+    profiles: [egress]
+    restart: unless-stopped
+    cpus: ${EGRESS_CPUS:-4}
+    cpu_shares: 512
+    shm_size: 1gb
+    environment:
+      EGRESS_CONFIG_BODY: |
+        api_key: ${LIVEKIT_API_KEY:?}
+        api_secret: ${LIVEKIT_API_SECRET:?}
+        ws_url: ws://livekit:7880
+        insecure: true
+        redis:
+          address: redis:6379
+        logging:
+          level: info
+    volumes:
+      - recordings:/out
+    depends_on:
+      - redis
+      - livekit
+
   caddy:
     # Frontend alohida loyihaga ko'chirildi — Caddy endi faqat TLS + API proxy
     image: caddy:2-alpine

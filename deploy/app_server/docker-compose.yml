@@ -141,8 +141,8 @@ services:
   cron:
     <<: *backend
     # Bitta doimiy jarayon (avval har vazifa uchun sleep-tsikl: Django har safar qayta yuklanib ~0,15 yadro band bo'lardi)
-    # recover_recordings MEDIA serverda (fayllar o'sha yerda); bu yerda fayl bilan ishlamaydigan vazifalar
-    command: python manage.py run_scheduler --startup-delay 30 --skip recover_recordings
+    # recover_recordings va sync_egress MEDIA serverda (fayllar o'sha yerda); bu yerda fayl bilan ishlamaydigan vazifalar
+    command: python manage.py run_scheduler --startup-delay 30 --skip recover_recordings,sync_egress
     depends_on:
       db:
         condition: service_healthy

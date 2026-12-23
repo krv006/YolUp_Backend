@@ -305,8 +305,17 @@ RECORDINGS_LOCAL = os.getenv('RECORDINGS_LOCAL', '1') != '0'
 # Ota-ona -> o'quvchi bog'lanish so'rovi (PENDING) shuncha kundan keyin avtomatik yopiladi
 LINK_REQUEST_TTL_DAYS = int(os.getenv('LINK_REQUEST_TTL_DAYS', '7'))
 SERVER_ROLE = os.getenv('SERVER_ROLE', '')
-# Egress konteyneri fayl yozadigan yo'l (uning FS'ida) — compose'da /out
+# Egress konteyneri fayl yozadigan yo'l (uning FS'ida) — compose'da /out; `RECORDINGS_DIR` bilan bir papka
 EGRESS_OUTPUT_PREFIX = os.getenv('EGRESS_OUTPUT_PREFIX', '/out')
+# Darsni server o'zi yozadi (LiveKit Egress, apps/live/egress.py): har qanday qurilmadan o'tkazilgan dars yoziladi.
+# Standart o'chiq — yoqishdan oldin MEDIA serverda `egress` xizmati va LiveKit'ga Redis kerak (deploy/media_server).
+RECORDING_EGRESS = os.getenv('RECORDING_EGRESS', '0') == '1'
+EGRESS_LAYOUT = os.getenv('EGRESS_LAYOUT', 'speaker')  # speaker: ekran ulashilsa — u katta, bo'lmasa gapirayotgan odam
+EGRESS_WIDTH = int(os.getenv('EGRESS_WIDTH', '1280'))
+EGRESS_HEIGHT = int(os.getenv('EGRESS_HEIGHT', '720'))
+EGRESS_FRAMERATE = int(os.getenv('EGRESS_FRAMERATE', '15'))   # dars (doska/ekran) uchun yetarli, CPU va disk 2 baravar kam
+EGRESS_VIDEO_BITRATE = int(os.getenv('EGRESS_VIDEO_BITRATE', '1500'))  # kbps: ~0,7 GB/soat
+EGRESS_AUDIO_BITRATE = int(os.getenv('EGRESS_AUDIO_BITRATE', '96'))
 
 # Fokus nazorati: 1- va 2-marta oynadan chiqishda o'quvchining o'ziga ogohlantirish,
 # shu chegaradan keyin ota-onaga signal (EPAM imtihon nazorati uslubi — EduTech.docx)
