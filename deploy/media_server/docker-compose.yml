@@ -60,7 +60,8 @@ services:
         soft: 65535
         hard: 65535
     volumes:
-      - ./livekit.yaml:/etc/livekit.yaml:ro
+      # Server yozuvi (Egress) yoqilganda .env da LIVEKIT_CONFIG_FILE=livekit.egress.yaml (Redis bilan) — pastdagi `egress` bo'limiga qarang
+      - ./${LIVEKIT_CONFIG_FILE:-livekit.yaml}:/etc/livekit.yaml:ro
       # TURN/TLS sertifikati: Caddy olgan fayllar (faqat o'qish). livekit.yaml dagi `turn:` bloki shu yo'lga qaraydi.
       - caddy_data:/caddy-data:ro
 
@@ -84,7 +85,7 @@ services:
   rec-cron:
     <<: *backend
     cpu_shares: 256
-    command: python manage.py run_scheduler --startup-delay 30 --only ${REC_JOBS:-recover_recordings,prune_orphan_recordings,prune_recordings,check_disk,check_cpu_steal,watchdog}
+    command: python manage.py run_scheduler --startup-delay 30 --only ${REC_JOBS:-recover_recordings,sync_egress,prune_orphan_recordings,prune_recordings,check_disk,check_cpu_steal,watchdog}
 
   # Yozuvni MP4 (iOS uchun) ga o'tkazadi — og'ir ish: yadro soni va ustuvorligi cheklangan, bitta-bitta ishlaydi.
   transcoder:
@@ -98,6 +99,48 @@ services:
     # belgilash atomik (apps/lessons/transcode.py), shuning uchun parallel ishlar bir yozuvni ikki marta olmaydi.
     command: >
       sh -c "sleep 60 && for i in $$(seq 1 ${TRANSCODER_WORKERS:-2}); do (while true; do nice -n 15 python manage.py convert_recordings --limit 1; sleep 10; done) & sleep 7; done; wait"
+
+  # ── Server yozuvi (LiveKit Egress, ixtiyoriy; 2026-12-24) ─────────────────────────────────────────────────────────────
+  # Darsni server o'zi yozadi (telefondagi ilovadan o'tkazilgan dars ham): har jonli darsga bitta Egress — ichida brauzer
+  # (Chrome) xonani "ko'radi" va MP4 (H.264+AAC) yozadi. Og'ir: bitta dars ~1,5–3 yadro (720p 15 kadr, sozlamalar .env da).
+  # Yoqish (.env):  COMPOSE_PROFILES=egress   LIVEKIT_CONFIG_FILE=livekit.egress.yaml   RECORDING_EGRESS=1
+  # (RECORDING_EGRESS=1 ni APP serverdagi .env ga ham yozing — o'qituvchi kirganda yozuvni darhol boshlash uchun.)
+  # So'ng: docker compose up -d (LiveKit qayta ishga tushadi — jonli dars yo'q paytda qiling).
+  # O'chirish: uchala qatorni olib tashlab yana `docker compose up -d`; brauzer yozuvi avvalgidek ishlayveradi.
+  lk-redis:
+    # Faqat LiveKit va Egress o'rtasidagi navbat uchun (APP serverdagi Redis'ga bog'lanmaymiz: u o'chsa jonli dars to'xtamasin)
+    image: redis:7-alpine
+    profiles: [egress]
+    restart: unless-stopped
+    network_mode: host
+    command: redis-server --bind 127.0.0.1 --port 6380 --save "" --appendonly no --maxmemory 64mb
+
+  egress:
+    image: livekit/egress:${EGRESS_VERSION:-v1.14.1}
+    profiles: [egress]
+    restart: unless-stopped
+    network_mode: host
+    cpus: ${EGRESS_CPUS:-6}       # hammasi birga shundan oshmaydi (bir vaqtda ~2–4 dars yoziladi)
+    cpu_shares: 512               # jonli darsdan (4096) past, MP4 o'tkazishdan (256) yuqori
+    shm_size: 1gb                 # Chrome uchun
+    depends_on:
+      - lk-redis
+      - livekit
+    environment:
+      EGRESS_CONFIG_BODY: |
+        api_key: ${LIVEKIT_API_KEY:?}
+        api_secret: ${LIVEKIT_API_SECRET:?}
+        ws_url: ws://127.0.0.1:7880
+        insecure: true
+        redis:
+          address: 127.0.0.1:6380
+        logging:
+          level: info
+        cpu_cost:
+          room_composite_cpu_cost: ${EGRESS_ROOM_CPU_COST:-2.0}
+    volumes:
+      # Fayllar `rec` bilan bir volume'da: /out/egress/<xona>-<vaqt>.mp4 (Django'da RECORDINGS_DIR/egress/)
+      - recordings:/out
 
   caddy:
     image: caddy:2-alpine

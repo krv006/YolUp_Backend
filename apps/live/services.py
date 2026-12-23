@@ -205,6 +205,11 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
         # o'qituvchi CHINDAN uzoq vaqt (75+ daqiqa) qaytmasa ishga tushadi.
         lesson.live_started_at = timezone.now()
         lesson.save(update_fields=['live_started_at'])
+    if is_teacher:
+        from . import egress
+        if egress.enabled():  # server yozuvi: xona ochilgach Egress boshlanadi (fonda, kirish kutmaydi)
+            from apps.core import background
+            transaction.on_commit(lambda: background.run(egress.ensure_started_soon, lesson.id), robust=True)
     if user.role == User.Role.STUDENT:
         lesson_services.mark_joined(lesson=lesson, student=user)
         _end_screen_access(lesson.id, 'rejoined', user.id)  # yangi tokenda ekran ruxsati yo'q — eski seans osilib qolmasin
@@ -1594,6 +1599,9 @@ def maybe_start_merge(lesson_id) -> None:
         return
     if not (recording.video_file_name and recording.audio_file_name):
         return
+    from . import egress
+    if egress.waiting(recording):
+        return  # server yozuvi (Egress) yakunlanishi kutilmoqda — brauzer bo'laklari faqat u fayl bermasa ishlatiladi
     updated = LessonRecording.objects.filter(
         pk=recording.pk, status=LessonRecording.Status.RECORDING,
     ).update(status=LessonRecording.Status.MERGING, updated_at=timezone.now())  # `MERGE_STUCK_AFTER` shu paytdan sanaladi
@@ -1644,9 +1652,12 @@ def recover_recordings(*, now=None, limit: int = 3) -> dict:
     )
     # Queryni kesmaymiz: fayli yo'q yozuvlar o'zgarmaydi va eng eski bo'lib qolaveradi — kesilgan ro'yxatni to'ldirib,
     # yangiroq tiklanadigan yozuvlarga navbat bermas edi. Cheklov faqat bajarilgan ishga (pastdagi `limit`)
+    from . import egress
     for recording in candidates:
         if sum(report[k] for k in ('merged', 'single', 'repaired')) >= limit:
             break
+        if egress.waiting(recording):
+            continue  # server yozuvi (Egress) yakunlanishini `sync_egress` kutyapti
         root = settings.RECORDINGS_DIR
         video = root / recording.video_file_name if recording.video_file_name else None
         audio = root / recording.audio_file_name if recording.audio_file_name else None
@@ -1711,6 +1722,9 @@ def finalize_single_side(lesson_id) -> None:
 
     recording = LessonRecording.objects.filter(lesson_id=lesson_id).first()
     if recording is None:
+        return
+    from . import egress
+    if egress.waiting(recording):
         return
     if recording.video_file_name and not recording.audio_file_name:
         source, label, kind, sessions = recording.video_file_name, "video-only (audio yo'q)", 'video', recording.video_sessions

@@ -26,6 +26,7 @@ logger = logging.getLogger('apps')
 JOBS = [
     ('auto_finish_expired_lessons', 'auto_finish_expired_lessons', (), 300),
     ('recover_recordings', 'recover_recordings', (), 300),
+    ('sync_egress', 'sync_egress', (), 30),  # server yozuvi (RECORDING_EGRESS=1): jonli darsda boshlaydi, tugaganida yakunlaydi
     ('send_deadline_reminders', 'send_deadline_reminders', (), 300),
     ('notify_opened_quizzes', 'notify_opened_quizzes', (), 60),  # ochilish vaqti kelgan test haqida guruhga xabar
     ('close_stale_voice_rooms', 'close_stale_voice_rooms', (), 300),

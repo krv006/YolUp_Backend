@@ -1043,6 +1043,10 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
                 from apps.live import services as live_services
                 # brauzer yozuvni dars tugashidan OLDIN yakunlagan bo'lishi mumkin — o'shanda birlashtirish shu yerda boshlanadi
                 transaction.on_commit(lambda: live_services.maybe_start_merge(lesson.id), robust=True)
+        from apps.live import egress
+        if egress.enabled():  # server yozuvi to'xtatiladi (fayl yopiladi); ulash va e'lonni `sync_egress` bajaradi
+            from apps.core import background
+            transaction.on_commit(lambda: background.run(egress.stop, lesson.room_name), robust=True)
     except Exception:  # noqa: BLE001
         import logging
         logging.getLogger('apps').exception('recording finalize failed')
@@ -1583,6 +1587,11 @@ def remove_recording_files(recording) -> None:
             (settings.RECORDINGS_DIR / name).unlink(missing_ok=True)
 
 
+def _egress_waiting(recording) -> bool:
+    from apps.live import egress
+    return egress.waiting(recording)
+
+
 def _one_side_stale(recording, *, wait=timedelta(minutes=2)) -> bool:
     """Video YOKI audiodan bittasi tayyor, ikkinchisi belgilangan vaqtdan
     beri kelmagan bo'lsa — True (finalize_single_side chaqirilishi kerak).
@@ -1749,7 +1758,7 @@ def recording_info(*, user: User, lesson: Lesson) -> dict:
         recording.save(update_fields=['status', 'updated_at'])
     elif (
         in_progress and lesson.status == Lesson.Status.FINISHED and not file_ready
-        and _one_side_stale(recording)
+        and _one_side_stale(recording) and not _egress_waiting(recording)
     ):
         # Video YOKI audiodan faqat bittasi keldi, ikkinchisi 2 daqiqadan
         # beri kelmadi (masalan o'qituvchi brauzeri yopilib qoldi) —
@@ -1759,7 +1768,7 @@ def recording_info(*, user: User, lesson: Lesson) -> dict:
         recording.refresh_from_db()
         path = _recording_path(recording) if recording.file_name else None
         file_ready = bool(path and path.exists() and path.stat().st_size > 0)
-    elif in_progress and lesson.status == Lesson.Status.FINISHED and not file_ready:
+    elif in_progress and lesson.status == Lesson.Status.FINISHED and not file_ready and not _egress_waiting(recording):
         # Dars tugagan, video ham hali boshlanmagan/tayyor emas — yozuv
         # chiqmagan (masalan, xonada media bo'lmagan). Abadiy "yozilmoqda"
         # qolib ketmasin — halol failed holatiga o'tkazamiz.

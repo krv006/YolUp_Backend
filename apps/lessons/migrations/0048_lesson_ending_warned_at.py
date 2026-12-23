@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('lessons', '0046_focus_alert_notified_parents'),
+        ('lessons', '0047_recording_egress_parts'),
     ]
 
     operations = [

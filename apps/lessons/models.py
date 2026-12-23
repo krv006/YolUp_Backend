@@ -348,6 +348,11 @@ class LessonRecording(TimeStampedUUIDModel):
     # O'qituvchi dars tugatishda beradigan nom — chatga shu nom bilan tushadi
     title = CharField(max_length=200, blank=True)
     egress_id = CharField(max_length=64, blank=True)
+    # Server tomonda yozish (LiveKit Egress, `apps/live/egress.py`, 2026-12-24): har boshlangan qism
+    # `{"id", "file", "started_at"}`. Xona qayta ochilsa yangi qism qo'shiladi; dars tugagach qismlar bitta `file_name` ga ulanadi.
+    # NULL ruxsat — eski kod (yangilanish paytida ikkinchi server) yozuv yaratganda ustun bo'sh qoladi.
+    egress_files = JSONField(default=list, blank=True, null=True)
+    egress_done_at = DateTimeField(null=True, blank=True)  # Egress qismlari yakunlandi (fayl bilan yoki faylsiz)
     # Yakuniy (video+audio birlashtirilgan) fayl — faqat merge tugagach to'ladi
     file_name = CharField(max_length=255, blank=True)
     # iOS/Safari ochadigan nusxa (H.264 + AAC: MP4, faqat audio bo'lsa M4A). Asl WebM saqlanadi; nusxa fonda
