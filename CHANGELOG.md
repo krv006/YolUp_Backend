@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-23 | Dars o'rtasida qo'shilib darsga kirgan o'quvchi davomatda sanaladi; `attendance_rate` 100 dan oshmaydi | main | [ochish](changelog/2026-12-23-dars-ortasida-qoshilgan-oquvchi.md) |
 | 2026-12-23 | Yana bir nechta matn chegarasi (buzuvchi), yarim emoji, eksport, qisqa telefon | main | [ochish](changelog/2026-12-23-matn-chegaralari-va-belgilar.md) |
 | 2026-12-23 | Yozuv holati, kirish tarixi, takroriy xabarlar; mobil ilova sinovidan topilganlar | main | [ochish](changelog/2026-12-23-yozuv-seans-va-xabarlar.md) |
 | 2026-12-22 | Kanalda izoh yozish olib tashlandi (buzuvchi) | main | [ochish](changelog/2026-12-22-kanal-izohlari-olib-tashlandi.md) |

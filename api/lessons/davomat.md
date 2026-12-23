@@ -6,6 +6,8 @@ Davomat yozuvlari, o'qituvchi izohi va guruh bo'yicha xulosa.
 
 O'quvchi faqat guruhga **qabul qilingandan keyin** o'tgan darslar bo'yicha hisoblanadi. Qabul qilinishidan oldingi darslar uning "kelmadi"siga yozilmaydi.
 
+Dars ketayotganda qabul qilingan o'quvchi darsga **kirgan bo'lsa**, shu dars unga "keldi" bo'lib sanaladi; kirmagan bo'lsa dars unga umuman sanalmaydi (2026-12-23).
+
 - `GET /courses/<id>/attendance/summary/`: har o'quvchining `attendance_percent` maxraji shu o'quvchiga tegishli darslar soni; umumiy `attendance_percent` ham shundan hisoblanadi. `lesson_count` guruhdagi barcha tugagan darslar sonini ko'rsatishda davom etadi.
 - Dars kartasidagi o'quvchilar soni va davomat foizi ham shu qoida bilan: dars paytida guruhda bo'lmagan o'quvchi sanalmaydi.
 - Guruhdan chiqib **qayta qo'shilgan** o'quvchi: asl birinchi qo'shilgan sana saqlanadi, shuning uchun oldingi darslari davomat tarixida qoladi. Chiqib ketgan davridagi (oxirgi yo'qlik oralig'i) darslar unga taalluqli emas va "kelmadi" bo'lmaydi. Bir necha marta chiqib qaytgan bo'lsa faqat OXIRGI yo'qlik oralig'i hisobga olinadi.
