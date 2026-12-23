@@ -16,6 +16,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from apps.accounts.models import User
 from apps.core import audit
 from apps.core.limits import limited_text
+from apps.lessons.models import Enrollment
 from apps.quizzes import ai_usage, grading, ielts_writing, llm
 from apps.quizzes.models import Question, Quiz
 
@@ -479,9 +480,18 @@ def finish_attempt(*, student: User, exam: Exam, now=None) -> ExamAttempt:
 # Natijalar
 # ---------------------------------------------------------------------------
 def _section_inputs(exam: Exam, attempt_ids: list) -> dict:
-    """{attempt_id: [scoring bo'limlari]} — bir nechta so'rov bilan hammasi uchun."""
-    sections = [s for s in exam.sections.all() if s.kind != Kind.BREAK]
-    quiz_ids = [s.quiz_id for s in sections if s.quiz_id]
+    """{attempt_id: [scoring bo'limlari]} — bir imtihonning urinishlari."""
+    return _inputs_for([(attempt_id, exam) for attempt_id in attempt_ids])
+
+
+def _inputs_for(pairs: list) -> dict:
+    """`[(urinish_id, imtihon)]` -> {urinish_id: [scoring bo'limlari]} — turli imtihonlarda ham so'rovlar soni bir xil."""
+    sections = {}
+    for _attempt_id, exam in pairs:
+        if exam.pk not in sections:
+            sections[exam.pk] = [s for s in exam.sections.all() if s.kind != Kind.BREAK]
+    attempt_ids = [attempt_id for attempt_id, _exam in pairs]
+    quiz_ids = [s.quiz_id for rows in sections.values() for s in rows if s.quiz_id]
     maximum = {
         row['quiz_id']: row['total']
         for row in Question.objects.filter(quiz_id__in=quiz_ids).exclude(type=Question.Type.ESSAY)
@@ -494,10 +504,10 @@ def _section_inputs(exam: Exam, attempt_ids: list) -> dict:
     }
     manual = dict(ExamAttempt.objects.filter(pk__in=attempt_ids).values_list('pk', 'manual_scores'))
     result = {}
-    for attempt_id in attempt_ids:
+    for attempt_id, exam in pairs:
         scores = manual.get(attempt_id) or {}
         rows = []
-        for section in sections:
+        for section in sections[exam.pk]:
             offline = section.kind == Kind.OFFLINE
             rows.append({
                 'key': section.key, 'title': section.title, 'group': section.group,
@@ -633,32 +643,59 @@ def group_average(exam: Exam, now=None):
     return round(sum(percents) / len(percents), 1) if percents else None
 
 
-def child_result(exam: Exam, parent: User, student: User):
-    """Ota-ona ro'yxati uchun farzandning natijasi: `{participated, score, max, band, label, teacher_comment}`; imtihon
-    tugamagan/natija yashirin bo'lsa `None`. `band` — faqat IELTS (umumiy band), boshqa dvigatellarda `None`."""
-    for item in list_results(user=parent, exam=exam, with_average=False)['results']:  # ro'yxat kartasi: guruh o'rtachasi kerak emas
-        if item['student']['id'] != student.id:
+def own_totals(attempts: list, now=None) -> dict:
+    """{urinish_id: total} — o'quvchiga (va ota-onasiga) ko'rinadigan natijalar, hamma imtihon uchun birdan. Qoida
+    `list_results` bilan bir xil: imtihon tugagan yoki o'quvchi o'zi yakunlagan. `attempts` — `exam` va `exam.sections`
+    oldindan yuklangan."""
+    now = now or timezone.now()
+    shown = [a for a in attempts if results_visible(a.exam, a, now)]
+    inputs = _inputs_for([(a.pk, a.exam) for a in shown])
+    return {a.pk: scoring_engines.compute(a.exam.scoring, inputs[a.pk]).get('total') for a in shown}
+
+
+def _attempts_by_exam(student: User, exams: list) -> dict:
+    rows = ExamAttempt.objects.filter(student=student, exam__in=exams).select_related('exam').prefetch_related('exam__sections')
+    return {attempt.exam_id: attempt for attempt in rows}
+
+
+def child_results(student: User, exams: list) -> dict:
+    """Ota-ona ro'yxati uchun: {imtihon_id: `{participated, score, max, band, label, teacher_comment}`}; natija yashirin
+    yoki farzand guruhda bo'lmasa `None`. `band` — faqat IELTS (umumiy band), boshqa dvigatellarda `None`."""
+    if not exams:
+        return {}
+    member_of = set(Enrollment.objects.filter(
+        student=student, status=Enrollment.Status.APPROVED, course_id__in=[e.course_id for e in exams],
+    ).values_list('course_id', flat=True))
+    attempts = _attempts_by_exam(student, exams)
+    now = timezone.now()
+    totals = own_totals(list(attempts.values()), now)
+    results = {}
+    for exam in exams:
+        attempt = attempts.get(exam.pk)
+        if exam.course_id not in member_of or not results_visible(exam, attempt, now):
+            results[exam.pk] = None
             continue
-        if item.get('hidden'):
-            return None
-        if not item.get('participated') or not item.get('total'):
-            return {'participated': bool(item.get('participated')), 'score': None, 'max': None, 'band': None, 'label': None,
-                    'teacher_comment': item.get('teacher_comment') or ''}
-        total = item['total']
-        return {
-            'participated': True, 'score': total.get('score'), 'max': total.get('max'),
-            'band': total.get('score') if (exam.scoring.get('type') == 'ielts') else None,
-            'label': total.get('label'), 'teacher_comment': item.get('teacher_comment') or '',
+        total = totals.get(attempt.pk) if attempt else None
+        results[exam.pk] = {
+            'participated': attempt is not None,
+            'score': total.get('score') if total else None, 'max': total.get('max') if total else None,
+            'band': total.get('score') if total and exam.scoring.get('type') == 'ielts' else None,
+            'label': total.get('label') if total else None,
+            'teacher_comment': (attempt.teacher_comment or '') if attempt else '',
         }
-    return None
+    return results
 
 
-def my_total(exam: Exam, user: User):
-    """O'quvchining o'z natijasi ro'yxat kartasi uchun: `{score, max, label}` yoki None (yashirin/qatnashmagan)."""
-    for item in list_results(user=user, exam=exam, with_average=False)['results']:
-        if item.get('participated') and not item.get('hidden') and item.get('total'):
-            return {key: item['total'].get(key) for key in ('score', 'max', 'label')}
-    return None
+def my_totals(student: User, exams: list) -> dict:
+    """{imtihon_id: `{score, max, label}`} — o'quvchining ro'yxat kartalari; yashirin va qatnashilmagan imtihon kirmaydi."""
+    if not exams:
+        return {}
+    attempts = _attempts_by_exam(student, exams)
+    totals = own_totals(list(attempts.values()))
+    return {
+        exam_id: {key: totals[attempt.pk].get(key) for key in ('score', 'max', 'label')}
+        for exam_id, attempt in attempts.items() if totals.get(attempt.pk)
+    }
 
 
 SHARE_LIMIT = 3900

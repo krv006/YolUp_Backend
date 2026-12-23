@@ -14,7 +14,7 @@ Davomat/faollik bilan bog'liq maydonlar `analytics` roziligi o'chiq bo'lsa yopil
 import math
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Value
 from django.utils import timezone
 
 from apps.accounts import consent
@@ -79,30 +79,60 @@ def finished_lessons_for(student: User, start, end):
 _finished_lessons = finished_lessons_for
 
 
+def _ids_per_student(students: list, queryset_for) -> dict:
+    """`{o'quvchi_id: [id]}` — har o'quvchiga yozilgan so'rovlar BITTA `UNION ALL` bo'lib ketadi: bitta o'quvchining qoidasi
+    (`queryset_for`) qayta yozilmaydi, so'rovlar soni o'quvchilar soni bilan o'smaydi."""
+    found = {student.pk: [] for student in students}
+    if not students:
+        return found
+    first, *rest = [
+        queryset_for(student).order_by().annotate(_who=Value(index, output_field=IntegerField())).values_list('_who', 'id')
+        for index, student in enumerate(students)
+    ]
+    for index, pk in (first.union(*rest, all=True) if rest else first):
+        found[students[index].pk].append(pk)
+    return found
+
+
+def attendance_many(students: list, start, end) -> dict:
+    """`{o'quvchi_id: {attended, total, percent}}`."""
+    lessons = _ids_per_student(students, lambda student: _finished_lessons(student, start, end))
+    everything = {pk for ids in lessons.values() for pk in ids}
+    joined = set(
+        Attendance.objects.filter(student__in=students, lesson_id__in=everything, joined_at__isnull=False)
+        .values_list('student_id', 'lesson_id')
+    ) if everything else set()
+    result = {}
+    for student_id, ids in lessons.items():
+        attended = sum(1 for pk in ids if (student_id, pk) in joined)
+        result[student_id] = {'attended': attended, 'total': len(ids), 'percent': round(attended * 100 / len(ids)) if ids else None}
+    return result
+
+
 def attendance_in(student: User, start, end) -> dict:
-    lessons = list(_finished_lessons(student, start, end).values_list('id', flat=True))
-    attended = (
-        Attendance.objects.filter(student=student, lesson_id__in=lessons, joined_at__isnull=False).values('lesson_id').distinct().count()
-        if lessons else 0
-    )
-    return {'attended': attended, 'total': len(lessons), 'percent': round(attended * 100 / len(lessons)) if lessons else None}
+    return attendance_many([student], start, end)[student.pk]
 
 
-def _latest_done_scores(student: User, course_id=None) -> list:
-    """[(vaqt, ball_10lik, assignment_id, course_id)] — har vazifaning ENG SO'NGGI tasdiqlangan topshirig'i."""
-    qs = Submission.objects.filter(student=student).order_by('assignment_id', '-created_at').values(
-        'assignment_id', 'assignment__course_id', 'status', 'overall_score', 'reviewed_at', 'checked_at', 'created_at',
+def _latest_done_scores_many(students: list, course_id=None) -> dict:
+    """`{o'quvchi_id: [(vaqt, ball_10lik, assignment_id, course_id)]}` — har vazifaning ENG SO'NGGI tasdiqlangan topshirig'i."""
+    qs = Submission.objects.filter(student__in=students).order_by('student_id', 'assignment_id', '-created_at').values(
+        'student_id', 'assignment_id', 'assignment__course_id', 'status', 'overall_score', 'reviewed_at', 'checked_at', 'created_at',
     )
     if course_id:
         qs = qs.filter(assignment__course_id=course_id)
-    latest, rows = set(), []
+    latest, rows = set(), {student.pk: [] for student in students}
     for row in qs:
-        if row['assignment_id'] in latest:
+        key = (row['student_id'], row['assignment_id'])
+        if key in latest:
             continue
-        latest.add(row['assignment_id'])
+        latest.add(key)
         if row['status'] == Submission.Status.DONE and row['overall_score'] is not None:
-            rows.append((row['reviewed_at'] or row['checked_at'] or row['created_at'], row['overall_score'] / 10, row['assignment_id'], row['assignment__course_id']))
+            rows[row['student_id']].append((row['reviewed_at'] or row['checked_at'] or row['created_at'], row['overall_score'] / 10, row['assignment_id'], row['assignment__course_id']))
     return rows
+
+
+def _latest_done_scores(student: User, course_id=None) -> list:
+    return _latest_done_scores_many([student], course_id)[student.pk]
 
 
 def _average(scores, start=None, end=None):
@@ -110,14 +140,25 @@ def _average(scores, start=None, end=None):
     return round(sum(values) / len(values), 1) if values else None
 
 
-def _assignments_in(student: User, start, end):
-    """Davrda muddati tushgan faol vazifalar: [(id, due)] + topshirilganlar to'plami."""
-    courses = Enrollment.objects.filter(student=student, status=Enrollment.Status.APPROVED).values('course_id')
+def _assignments_in_many(students: list, start, end) -> dict:
+    """`{o'quvchi_id: (davrda muddati tushgan faol vazifa id'lari, topshirilganlari)}`."""
     due_here = Q(due_at__gte=start, due_at__lt=end) | Q(due_at__isnull=True, created_at__gte=start, created_at__lt=end)
-    assignments = list(for_students(Assignment.objects.filter(
-        course_id__in=courses, status=Assignment.Status.ACTIVE), [student.pk]).filter(due_here).values_list('id', flat=True))
-    submitted = set(Submission.objects.filter(student=student, assignment_id__in=assignments).values_list('assignment_id', flat=True))
-    return assignments, submitted
+
+    def mine(student):
+        courses = Enrollment.objects.filter(student=student, status=Enrollment.Status.APPROVED).values('course_id')
+        return for_students(Assignment.objects.filter(
+            course_id__in=courses, status=Assignment.Status.ACTIVE), [student.pk]).filter(due_here)
+
+    assigned = _ids_per_student(students, mine)
+    everything = {pk for ids in assigned.values() for pk in ids}
+    done = set(
+        Submission.objects.filter(student__in=students, assignment_id__in=everything).values_list('student_id', 'assignment_id')
+    ) if everything else set()
+    return {student_id: (ids, {pk for pk in ids if (student_id, pk) in done}) for student_id, ids in assigned.items()}
+
+
+def _assignments_in(student: User, start, end):
+    return _assignments_in_many([student], start, end)[student.pk]
 
 
 def _due_soon(student: User, now) -> int:
@@ -179,7 +220,7 @@ def child_summary(*, viewer: User, student_id, now=None) -> dict:
 SCORE_RANGES = ('8w', '6m', 'all')
 
 
-def _score_points(student: User, viewer: User, now) -> list:
+def _score_points(student: User) -> list:
     """Ball tarixi nuqtalari: uy vazifasi (tasdiqlangan, eng so'nggi topshiriq), test (har testning eng so'nggi urinishi) va
     mock imtihon (natijasi ochiq bo'lgan). Hammasi 10 ballik shkalada."""
     from apps.exams import services as exam_services
@@ -209,13 +250,18 @@ def _score_points(student: User, viewer: User, now) -> list:
             'date': attempt.created_at, 'kind': 'quiz', 'title': names[attempt.quiz_id],
             'score_10': round(attempt.score * 10 / attempt.max_score, 1),
         })
-    attempts = ExamAttempt.objects.filter(student=student).select_related('exam')
+    member_of = set(Enrollment.objects.filter(student=student, status=Enrollment.Status.APPROVED).values_list('course_id', flat=True))
+    attempts = [
+        attempt for attempt in ExamAttempt.objects.filter(student=student).select_related('exam').prefetch_related('exam__sections')
+        if attempt.exam.course_id in member_of
+    ]
+    totals = exam_services.own_totals(attempts)  # natija ochiq bo'lmagan (imtihon tugamagan) urinish kirmaydi
     for attempt in attempts:
-        result = exam_services.child_result(attempt.exam, viewer, student)  # natija ochiq bo'lmasa (imtihon tugamagan) — None
-        if result and result.get('participated') and result.get('score') is not None and result.get('max'):
+        total = totals.get(attempt.pk)
+        if total and total.get('score') is not None and total.get('max'):
             points.append({
                 'date': attempt.finished_at or attempt.exam.ends_at, 'kind': 'exam', 'title': attempt.exam.title,
-                'score_10': round(result['score'] * 10 / result['max'], 1),
+                'score_10': round(total['score'] * 10 / total['max'], 1),
             })
     return sorted(points, key=lambda p: p['date'])
 
@@ -239,7 +285,7 @@ def child_scores(*, viewer: User, student_id, range_key: str = '8w', now=None) -
     student = consent.approved_child(viewer, student_id)
     consent.require(student, Consent.Kind.ANALYTICS)
     now = now or timezone.now()
-    points = _score_points(student, viewer, now)
+    points = _score_points(student)
     if range_key == '8w':
         first, step, count = week_start(now, -7), 'week', 8
     elif range_key == '6m':
@@ -277,27 +323,45 @@ def children_summary(*, viewer: User, period: str, now=None) -> list:
     )
     students = [link.student for link in links]
     denied = consent.denied_student_ids([s.pk for s in students], Consent.Kind.ANALYTICS)
+    visible = [s for s in students if s.pk not in denied]
+    # hamma farzand uchun bir xil sonli so'rov: har biri oldin hisoblab olinadi, sikl faqat yig'adi
+    all_scores = _latest_done_scores_many(students)
+    work = _assignments_in_many(students, start, end)
+    groups = dict(
+        Enrollment.objects.filter(student__in=students, status=Enrollment.Status.APPROVED)
+        .order_by().values_list('student_id').annotate(total=Count('pk'))
+    )
+    month_attendance = attendance_many(visible, month_from, month_to)
+    period_attendance = attendance_many(visible, start, end)
+    attended_totals = dict(
+        Attendance.objects.filter(student__in=visible, joined_at__isnull=False)
+        .order_by().values_list('student_id').annotate(total=Count('lesson_id', distinct=True))
+    )
+    newest = Attendance.objects.filter(student=OuterRef('pk'), joined_at__isnull=False).order_by('-joined_at').values('pk')[:1]
+    last_visits = {
+        row.student_id: row for row in Attendance.objects.filter(
+            pk__in=User.objects.filter(pk__in=[s.pk for s in visible]).annotate(_last=Subquery(newest)).values('_last'),
+        ).select_related('lesson', 'lesson__course')
+    }
     rows = []
     for student in students:
         restricted = student.pk in denied
-        scores = _latest_done_scores(student)
-        assignments, submitted = _assignments_in(student, start, end)
+        scores = all_scores[student.pk]
+        assignments, submitted = work[student.pk]
         row = {
             'student_id': str(student.pk),
-            'groups_count': Enrollment.objects.filter(student=student, status=Enrollment.Status.APPROVED).count(),
+            'groups_count': groups.get(student.pk, 0),
             'restricted': restricted,
             'attendance': None, 'last_visit': None,
             'homework': {'period_submitted': len(submitted), 'period_total': len(assignments)},
             'score': {'average': _average(scores), 'period_average': _average(scores, start, end), 'scale': SCALE},
         }
         if not restricted:
-            month_att, period_att = attendance_in(student, month_from, month_to), attendance_in(student, start, end)
-            attended_total = Attendance.objects.filter(student=student, joined_at__isnull=False).values('lesson_id').distinct().count()
-            row['attendance'] = {'month_percent': month_att['percent'], 'period_percent': period_att['percent'], 'attended_total': attended_total}
-            last = (
-                Attendance.objects.filter(student=student, joined_at__isnull=False).select_related('lesson', 'lesson__course')
-                .order_by('-joined_at').first()
-            )
+            row['attendance'] = {
+                'month_percent': month_attendance[student.pk]['percent'], 'period_percent': period_attendance[student.pk]['percent'],
+                'attended_total': attended_totals.get(student.pk, 0),
+            }
+            last = last_visits.get(student.pk)
             if last is not None:
                 row['last_visit'] = {
                     'lesson_id': str(last.lesson_id), 'course_title': last.lesson.course.title,
