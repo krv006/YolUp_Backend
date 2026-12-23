@@ -69,7 +69,8 @@ def course_summary(*, course, viewer: User, range_key: str = 'all', now=None) ->
         lessons = lessons.filter(starts_at__gte=first)
     lessons = list(lessons)
     students = _students_for(course, viewer)
-    # O'quvchi faqat guruhga qabul qilingandan KEYIN o'tgan darslar bo'yicha hisoblanadi (oldingilari uchun "kelmadi" emas)
+    # O'quvchi guruhga qabul qilingandan KEYIN o'tgan darslar va dars o'rtasida qabul qilinib kirgan darsi bo'yicha hisoblanadi
+    # (`selectors.counts_for` bilan bir xil qoida; oldingi darslar "kelmadi" emas)
     members = {
         e.student_id: e
         for e in Enrollment.objects.filter(course=course, student__in=students, status=Enrollment.Status.APPROVED)
@@ -77,7 +78,10 @@ def course_summary(*, course, viewer: User, range_key: str = 'all', now=None) ->
 
     def eligible(student_id) -> list:
         member = members.get(student_id)
-        return [x for x in lessons if member is None or member.member_at(x.began_at)]
+        return [
+            x for x in lessons
+            if member is None or (student_id, x.id) in attendance or member.member_at(x.began_at)
+        ]
 
     attendance = {
         (a.student_id, a.lesson_id): a

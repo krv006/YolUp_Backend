@@ -1468,11 +1468,13 @@ def _one_side_stale(recording, *, wait=timedelta(minutes=2)) -> bool:
 def _recording_stats(lesson: Lesson) -> dict:
     """Dars yozuvi ekranidagi kartalar: ishtirokchilar (qatnashgan o'quvchilar), davomat foizi, doska sahifalari."""
     attended = Attendance.objects.filter(lesson=lesson, joined_at__isnull=False).count()
-    enrolled = Enrollment.objects.filter(course=lesson.course, status=Enrollment.Status.APPROVED).count()
+    # foiz dars kartasi va tahlil bilan bir xil tarkibdan: keyin qo'shilgan va guruhdan chiqqanlar sanalmaydi
+    row = selectors.with_attended_members(
+        selectors.with_enrolled_at_lesson(Lesson.objects.filter(pk=lesson.pk), 'enrolled'), 'members_attended').get()
     pages = sum(1 for sheet in lesson.board_sheets.all() if sheet.strokes)
     return {
         'participants_count': attended,
-        'attendance_rate': round(attended * 100 / enrolled) if enrolled else 0,
+        'attendance_rate': round(row.members_attended * 100 / row.enrolled) if row.enrolled else 0,
         'board_pages': pages,
     }
 

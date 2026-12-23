@@ -6888,3 +6888,4 @@ Android ilova (0.1.6) emulatorda shu backend va haqiqiy LiveKit serveri bilan si
 | Bildirishnoma | natija, o'qituvchi yoki sertifikat tasdig'i o'zgarmasdan qayta saqlansa xabar takrorlanmaydi |
 | Kirish tarixi | Google/Apple, 2FA va ro'yxatdan o'tishda ham `session_id` yoziladi, qurilma "faol emas" ko'rinmaydi |
 | Telefon | SMS yuborib bo'lmaydigan qisqa raqam `400` (ilgari `502`) |
+| Davomat | dars o'rtasida guruhga qabul qilinib darsga kirgan o'quvchiga shu dars hamma hisobda sanaladi, kirmaganiga sanalmaydi (`lessons/selectors.counts_for`); dars kartasi va yozuv sahifasidagi foiz faqat hozirgi a'zolardan, guruhdan chiqqan o'quvchi uni 100 dan oshirmaydi |

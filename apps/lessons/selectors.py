@@ -130,15 +130,22 @@ def joined_by(moment, prefix: str = '') -> Q:
     return in_group & ~Q(**{f'{prefix}absent_from__lte': moment, f'{prefix}absent_to__gt': moment})
 
 
+def counts_for(moment, *, lesson, student, prefix: str = '') -> Q:
+    """Dars shu a'zoga davomatda sanaladimi: dars boshlanganda guruhda bo'lgan (`joined_by`) YOKI dars o'rtasida qabul qilinib,
+    darsga kirgan. Dars o'rtasida qabul qilinib, kirmagan o'quvchiga dars sanalmaydi ("kelmadi" emas)."""
+    return joined_by(moment, prefix) | Q(Exists(Attendance.objects.filter(lesson=lesson, student=student, joined_at__isnull=False)))
+
+
 def began_at_expr(ref=F, prefix: str = ''):
     """`Lesson.began_at` ning bazadagi ifodasi: birinchi jonli boshlangan payt, bo'lmasa rejadagi vaqt. `ref` — `F` yoki `OuterRef`."""
     return Coalesce(ref(f'{prefix}first_live_at'), ref(f'{prefix}live_started_at'), ref(f'{prefix}starts_at'))
 
 
 def with_enrolled_at_lesson(qs: QuerySet[Lesson], name: str) -> QuerySet[Lesson]:
-    """`name` — dars paytida guruhda bo'lgan tasdiqlangan o'quvchilar soni (keyin qo'shilganlar sanalmaydi)."""
+    """`name` — dars sanaladigan tasdiqlangan o'quvchilar soni (`counts_for`; darsdan keyin qo'shilganlar sanalmaydi)."""
     return qs.annotate(**{name: Coalesce(Subquery(
-        Enrollment.objects.filter(course=OuterRef('course_id'), status=_ENROLLED).filter(joined_by(began_at_expr(OuterRef)))
+        Enrollment.objects.filter(course=OuterRef('course_id'), status=_ENROLLED).filter(counts_for(
+            began_at_expr(OuterRef), lesson=OuterRef(OuterRef('pk')), student=OuterRef('student_id')))
         .order_by().values('course').annotate(c=Count('pk')).values('c')[:1],
         output_field=IntegerField(),
     ), 0)})
@@ -147,8 +154,7 @@ def with_enrolled_at_lesson(qs: QuerySet[Lesson], name: str) -> QuerySet[Lesson]
 def with_attended_members(qs: QuerySet[Lesson], name: str) -> QuerySet[Lesson]:
     """`name` — darsga kirganlar soni, `with_enrolled_at_lesson` bilan BIR XIL tarkibdan: guruhdan chiqib ketgan o'quvchi
     davomati sanalmaydi, aks holda foiz 100 dan oshib ketadi."""
-    member = Enrollment.objects.filter(
-        joined_by(began_at_expr(OuterRef, 'lesson__')),
+    member = Enrollment.objects.filter(  # darsga kirgan a'zoga dars doim sanaladi (`counts_for`)
         course=OuterRef('lesson__course_id'), student=OuterRef('student_id'), status=_ENROLLED,
     )
     attended = Attendance.objects.filter(Exists(member), lesson=OuterRef('pk'), joined_at__isnull=False)
@@ -187,7 +193,7 @@ def with_card_stats(qs: QuerySet[Lesson], user: User) -> QuerySet[Lesson]:
             output_field=IntegerField(),
         ), 0)
 
-    return with_enrolled_at_lesson(with_lesson_number(qs), 'card_students').annotate(
+    return with_attended_members(with_enrolled_at_lesson(with_lesson_number(qs), 'card_students'), 'card_members_attended').annotate(
         card_attended=count(Attendance, lesson=OuterRef('pk'), joined_at__isnull=False),
         card_present=count(Attendance, lesson=OuterRef('pk'), joined_at__isnull=False, left_at__isnull=True),
         # Shu darsda barcha o'quvchilarning oynadan chiqishlari jami (o'qituvchi hisoboti)

@@ -51,7 +51,7 @@ class TeacherReentryTests(TestCase):
         self.assertEqual(self.kinds(), [])
 
     def test_every_attendance_count_uses_the_first_start(self):
-        """Dars o'rtasida qabul qilingan o'quvchi bu darsning davomatiga kirmaydi, o'qituvchi keyin qayta kirsa ham."""
+        """Dars o'rtasida qabul qilinib, darsga kirmagan o'quvchi bu darsning davomatiga kirmaydi, o'qituvchi keyin qayta kirsa ham."""
         self.enroll(10)
         Lesson.objects.filter(pk=self.lesson.pk).update(status='finished')
         row = selectors.with_enrolled_at_lesson(Lesson.objects.filter(pk=self.lesson.pk), 'n').get()
