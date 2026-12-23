@@ -12,7 +12,7 @@ from apps.accounts.serializers import ContactUserSerializer, UserSerializer
 from apps.quizzes.models import Quiz
 
 from . import selectors
-from .models import Attendance, Course, Enrollment, FocusEvent, Lesson, LessonRating
+from .models import Attendance, Course, Enrollment, FocusEvent, Lesson, LessonRating, LessonRecording
 
 
 ATTENDANCE_OPENS_MINUTES = 10
@@ -247,7 +247,11 @@ class LessonSerializer(serializers.ModelSerializer):
         return obj.starts_at - timedelta(minutes=ATTENDANCE_OPENS_MINUTES) if obj.starts_at else None
 
     def get_recording_active(self, obj) -> bool:
-        return self._recording(obj) is not None
+        if self._recording(obj) is None:
+            return False
+        if hasattr(obj, 'card_recording_running'):
+            return obj.card_recording_running
+        return LessonRecording.objects.filter(selectors.recording_running_q(), lesson=obj).exists()
 
     def get_recording_started_at(self, obj):
         return self._recording(obj)

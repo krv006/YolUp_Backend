@@ -179,6 +179,17 @@ def lesson_numbers(course_id) -> dict:
     return {lesson_id: number for number, lesson_id in enumerate(ids, start=1)}
 
 
+def recording_running_q(now=None) -> Q:
+    """Yozuv hozir haqiqatan ketyaptimi (REC belgisi). Mijoz "to'xtatdim" demaydi va holat `recording` bo'lib qolaveradi:
+    bo'laklar `FILE_IDLE_AFTER` dan beri kelmasa, yozuv to'xtagan. Server yozuvi (Egress) bo'lak yubormaydi, shuning
+    uchun u yakunlanmagan ekan ketyapti."""
+    from apps.live.services import FILE_IDLE_AFTER
+
+    now = now or timezone.now()
+    egress_running = Q(egress_done_at__isnull=True, egress_files__isnull=False) & ~Q(egress_files=[])
+    return Q(status=LessonRecording.Status.RECORDING) & (Q(updated_at__gte=now - FILE_IDLE_AFTER) | egress_running)
+
+
 def with_card_stats(qs: QuerySet[Lesson], user: User) -> QuerySet[Lesson]:
     """Darslar ro'yxati kartalari uchun hisoblagichlarni BITTA so'rovda qo'shadi (har dars uchun alohida so'rov
     ketmasligi uchun): o'quvchilar soni, qatnashganlar, hozir xonadagilar, seriya oxiri, `user` ga berilgan vazifa."""
@@ -210,7 +221,9 @@ def with_card_stats(qs: QuerySet[Lesson], user: User) -> QuerySet[Lesson]:
         card_series_end=Subquery(
             Lesson.objects.filter(recurrence_id=OuterRef('recurrence_id')).order_by('-starts_at').values('starts_at')[:1],
         ),
-        # Yozuv hozir ketyaptimi (jonli darsda REC belgisi): boshlangan vaqt yoki null
+        # REC belgisi
+        card_recording_running=Exists(LessonRecording.objects.filter(recording_running_q(), lesson=OuterRef('pk'))),
+        # Yozuv boshlangan vaqt yoki null (ilova dars taymerini shundan hisoblaydi)
         card_recording_started=Subquery(
             LessonRecording.objects.filter(lesson=OuterRef('pk'), status=LessonRecording.Status.RECORDING)
             .annotate(started=Coalesce('video_started_at', 'audio_started_at', 'created_at')).values('started')[:1],
