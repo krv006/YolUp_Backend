@@ -304,6 +304,17 @@ def remove_push_subscription(*, user: User, endpoint: str) -> bool:
     return bool(deleted)
 
 
+def _vapid_key():
+    """`pywebpush` satrni base64 (yoki fayl yo'li) deb o'qiydi: PEM matni berilsa har bir push "Could not deserialize
+    key data" bilan yiqiladi. `.env` da PEM bitta qatorda `\\n` bilan yozilgan bo'lishi ham mumkin."""
+    key = settings.VAPID_PRIVATE_KEY.strip().replace('\\n', '\n')
+    if not key.startswith('-----BEGIN'):
+        return key
+    from py_vapid import Vapid
+
+    return Vapid.from_pem(key.encode())
+
+
 def send_web_push(notification: Notification, recipients: list[User], title: str = '') -> None:
     """Har qabul qiluvchining barcha obuna qilingan qurilmalariga push
     yuboradi — ilova/tab yopiq bo'lsa ham operatsion tizim darajasida
@@ -338,7 +349,7 @@ def send_web_push(notification: Notification, recipients: list[User], title: str
                     'keys': {'p256dh': sub.p256dh, 'auth': sub.auth},
                 },
                 data=payload,
-                vapid_private_key=settings.VAPID_PRIVATE_KEY,
+                vapid_private_key=_vapid_key(),
                 vapid_claims={'sub': settings.VAPID_CLAIM_EMAIL},
                 timeout=WEBPUSH_TIMEOUT,  # busiz javob bermagan push serveri fon oqimini cheksiz band qiladi
                 requests_session=session,
