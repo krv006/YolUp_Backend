@@ -305,7 +305,7 @@ def attendance_extras(rows) -> dict:
         return {'checks': {}, 'events': {}, 'alerts': set()}
     checks = {
         (item['lesson_id'], item['student_id']): (item['total'], item['answered'])
-        for item in AttentionCheck.objects.filter(lesson_id__in=lessons, student_id__in=students).order_by()
+        for item in AttentionCheck.objects.filter(asked_checks_q(), lesson_id__in=lessons, student_id__in=students).order_by()
         .values('lesson_id', 'student_id').annotate(total=Count('id'), answered=Count('id', filter=Q(answered_at__isnull=False)))
     }
     events = defaultdict(list)
@@ -316,6 +316,11 @@ def attendance_extras(rows) -> dict:
         events[(lesson_id, student_id)].append((kind, at))
     alerts = set(FocusAlert.objects.filter(lesson_id__in=lessons, student_id__in=students).values_list('lesson_id', 'student_id'))
     return {'checks': checks, 'events': events, 'alerts': alerts}
+
+
+def asked_checks_q() -> Q:
+    """Diqqat hisobiga faqat vaqti KELGAN tekshiruvlar kiradi: jadval darsga kirishda oldindan tuziladi."""
+    return Q(due_at__lte=timezone.now())
 
 
 def attendance_for(user: User) -> QuerySet[Attendance]:

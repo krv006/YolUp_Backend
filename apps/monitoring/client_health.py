@@ -85,6 +85,19 @@ def clean_payload(data) -> dict:
     }
 
 
+def _bring_back(*, lesson, student) -> None:
+    """Hisobotni faqat xonada turgan mijoz yuboradi: ilova darsga token so'ramay qaytsa ham davomat buni shundan biladi."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.lessons import services as lesson_services
+    from apps.lessons.models import LessonBan
+
+    if not LessonBan.objects.filter(lesson=lesson, student=student).exists():
+        lesson_services.mark_rejoined(lesson=lesson, student=student, left_before=timezone.now() - timedelta(seconds=10))
+
+
 def record(*, user, lesson_id, data, user_agent: str = '') -> ClientHealthReport:
     """Dars foydalanuvchiga ko'rinadigan bo'lsa (o'qituvchi yoki yozilgan o'quvchi) hisobotni saqlaydi."""
     import uuid
@@ -97,6 +110,8 @@ def record(*, user, lesson_id, data, user_agent: str = '') -> ClientHealthReport
     if lesson is None:
         raise NotFound(_('Dars topilmadi.'))
     fields = clean_payload(data)
+    if user.role == user.Role.STUDENT and lesson.status == lesson.Status.LIVE:
+        _bring_back(lesson=lesson, student=user)
     return ClientHealthReport.objects.create(
         lesson=lesson, user=user, role=user.role, user_agent=(user_agent or '')[:300], **fields,
     )

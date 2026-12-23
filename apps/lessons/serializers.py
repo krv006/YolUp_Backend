@@ -150,6 +150,8 @@ class LessonSerializer(serializers.ModelSerializer):
     # Rejadagi tugash payti (boshlanish + davomiylik, uzaytirishlar bilan): taymer va «10 daqiqa qoldi» oynasi uchun
     ends_at = serializers.SerializerMethodField()
     recording_started_at = serializers.SerializerMethodField()
+    # Dars HAQIQATDA boshlangan vaqt (birinchi marta jonli bo'lgan); boshlanmagan darsda null. Taymer shundan sanaladi
+    began_at = serializers.SerializerMethodField()
     # "Davomat ochiq" kartasi chiqadigan vaqt: dars boshlanishidan ATTENDANCE_OPENS_MINUTES oldin
     attendance_opens_at = serializers.SerializerMethodField()
     # Men qo'ygan shaxsiy eslatma (bo'lmasa false/null)
@@ -166,7 +168,7 @@ class LessonSerializer(serializers.ModelSerializer):
         model = Lesson
         fields = [
             'id', 'course', 'course_title', 'title', 'note', 'starts_at',
-            'duration_min', 'ends_at', 'status', 'room_name', 'created_at',
+            'duration_min', 'ends_at', 'began_at', 'status', 'room_name', 'created_at',
             'avg_rating', 'rating_count', 'quiz', 'quiz_id', 'recurrence', 'recurrence_id',
             'students_count', 'participants_count', 'attendance_rate', 'joined_count', 'focus_exits', 'assignment',
             'my_rating', 'attended', 'recording_active', 'recording_started_at', 'post_recording',
@@ -180,6 +182,10 @@ class LessonSerializer(serializers.ModelSerializer):
 
     def get_ends_at(self, obj) -> str:
         return serializers.DateTimeField().to_representation(obj.starts_at + timedelta(minutes=obj.duration_min))
+
+    def get_began_at(self, obj) -> str | None:
+        moment = obj.first_live_at or obj.live_started_at
+        return serializers.DateTimeField().to_representation(moment) if moment else None
 
     def validate_recurrence(self, value):
         """`{freq: 'weekly', weeks: 1..52, weekdays: [0..6]}` — faqat dars YARATILGANDA (seriya ochish) ma'noli."""
@@ -462,7 +468,7 @@ class AttendanceSerializer(serializers.ModelSerializer):
         extras = self._extras()
         if extras is not None:
             return extras['checks'].get((obj.lesson_id, obj.student_id), (0, 0))[0]
-        return obj.lesson.attention_checks.filter(student=obj.student).count()
+        return obj.lesson.attention_checks.filter(selectors.asked_checks_q(), student=obj.student).count()
 
     def get_attention_answered(self, obj) -> int:
         extras = self._extras()

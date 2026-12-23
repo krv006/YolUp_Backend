@@ -981,6 +981,8 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
     if not was_finished and lesson.live_started_at:  # qo'lda va avtomatik yopilishda bir marta
         _notify_teacher_lesson_finished(lesson)
     lesson.attendances.filter(left_at__isnull=True).update(left_at=timezone.now())
+    # vaqti kelmagan tekshiruvlar o'quvchiga ko'rsatilmaydi — "0/3" bo'lib sanalmasin
+    lesson.attention_checks.filter(due_at__gt=timezone.now(), answered_at__isnull=True).delete()
     # Quyidagi yordamchi qadamlar xatoni yutadi, shuning uchun har biri o'z savepoint'ida: Postgres'da yutilgan baza xatosi
     # butun tranzaksiyani buzib, "dars tugadi" javobi bilan birga hammasini jimgina bekor qilar edi
     try:  # dars tugadi, hali kirmagan o'quvchilarning ota-onalariga "darsga kelmadi" (takrorlanmaydi)
@@ -1433,7 +1435,20 @@ def mark_joined(*, lesson: Lesson, student: User) -> Attendance:
             transaction.on_commit(lambda: notify_parents_attendance(lesson=lesson, student=student, at=joined_at))
         else:
             attendance.refresh_from_db(fields=['joined_at'])
+    elif attendance.left_at is not None and mark_rejoined(lesson=lesson, student=student):
+        attendance.left_at = None
     return attendance
+
+
+def mark_rejoined(*, lesson: Lesson, student: User, left_before=None) -> bool:
+    """Chiqib ketgan o'quvchi jonli darsga qaytdi: `left_at` tozalanadi va davomat OXIRGI chiqishgacha sanaladi (aks holda
+    qaytib dars oxirigacha o'tirgan o'quvchi "22 daqiqa, chiqdi" bo'lib qolardi). `left_before` — shundan keyin yozilgan
+    chiqish tegilmaydi (chiqayotib yo'lda qolgan so'rov uni bekor qilmasin)."""
+    rows = Attendance.objects.filter(
+        lesson=lesson, student=student, left_at__isnull=False, lesson__status=Lesson.Status.LIVE)
+    if left_before is not None:
+        rows = rows.filter(left_at__lt=left_before)
+    return bool(rows.update(left_at=None))
 
 
 def _attendance_recipients(student: User, *, absence_like: bool) -> list:
@@ -1732,6 +1747,14 @@ def share_recording(*, teacher: User, lesson: Lesson):
     return publish_recording_message(lesson, recording.title or lesson.title or lesson.course.title)
 
 
+def _recording_incomplete(recording) -> bool:
+    """Yozuvning bir qismi serverga yetmagan yoki yakuniy fayl yig'ilgandan keyin kelgan — mijoz buni aytishi kerak."""
+    sessions = [*(recording.video_sessions or []), *(recording.audio_sessions or [])]
+    if any(isinstance(s, dict) and s.get('missing') for s in sessions):
+        return True
+    return LATE_CHUNK_WARNING.split('%s')[0] in (recording.merge_warning or '')
+
+
 def recording_info(*, user: User, lesson: Lesson) -> dict:
     """Yozuv holati + tayyor bo'lsa muddatli stream havolasi."""
     from django.core import signing
@@ -1807,6 +1830,7 @@ def recording_info(*, user: User, lesson: Lesson) -> dict:
         'status': 'converting' if converting else recording.status,
         'ready': file_ready and not converting,
         'post_to_chat': recording.post_to_chat,
+        'incomplete': _recording_incomplete(recording),
         'created_at': recording.created_at,
         'ended_at': recording.ended_at,
         'error': recording.error,
