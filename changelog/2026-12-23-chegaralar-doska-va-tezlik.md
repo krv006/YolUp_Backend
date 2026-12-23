@@ -24,6 +24,8 @@
 
 Uy vazifasi, test va chat ro'yxatlari, vazifa tafsiloti va o'quvchi hisoboti sezilarli tezlashdi (yozuv ko'paygani bilan bazaga so'rov ko'paymaydi). Javoblar o'zgarmadi.
 
+Xuddi shunday tezlashgan: ota-onaning ball tarixi (`analytics/child/<id>/scores/`) va farzandlar statistikasi (`analytics/children/summary/`), imtihonlar ro'yxati (o'quvchi va ota-ona) hamda paneldagi o'qituvchi obunasi (`admin/v1/teachers/<id>/subscription`). Javoblar o'zgarmadi.
+
 **Frontend nima qiladi:**
 
 - `has_board: false` bo'lsa doska tugmasini yashiring; `board.pdf` dagi `403` matnini ko'rsating.
