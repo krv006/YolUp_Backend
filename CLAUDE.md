@@ -40,6 +40,7 @@ POSTGRES_DB= python manage.py check
 python manage.py compilemessages                                      # gettext kerak
 ```
 
+- CI'dagi `audit` (pip-audit) merge'ni to'xtatmaydi (`continue-on-error`): kutubxonada tuzatmasi chiqmagan zaiflik bo'lsa ham qizil bo'ladi. Merge uchun `test` o'tishi kerak; `audit` da esa yangi zaiflik chiqmaganini tekshiring.
 - Yozuvni birlashtirish/o'girish testlari tizimdagi haqiqiy `ffmpeg`, `ffprobe`, `mkvmerge` bilan ishlaydi.
 - Linter/formatter sozlanmagan.
 - Lokal `.venv` da `ModuleNotFoundError` (masalan `apps.accounts.tests_email_check` da `dns`) chiqsa, venv `requirements.txt` dan orqada qolgan: `pip install` ni qayta yuriting.
@@ -162,6 +163,10 @@ Quyidagilar bu loyihada qayta-qayta chiqqan xato turlari. Har o'zgarishda faqat 
 ## Tarjima
 
 Atamalar: o'qituvchi = преподаватель / teacher, o'quvchi = учащийся / student, topshiriq (o'quvchi topshirgan ish) = работа / submission, vazifa = задание / homework yoki assignment. Manba til — o'zbekcha: foydalanuvchiga ko'rinadigan matnlar `gettext_lazy as _` bilan o'raladi, tarjimalar `locale/{ru,en}/LC_MESSAGES/django.po` da (`Accept-Language` orqali tanlanadi). `.mo` fayllar gitda yo'q.
+
+## Ish tartibi
+
+Ish `xazratbek` branchida qilinadi, `main` ga PR orqali qo'shiladi, keyin ikkala branch tenglashtiriladi.
 
 ## Hujjatlar
 
