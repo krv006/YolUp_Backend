@@ -1903,22 +1903,38 @@ def _make_filler(kind: str, seconds: float, like, output) -> bool:
             return False
         with tempfile.TemporaryDirectory(dir=settings.RECORDINGS_DIR) as tmp:
             frame = Path(tmp) / 'last.png'
-            subprocess.run(
-                ['ffmpeg', '-y', '-loglevel', 'error', '-sseof', '-2', '-i', str(like), '-an', '-update', '1', str(frame)],
-                capture_output=True, timeout=300,
-            )
+            try:
+                subprocess.run(
+                    ['ffmpeg', '-y', '-loglevel', 'error', '-sseof', '-2', '-i', str(like), '-an', '-update', '1', str(frame)],
+                    capture_output=True, timeout=300,
+                )
+            except subprocess.TimeoutExpired:
+                frame.unlink(missing_ok=True)  # chala yozilgan kadr ishlatilmaydi — qora ekran
             source = (['-loop', '1', '-framerate', '2', '-i', str(frame)] if frame.exists() and frame.stat().st_size
                       else ['-f', 'lavfi', '-i', f'color=c=black:s={width}x{height}:r=2'])
             cmd = ['ffmpeg', '-y', '-loglevel', 'error', *source, '-t', seconds, '-an', *codec,
                    '-b:v', '60k', '-g', '20', '-deadline', 'realtime', '-cpu-used', '8', '-pix_fmt', 'yuv420p',
                    '-vf', f'scale={width}:{height}', str(output)]
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+            return _ran_in_time(cmd, output)
     else:
         rate, channels = info.get('sample_rate') or '48000', int(info.get('channels') or 1)
         layout = 'mono' if channels == 1 else 'stereo'
         cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', f'anullsrc=r={rate}:cl={layout}',
                '-t', seconds, '-c:a', 'libopus', '-b:a', '16k', str(output)]
+    return _ran_in_time(cmd, output)
+
+
+def _ran_in_time(cmd: list, output) -> bool:
+    """`ffmpeg` buyrug'i vaqtida va fayl bilan tugadimi. Vaqt tugasa istisno emas, False: chaqiruvchi ogohlantirish
+    yozadi va yozuv baribir ochiladi."""
+    import subprocess
+    from pathlib import Path
+
+    try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    except subprocess.TimeoutExpired:
+        logging.getLogger('apps').warning('ffmpeg vaqtida tugamadi: %s', output)
+        return False
     return result.returncode == 0 and Path(output).exists() and Path(output).stat().st_size > 0
 
 

@@ -71,6 +71,35 @@ class RecordingActiveTests(TestCase):
         self.assertFalse(rows['Yozuvsiz']['recording_active'])
         self.assertIsNone(rows['Yozuvsiz']['recording_started_at'])
 
+    def silent_for(self, minutes, **fields):
+        """Jonli darsda yozuv holati `recording`, lekin serverga `minutes` daqiqadan beri hech narsa kelmagan."""
+        recording = LessonRecording.objects.create(
+            lesson=self.live, status=LessonRecording.Status.RECORDING,
+            audio_started_at=timezone.now() - timedelta(minutes=40), **fields)
+        LessonRecording.objects.filter(pk=recording.pk).update(updated_at=timezone.now() - timedelta(minutes=minutes))
+
+    def both_views(self):
+        """Ro'yxat kartasi va dars sahifasi bir xil javob berishi kerak."""
+        return self.rows()['Jonli'], self.api.get(f'/api/v1/lessons/{self.live.pk}/').json()
+
+    def test_recording_stopped_without_finalize_is_not_active(self):
+        """O'qituvchi "To'xtatish"ni bosdi yoki ekran ulashish yozuvni uzdi: bo'lak kelmaydi, REC o'chishi kerak."""
+        self.silent_for(6)
+        for row in self.both_views():
+            self.assertFalse(row['recording_active'])
+            self.assertIsNotNone(row['recording_started_at'])  # ilova dars taymerini shundan hisoblaydi
+
+    def test_recording_with_a_recent_chunk_is_active(self):
+        self.silent_for(2)
+        for row in self.both_views():
+            self.assertTrue(row['recording_active'])
+
+    def test_server_recording_stays_active_without_chunks(self):
+        """Server yozuvi (Egress) bo'lak yubormaydi: u yakunlanmagan ekan, yozuv ketyapti."""
+        self.silent_for(30, egress_files=[{'id': 'EG_1', 'file': 'a.mp4'}])
+        for row in self.both_views():
+            self.assertTrue(row['recording_active'])
+
     def test_finished_recording_is_not_active(self):
         LessonRecording.objects.create(lesson=self.live, status=LessonRecording.Status.COMPLETED)
         self.assertFalse(self.rows()['Jonli']['recording_active'])
