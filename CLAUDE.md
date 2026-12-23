@@ -30,7 +30,7 @@ POSTGRES_DB= python manage.py test apps.chat.tests_channels.ChannelTests.test_cr
 ```
 
 - `--parallel` da test xato bersa ko'pincha `TypeError: cannot pickle 'traceback' object` chiqib haqiqiy sabab yashirinadi; xatoni qidirganda `--parallel`siz yuriting.
-- **CI faqat sqlite'da yuradi.** Postgresga xos xatolar (tranzaksiyasiz `select_for_update`, NUL belgisi, nullable JOIN qulflash, ulanishni yopish) sqlite'da ko'rinmaydi. `select_for_update`, xom SQL, yangi migratsiya yoki parallel so'rovga tegsangiz lokal Postgresda ham yuriting: `POSTGRES_DB=<baza> POSTGRES_USER=… POSTGRES_PASSWORD=… POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=<port> python manage.py test --noinput`. Postgresda faqat WebSocket consumer testlari (`notifications/tests_ws*`, `accounts/tests_otp_hardening` dagi WS testi) yiqiladi: consumer boshqa oqimda va test tranzaksiyasini ko'rmaydi, bu test muhiti cheklovi.
+- **CI faqat sqlite'da yuradi.** Postgresga xos xatolar (tranzaksiyasiz `select_for_update`, NUL belgisi, nullable JOIN qulflash, ulanishni yopish) sqlite'da ko'rinmaydi. `select_for_update`, xom SQL, yangi migratsiya yoki parallel so'rovga tegsangiz lokal Postgresda ham yuriting: `POSTGRES_DB=<baza> POSTGRES_USER=… POSTGRES_PASSWORD=… POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=<port> python manage.py test --noinput`. Bazaga tegadigan WebSocket testlari `TransactionTestCase` bo'lsin: `database_sync_to_async` `TestCase` tranzaksiyasida Postgres ulanishini yopib yuboradi (`the connection is closed`), sqlite'da bu ko'rinmaydi.
 
 CI testlardan oldin shularni ham talab qiladi:
 
