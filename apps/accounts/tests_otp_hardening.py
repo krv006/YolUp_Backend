@@ -3,7 +3,7 @@ from unittest import mock
 
 from asgiref.sync import async_to_sync
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from rest_framework.exceptions import ValidationError
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -55,7 +55,9 @@ class OtpAttemptsTests(TestCase):
         self.assertEqual(otp.check(scope='t', phone=PHONE, code='54321'), {})
 
 
-class WebSocketInactiveUserTests(TestCase):
+class WebSocketInactiveUserTests(TransactionTestCase):
+    # TransactionTestCase: `database_sync_to_async` har chaqiruvda `close_old_connections()` qiladi; `TestCase` tranzaksiyasi
+    # ichida (autocommit o'chiq) Django ulanishni yopib yuboradi va Postgres'da test yiqiladi (sqlite'da ko'rinmaydi)
     def test_deactivated_user_cannot_connect(self):
         from apps.chat.ws_auth import _user_from_token
 

@@ -162,6 +162,11 @@ REST_FRAMEWORK = {
 # WebSocket orqali chat xabari DRF chegarasidan o'tmaydi: bitta foydalanuvchiga daqiqasiga shuncha xabar
 CHAT_WS_MESSAGES_PER_MINUTE = int(os.getenv('CHAT_WS_MESSAGES_PER_MINUTE', '120'))
 
+# Jonli darsni uzaytirish: o'qituvchi darsni ko'pi bilan shu umumiy davomiylikkacha cho'za oladi (daqiqa)
+LESSON_MAX_DURATION_MIN = int(os.getenv('LESSON_MAX_DURATION_MIN', '240'))
+# Avtomatik yakunlashning mutlaq chegarasi: birinchi boshlanishdan davomiylik + shuncha daqiqa (qayta kirish cho'zmaydi)
+LESSON_AUTO_FINISH_CAP_MIN = int(os.getenv('LESSON_AUTO_FINISH_CAP_MIN', '60'))
+
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),

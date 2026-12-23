@@ -13,7 +13,7 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied, 
 from apps.accounts import selectors as account_selectors
 from apps.accounts.models import User
 from apps.core import audit
-from apps.core.limits import limited_text
+from apps.core.limits import clean_int, limited_text
 from apps.core.text import clean_text, minutes_left, parse_moment
 
 from . import selectors
@@ -299,7 +299,7 @@ def check_lesson_move(*, lesson: Lesson, course, starts_at) -> None:
         raise ValidationError({'course': _("Faqat rejalashtirilgan darsni boshqa guruhga ko'chirish mumkin.")})
 
 
-def lesson_rescheduled(*, teacher: User, lesson: Lesson, old_start, moved: list) -> None:
+def lesson_rescheduled(*, teacher: User, lesson: Lesson, old_start, moved: list, extended: bool = False) -> None:
     """Dars (yoki seriya) vaqti ko'chdi: eslatmalar yangi vaqt bo'yicha qaytadan yuboriladi, guruhga bitta xabar boradi."""
     ids = [item.pk for item in moved]
     LessonReminder.objects.filter(lesson_id__in=ids).delete()
@@ -307,6 +307,8 @@ def lesson_rescheduled(*, teacher: User, lesson: Lesson, old_start, moved: list)
     title = lesson.title or lesson.course.title
     old, new = (timezone.localtime(at).strftime('%d.%m.%Y %H:%M') for at in (old_start, lesson.starts_at))
     text = f'«{lesson.course.title}»: «{title}» darsi vaqti o\'zgardi: {old} o\'rniga {new}.'
+    if extended:  # oldingi dars cho'zildi
+        text = f'«{lesson.course.title}»: «{title}» darsi o\'qituvchi tomonidan {new} ga surildi (avval {old}).'
     if len(moved) > 1:
         text += f' Seriyadagi yana {len(moved) - 1} ta dars ham shuncha vaqtga surildi.'
     transaction.on_commit(lambda: _notify_schedule_change(teacher, lesson, kind='lesson.rescheduled', text=text))
@@ -1052,6 +1054,107 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
     return lesson
 
 
+ENDING_WARNING_BEFORE = timedelta(minutes=10)
+EXTEND_OPTIONS = [10, 15, 20]  # o'qituvchiga taklif qilinadigan tayyor variantlar (qo'lda boshqa son ham yozadi)
+
+
+@transaction.atomic
+def extend_lesson(*, teacher: User, lesson: Lesson, minutes, current_duration_min=None, request=None):
+    """Jonli darsni `minutes` daqiqaga uzaytiradi va ustiga chiqib qolgan keyingi darslarni shuncha suradi.
+
+    `current_duration_min` — mijoz ko'rib turgan davomiylik: mos kelmasa (tugma ikki marta bosilgan yoki javob yo'qolib
+    so'rov qayta yuborilgan) hech narsa o'zgarmaydi. Qaytaradi: (dars, [(surilgan dars, eski vaqti)])."""
+    if lesson.course.teacher_id != teacher.id:
+        raise PermissionDenied(_("Faqat o'qituvchi darsni uzaytira oladi."))
+    limit = settings.LESSON_MAX_DURATION_MIN
+    minutes = clean_int(minutes, 'minutes', low=1, high=limit)
+    if minutes is None:
+        raise ValidationError({'minutes': _("Necha daqiqaga uzaytirishni yuboring.")})
+    seen = clean_int(current_duration_min, 'current_duration_min', low=1, high=100_000)
+    locked = Lesson.objects.select_for_update(no_key=True).get(pk=lesson.pk)
+    lesson.status, lesson.duration_min, lesson.starts_at = locked.status, locked.duration_min, locked.starts_at
+    if lesson.status != Lesson.Status.LIVE:
+        raise ValidationError({'detail': _("Faqat jonli darsni uzaytirish mumkin.")})
+    if seen is not None and seen != lesson.duration_min:
+        return lesson, []
+    if lesson.duration_min + minutes > limit:
+        raise ValidationError({'minutes': _("Dars ko'pi bilan %(n)s daqiqa davom etishi mumkin.") % {'n': limit}})
+    old_end = lesson.starts_at + timedelta(minutes=lesson.duration_min)
+    lesson.duration_min += minutes
+    lesson.ending_warned_at = None
+    lesson.save(update_fields=['duration_min', 'ending_warned_at'])
+    moved = _shift_following_lessons(lesson, old_end=old_end, delta=timedelta(minutes=minutes))
+    for item, old_start in moved:
+        lesson_rescheduled(teacher=teacher, lesson=item, old_start=old_start, moved=[item], extended=True)
+    audit.record(
+        action='lesson.extend', actor=teacher, target=lesson, request=request,
+        meta={'minutes': minutes, 'shifted': [str(item.pk) for item, _old in moved]},
+    )
+    return lesson, moved
+
+
+def _shift_following_lessons(lesson: Lesson, *, old_end, delta) -> list:
+    """O'qituvchining shu darsdan keyingi rejalashtirilgan darslari: oldingisi ustiga chiqib qolgani `delta` ga suriladi,
+    u ham navbatdagisiga tegsa, zanjir davom etadi. Orada bo'sh vaqt yetsa to'xtaydi."""
+    following = (
+        Lesson.objects.select_for_update(of=('self',), no_key=True).select_related('course')
+        .filter(
+            course__teacher_id=lesson.course.teacher_id, course__is_active=True,
+            status=Lesson.Status.SCHEDULED, starts_at__gte=old_end,
+        )
+        .order_by('starts_at')
+    )
+    moved, busy_until = [], old_end + delta
+    for item in following:
+        if item.starts_at >= busy_until:
+            break
+        old_start = item.starts_at
+        item.starts_at = old_start + delta
+        item.save(update_fields=['starts_at'])
+        moved.append((item, old_start))
+        busy_until = item.starts_at + timedelta(minutes=item.duration_min)
+    return moved
+
+
+def send_lesson_ending_reminders(*, now=None) -> int:
+    """Tugashiga 10 daqiqa qolgan jonli darsning o'qituvchisidan davom ettirish-ettirmaslikni so'raydi (har davomiylikka
+    bir marta). Har daqiqada `run_scheduler` chaqiradi."""
+    from apps.notifications.services import send_event
+
+    now = now or timezone.now()
+    sent = 0
+    waiting = Lesson.objects.filter(
+        status=Lesson.Status.LIVE, ending_warned_at__isnull=True, course__is_active=True,
+    ).select_related('course', 'course__teacher')
+    for lesson in waiting:
+        left = lesson.starts_at + timedelta(minutes=lesson.duration_min) - now
+        if left > ENDING_WARNING_BEFORE:
+            continue
+        # avval belgilanadi: ikki jarayon bir paytda yurganda ham savol bitta bo'ladi
+        if not Lesson.objects.filter(pk=lesson.pk, ending_warned_at__isnull=True).update(ending_warned_at=now):
+            continue
+        title = lesson.title or lesson.course.title
+        if left > timedelta(0):
+            text = f'«{title}» darsi tugashiga {minutes_left(left)} daqiqa qoldi. Davom ettirasizmi?'
+        else:
+            text = f'«{title}» darsining rejadagi vaqti tugadi. Davom ettirasizmi?'
+        try:
+            with transaction.atomic():
+                send_event(
+                    sender=lesson.course.teacher, recipients=[lesson.course.teacher], kind='lesson.ending_soon',
+                    description=text, link_type='lesson', link_id=str(lesson.id),
+                    data={
+                        'lesson_id': str(lesson.id), 'course_id': str(lesson.course_id), 'duration_min': lesson.duration_min,
+                        'ends_at': (lesson.starts_at + timedelta(minutes=lesson.duration_min)).isoformat(),
+                        'extend_options': EXTEND_OPTIONS,
+                    },
+                )
+            sent += 1
+        except Exception:  # noqa: BLE001 — bitta buzuq dars qolganlarini to'xtatmasin
+            logging.getLogger('apps').warning('lesson.ending_soon yuborilmadi (%s)', lesson.pk, exc_info=True)
+    return sent
+
+
 def auto_finish_expired_lessons(*, now=None) -> int:
     """HAQIQIY boshlangan vaqti (live_started_at + duration_min + 30 daqiqa
     grace) o'tib ketgan, lekin hali LIVE holatda qolib ketgan darslarni
@@ -1094,7 +1197,7 @@ def auto_finish_expired_lessons(*, now=None) -> int:
             if lesson.first_live_at:
                 # Mutlaq chegara (2026-12-18): o'qituvchi qayta kirib `live_started_at`ni yangilayversa ham dars birinchi
                 # boshlanganidan duration + 3 soatdan oshib "Dars ketmoqda" bo'lib qolmaydi.
-                ends_at = min(ends_at, lesson.first_live_at + timedelta(minutes=lesson.duration_min + 180))
+                ends_at = min(ends_at, lesson.first_live_at + timedelta(minutes=lesson.duration_min + settings.LESSON_AUTO_FINISH_CAP_MIN))
         else:
             # Hech qachon jonli bo'lmagan (lekin nima uchundir LIVE holatda
             # qolib ketgan) eski yozuvlar uchun zaxira — eski xatti-harakat.

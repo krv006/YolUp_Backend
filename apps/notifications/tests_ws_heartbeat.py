@@ -1,14 +1,16 @@
 """WS heartbeat va bardoshlilik (2026-12-06): `ping` -> `pong`; noto'g'ri xabar ulanishni uzmaydi."""
 from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
-from rest_framework.test import APITestCase
+from rest_framework.test import APITransactionTestCase
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.accounts.models import User
 from root.asgi import application
 
 
-class WebsocketHeartbeatTests(APITestCase):
+class WebsocketHeartbeatTests(APITransactionTestCase):
+    # TransactionTestCase: `database_sync_to_async` har chaqiruvda `close_old_connections()` qiladi; `TestCase` tranzaksiyasi
+    # ichida (autocommit o'chiq) Django ulanishni yopib yuboradi va Postgres'da test yiqiladi (sqlite'da ko'rinmaydi)
     async def connect(self):
         user = await database_sync_to_async(User.objects.create_user)(username='ws_hb', password='x', role=User.Role.STUDENT)
         comm = WebsocketCommunicator(application, f'/ws/notifications/?token={AccessToken.for_user(user)}')

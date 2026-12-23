@@ -91,6 +91,7 @@ def push_title(notification: Notification) -> str:
 
 # Faqat ilova ichida ko'rinadigan turlar: push (brauzer/telefon) va email ketmaydi
 IN_APP_ONLY_KINDS = frozenset({'lesson.finished'})
+NO_EMAIL_KINDS = frozenset({'lesson.ending_soon'})  # daqiqalar ichida eskiradigan so'rov: faqat ilova va push
 BROADCAST_INLINE_LIMIT = 50  # shundan ko'p oluvchiga WS tarqatish fonda
 
 
@@ -148,7 +149,8 @@ def send_notification(
     if kind not in IN_APP_ONLY_KINDS:
         transaction.on_commit(lambda: background.run(send_web_push, notification, recipients))
         transaction.on_commit(lambda: background.run(send_mobile_push, notification, recipients))
-        transaction.on_commit(lambda: send_email_notification(notification, recipients))
+        if kind not in NO_EMAIL_KINDS:
+            transaction.on_commit(lambda: send_email_notification(notification, recipients))
     audit.record(
         action='notification.send', actor=sender, target=notification,
         meta={'target_type': target_type, 'recipient_count': len(recipients)}, request=request,

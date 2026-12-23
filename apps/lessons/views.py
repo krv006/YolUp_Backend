@@ -373,7 +373,7 @@ class LessonViewSet(viewsets.ModelViewSet):
             return [RequirePerm('lesson.schedule')()]
         if self.action in ('update', 'partial_update', 'destroy'):
             return [RequirePerm('lesson.edit')()]
-        if self.action == 'finish':
+        if self.action in ('finish', 'extend'):
             return [RequirePerm('lesson.finish')()]
         if self.action == 'cancel':
             return [RequirePerm('lesson.cancel')()]
@@ -583,6 +583,24 @@ class LessonViewSet(viewsets.ModelViewSet):
             post_recording=_as_bool(request.data.get('post_recording'), True if lesson.post_recording is None else lesson.post_recording),
         )
         return Response(LessonSerializer(lesson).data)
+
+    @action(detail=True, methods=['post'])
+    def extend(self, request, pk=None):
+        """Jonli darsni uzaytirish: `{minutes, current_duration_min?}`. Ustiga chiqib qolgan keyingi darslar ham shuncha
+        suriladi va javobdagi `shifted` da qaytadi."""
+        lesson, moved = services.extend_lesson(
+            teacher=request.user, lesson=self.get_object(), minutes=request.data.get('minutes'),
+            current_duration_min=request.data.get('current_duration_min'), request=request,
+        )
+        data = LessonSerializer(lesson, context=self.get_serializer_context()).data
+        data['shifted'] = [
+            {
+                'id': str(item.id), 'title': item.title or item.course.title, 'course_title': item.course.title,
+                'old_starts_at': old_start.isoformat(), 'starts_at': item.starts_at.isoformat(),
+            }
+            for item, old_start in moved
+        ]
+        return Response(data)
 
     @action(detail=True, methods=['get', 'patch'], url_path='recording-choice')
     def recording_choice(self, request, pk=None):
