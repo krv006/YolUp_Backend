@@ -30,7 +30,7 @@ def category_of(kind: str, link_type: str = '') -> str:
         return 'submission'
     if kind.startswith('payment'):
         return 'payment'
-    if kind in ('lesson.finished', 'lesson.scheduled', 'lesson.scheduled_today', 'lesson.started', 'lesson.rescheduled'):
+    if kind in ('lesson.finished', 'lesson.scheduled', 'lesson.scheduled_today', 'lesson.started', 'lesson.rescheduled', 'lesson.ending_soon'):
         return 'lesson_reminder'
     return 'announcement'
 
@@ -57,7 +57,7 @@ KIND_TITLES = {
     'security.session_ended': 'Seans tugatildi', 'homework_due_soon': 'Vazifa muddati yaqin', 'link.request': "Bog'lanish so'rovi", 'link.remind': "Bog'lanish eslatmasi",
     'enrollment.approved': 'Guruhga qabul', 'enrollment.declined': "Qo'shilish so'rovi rad etildi", 'enrollment.invited': 'Guruhga taklif',
     'enrollment.invitation_accepted': 'Taklif qabul qilindi', 'enrollment.invitation_declined': 'Taklif rad etildi',
-    'member_joined': "Qo'shilish so'rovi", 'club_added': "Klubga qo'shildingiz", 'lesson.started': 'Dars boshlandi', 'lesson.rescheduled': "Dars vaqti o'zgardi",
+    'member_joined': "Qo'shilish so'rovi", 'club_added': "Klubga qo'shildingiz", 'lesson.started': 'Dars boshlandi', 'lesson.rescheduled': "Dars vaqti o'zgardi", 'lesson.ending_soon': 'Dars tugayapti',
     'lesson.scheduled_today': 'Bugungi dars', 'lesson_reminder': 'Dars eslatmasi', 'exam_reminder': 'Imtihon eslatmasi',
     'payment_reminder': "To'lov eslatmasi", 'quiz_result': 'Test natijasi', 'mention': 'Sizni eslatishdi',
     'chat.direct_request': "Yozish so'rovi", 'chat.direct_open': 'Yangi suhbat', 'chat.direct_accept': "Yozish so'rovi qabul qilindi",

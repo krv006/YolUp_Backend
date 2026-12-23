@@ -147,6 +147,8 @@ class LessonSerializer(serializers.ModelSerializer):
     attended = serializers.SerializerMethodField()
     # Jonli darsda yozuv haqiqatan ketyaptimi (REC belgisi shunga qarab); `recording_started_at` — boshlangan vaqt
     recording_active = serializers.SerializerMethodField()
+    # Rejadagi tugash payti (boshlanish + davomiylik, uzaytirishlar bilan): taymer va «10 daqiqa qoldi» oynasi uchun
+    ends_at = serializers.SerializerMethodField()
     recording_started_at = serializers.SerializerMethodField()
     # "Davomat ochiq" kartasi chiqadigan vaqt: dars boshlanishidan ATTENDANCE_OPENS_MINUTES oldin
     attendance_opens_at = serializers.SerializerMethodField()
@@ -164,7 +166,7 @@ class LessonSerializer(serializers.ModelSerializer):
         model = Lesson
         fields = [
             'id', 'course', 'course_title', 'title', 'note', 'starts_at',
-            'duration_min', 'status', 'room_name', 'created_at',
+            'duration_min', 'ends_at', 'status', 'room_name', 'created_at',
             'avg_rating', 'rating_count', 'quiz', 'quiz_id', 'recurrence', 'recurrence_id',
             'students_count', 'participants_count', 'attendance_rate', 'joined_count', 'focus_exits', 'assignment',
             'my_rating', 'attended', 'recording_active', 'recording_started_at', 'post_recording',
@@ -175,6 +177,9 @@ class LessonSerializer(serializers.ModelSerializer):
             'duration_min': {'min_value': 1, 'max_value': 720},  # 0 va 100000 daqiqalik dars bo'lmaydi
             'note': {'max_length': MAX_NOTE},
         }
+
+    def get_ends_at(self, obj) -> str:
+        return serializers.DateTimeField().to_representation(obj.starts_at + timedelta(minutes=obj.duration_min))
 
     def validate_recurrence(self, value):
         """`{freq: 'weekly', weeks: 1..52, weekdays: [0..6]}` — faqat dars YARATILGANDA (seriya ochish) ma'noli."""

@@ -33,6 +33,7 @@ JOBS = [
     ('sync_ai_quizzes', 'sync_ai_quizzes', (), 30),
     ('sync_exam_writing_ai', 'sync_exam_writing_ai', (), 30),
     ('send_lesson_reminders', 'send_lesson_reminders', (), 60),
+    ('send_lesson_ending_reminders', 'send_lesson_ending_reminders', (), 60),  # «davom ettirasizmi?» (10 daqiqa qolganda)
     ('sync_homework_ai', 'sync_homework_ai', (), 60),
     ('check_disk', 'check_disk', (), 1800),
     ('check_cpu_steal', 'check_cpu_steal', (), 60),  # hypervisor yadrolarni sekinlashtirmayotganini kuzatadi (steal >= 3% doimiy bo'lsa adminlarga)

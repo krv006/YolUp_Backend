@@ -3620,3 +3620,16 @@ msgstr "Неверный адрес push-уведомлений."
 #: apps/chat/consumers.py
 msgid "Xabarlar juda tez yuborilyapti. Biroz kutib qayta urinib ko'ring."
 msgstr "Сообщения отправляются слишком часто. Подождите немного и попробуйте снова."
+
+msgid "Faqat o'qituvchi darsni uzaytira oladi."
+msgstr "Продлить урок может только преподаватель."
+
+msgid "Necha daqiqaga uzaytirishni yuboring."
+msgstr "Укажите, на сколько минут продлить."
+
+msgid "Faqat jonli darsni uzaytirish mumkin."
+msgstr "Продлить можно только идущий урок."
+
+#, python-format
+msgid "Dars ko'pi bilan %(n)s daqiqa davom etishi mumkin."
+msgstr "Урок может длиться не более %(n)s минут."

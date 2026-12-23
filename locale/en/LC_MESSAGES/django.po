@@ -3622,3 +3622,16 @@ msgstr "Invalid push endpoint."
 #: apps/chat/consumers.py
 msgid "Xabarlar juda tez yuborilyapti. Biroz kutib qayta urinib ko'ring."
 msgstr "Messages are being sent too fast. Wait a moment and try again."
+
+msgid "Faqat o'qituvchi darsni uzaytira oladi."
+msgstr "Only the teacher can extend the lesson."
+
+msgid "Necha daqiqaga uzaytirishni yuboring."
+msgstr "Send how many minutes to extend by."
+
+msgid "Faqat jonli darsni uzaytirish mumkin."
+msgstr "Only a live lesson can be extended."
+
+#, python-format
+msgid "Dars ko'pi bilan %(n)s daqiqa davom etishi mumkin."
+msgstr "A lesson can last at most %(n)s minutes."
