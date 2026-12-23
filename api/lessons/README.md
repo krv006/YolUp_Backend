@@ -19,6 +19,7 @@ Guruh (kurs) va dars bilan bog'liq hamma funksiyalar.
 | [yopiq-guruh.md](yopiq-guruh.md) | Yopiq guruh (`is_listed`): katalogda ko'rinmaydi, faqat havola/taklif bilan. |
 | [dars-rejalashtirish.md](dars-rejalashtirish.md) | Darslarni ommaviy rejalashtirish. Takroriy jadval, bir nechta darsni birdan qo'shish va vaqt to'qnashuvini tekshirish. |
 | [darsni-yakunlash-va-bekor-qilish.md](darsni-yakunlash-va-bekor-qilish.md) | Darsni yakunlash va bekor qilish. O'qituvchi darsni tugatadi yoki bekor qiladi. |
+| [darsni-uzaytirish.md](darsni-uzaytirish.md) | Darsni uzaytirish. O'qituvchi jonli darsni cho'zadi, keyingi darslar suriladi. |
 | [dars-baholash.md](dars-baholash.md) | Darsni baholash. O'quvchi tugagan darsga baho qo'yadi. |
 | [kutish-zali.md](kutish-zali.md) | Darsga kirish oldidan kutish ekrani. Hozir darsni kutayotganlar soni. |
 | [dars-eslatmasi.md](dars-eslatmasi.md) | Dars eslatmasi. Foydalanuvchi o'zi uchun dars oldidan eslatma qo'yadi. |

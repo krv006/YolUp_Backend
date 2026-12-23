@@ -13,6 +13,10 @@ O'qituvchi darsni tugatadi yoki bekor qiladi.
 
 Dars tugaganda o'qituvchiga `kind: "lesson.finished"` bildirishnomasi keladi (faqat ilova ichida).
 
+## Avtomatik yakunlash (2026-12-24)
+
+Yakunlanmay qolgan jonli dars o'qituvchi oxirgi marta kirganidan `duration_min + 30` daqiqada, lekin birinchi boshlanishdan `duration_min + 60` daqiqadan kech bo'lmay yopiladi. Cho'zish uchun [darsni uzaytirish](darsni-uzaytirish.md) ishlatiladi.
+
 ## Xatolar
 
 | HTTP | Qachon |

@@ -50,6 +50,7 @@ Yangi turlar (2026-12-22):
 | `kind` | Kimga | `title` | `link_type` / `link_id` |
 |---|---|---|---|
 | `lesson.rescheduled` | o'quvchilar va tasdiqlangan ota-onalar | Dars vaqti o'zgardi | `lesson` / dars id (kategoriya `lesson_reminder`) |
+| `lesson.ending_soon` | dars o'qituvchisi | Dars tugayapti | `lesson` / dars id (kategoriya `lesson_reminder`; `data.extend_options`) |
 | `exam_rescheduled` | guruh o'quvchilari | Imtihon vaqti o'zgardi | `exam` / imtihon id |
 | `exam_cancelled` | guruh o'quvchilari | Imtihon bekor qilindi | - |
 | `course_deleted` | a'zolar va tasdiqlangan ota-onalar | Guruh yopildi | - (`data.course_id`) |
