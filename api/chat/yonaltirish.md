@@ -23,6 +23,10 @@ Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik 
 | 403 | `download_forbidden`: yuklab olish yopiq guruhdagi yoki yuborgan odam yopgan (`allow_download: false`) faylni uzatib bo'lmaydi |
 | 404 | Chat yoki xabar topilmadi |
 
+## Hammasi yoki hech biri (2026-12-23)
+
+Ro'yxatdagi bitta xabar rad etilsa (`400` yoki `403`) hech bir xabar uzatilmaydi. Avval shunday holatda oldingi xabarlar uzatilib qolishi mumkin edi. Xatodan keyin butun ro'yxatni (rad etilganini olib tashlab) qayta yuboring.
+
 ## Bog'liq hujjatlar
 
 - [Chat WebSocket](../../websocket/chat.md)

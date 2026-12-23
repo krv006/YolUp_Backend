@@ -25,6 +25,10 @@ Foydalanuvchi sozlamalari `me` orqali: `notify_messages, notify_email, notify_ch
 | 400 | Maydon xatosi |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 
+## `endpoint` talabi (2026-12-23)
+
+`endpoint` brauzer bergan ochiq internetdagi `https` manzili bo'lishi kerak. Boshqa manzil `400` qaytaradi ("Push manzili noto'g'ri."). Brauzer bergan qiymatni o'zgartirmay yuboring.
+
 ## Bog'liq hujjatlar
 
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)

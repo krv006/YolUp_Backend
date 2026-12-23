@@ -19,6 +19,10 @@ Yangi sahifa, nomini o'zgartirish va joriy sahifani belgilash.
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Faqat o'qituvchi |
 | 404 | Dars topilmadi |
 
+## Yangi sahifani kim ochadi (2026-12-23)
+
+Chizish ruxsati berilgan o'quvchi faqat birinchi sahifaga (`0`) va o'qituvchi ochgan sahifalarga chizadi. Mavjud bo'lmagan sahifaga chizsa `400` ("Bunday sahifa yo'q."). Yangi sahifani faqat o'qituvchi ochadi.
+
 ## Bog'liq hujjatlar
 
 - [Doska WebSocket](../../websocket/doska.md)

@@ -33,6 +33,10 @@ Darslar ro'yxatidagi har darsda va `.../lessons/<id>/` dagi `lesson` obyektida `
 | 403 | Materiallarni ko'rish huquqi yo'q |
 | 404 | Guruh yoki dars topilmadi; doska bo'sh (PDF yo'q) |
 
+## Doska qachon ko'rinadi (2026-12-23, buzuvchi)
+
+O'quvchi va ota-ona doskani faqat **jonli yoki tugagan** darsda ko'radi. Boshlanmagan yoki bekor qilingan darsda `has_board: false`, `board_count` sanalmaydi, `board.pdf` esa `403` ("Dars hali boshlanmagan." yoki "Dars bekor qilingan."). Jonli darsdan chetlatilgan o'quvchi dars tugaguncha ko'rmaydi (`403`). O'qituvchi va admin uchun o'zgarish yo'q. Bu doskaning o'z qoidasi bilan bir xil.
+
 ## Bog'liq hujjatlar
 
 - [Autentifikatsiya](../../umumiy/autentifikatsiya.md)

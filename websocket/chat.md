@@ -35,11 +35,15 @@ Manzil: `wss://<API_DOMENI>/ws/chat/<room_id>/?token=<access>`. Yo'nalish: ikki 
 | `message_reaction` | `payload {room_id, message_id, reactions}` | Xabarning to'liq reaksiyalari |
 | `room_updated` | `room, kind, course_id, title, description, image, allow_downloads, announcement_only, announcement_mode` | Guruh yoki kanalning rasmi, nomi, tavsifi yoki yuklab olish ruxsati o'zgardi. `announcement_*` eskirgan, doim `false` |
 | `removed` | `reason?, room?` | Xonadan chiqarildingiz; `reason: "room_deleted"` bo'lsa xonaning o'zi o'chirildi. Keyin `4403` bilan yopiladi, qayta ulanmang |
-| `error` | `detail` | Yuborgan xabaringiz qabul qilinmadi |
+| `error` | `detail` | Yuborgan xabaringiz qabul qilinmadi (yozish huquqi yo'q yoki juda tez yuborilyapti) |
 
 Ba'zi o'zgarishlar ikki shaklda keladi (masalan `message_updated` va `message_edited`, `reaction` va `message_reaction`). Mijozda bittasini ishlating yoki takror qo'llashga chidamli qiling.
 
 Yozish huquqi yo'q a'zoning `typing` hodisasi boshqalarga yuborilmaydi (2026-12-22). Yozish maydoni yopiq bo'lsa uni yubormang.
+
+## Xabar tezligi (2026-12-23)
+
+Bitta foydalanuvchi WebSocket orqali daqiqasiga 120 ta xabargacha yubora oladi. Undan ko'pi saqlanmaydi va `error` keladi: matnni maydonda saqlab qoling, biroz kutib qayta yuboring. Ulanish yopilmaydi.
 
 ## Bog'liq hujjatlar
 

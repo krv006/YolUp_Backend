@@ -22,6 +22,10 @@ Dars tugaganda o'qituvchiga `kind: "lesson.finished"` bildirishnomasi keladi (fa
 | 403 | Rolda kerakli ruxsat kaliti yo'q (tasdiqlanmagan o'qituvchida hech qanday ruxsat yo'q); Faqat guruh o'qituvchisi |
 | 404 | Dars topilmadi |
 
+## Qayta yakunlash (2026-12-23)
+
+Allaqachon yakunlangan darsni qayta yakunlash xato bermaydi, lekin doska PDF'i chatga ikkinchi marta tushmaydi va xabarlar takrorlanmaydi. PDF ni qayta yuborish uchun [doskani chatga yuborish](../board/pdf-va-chatga-yuborish.md) ishlatiladi.
+
 ## Bog'liq hujjatlar
 
 - [Yozuvni yuklash](yozuv-yuklash.md)
