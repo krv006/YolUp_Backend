@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import User
+from apps.core import audit
 from apps.core.limits import limited_text
 from apps.quizzes import ai_usage, grading, ielts_writing, llm
 from apps.quizzes.models import Question, Quiz
@@ -132,10 +133,13 @@ def create_template(*, owner: User, name: str, description: str, items, scoring)
     )
 
 
+@transaction.atomic
 def delete_template(*, owner: User, template_id) -> None:
-    deleted, _rows = ExamTemplate.objects.filter(pk=template_id, owner=owner).delete()
-    if not deleted:
+    template = ExamTemplate.objects.filter(pk=template_id, owner=owner).first()
+    if template is None:
         raise NotFound(_('Shablon topilmadi.'))
+    audit.record(action='exam_template.delete', actor=owner, target=template, meta={'name': template.name})
+    template.delete()
 
 
 def list_templates(user: User) -> list:
@@ -301,6 +305,7 @@ def delete_exam(*, teacher: User, exam: Exam) -> None:
     _exam_reminders(exam.id).delete()
     when = timezone.localtime(exam.starts_at).strftime('%d.%m.%Y %H:%M')
     transaction.on_commit(lambda: _notify_exam(exam, 'exam_cancelled', f'{when} dagi «{exam.title}» imtihoni bekor qilindi.'))
+    audit.record(action='exam.delete', actor=teacher, target=exam, meta={'title': exam.title})
     exam.delete()
 
 

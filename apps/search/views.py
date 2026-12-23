@@ -11,6 +11,7 @@ from apps.chat import contacts as chat_contacts
 from apps.chat import selectors as chat_selectors
 from apps.chat.models import Message
 from apps.core.permissions import RequirePerm
+from apps.core.text import clean_text
 from apps.lessons import selectors as lesson_selectors
 from apps.quizzes import selectors as quiz_selectors
 
@@ -108,7 +109,7 @@ class SearchView(APIView):
     permission_classes = [RequirePerm('course.view')]
 
     def get(self, request):
-        q = (request.query_params.get('q') or '').strip()
+        q = clean_text(request.query_params.get('q'), 'q')
         kind = request.query_params.get('type') or 'all'
         if kind != 'all' and kind not in TYPES:
             raise ValidationError({'type': f"Mumkin: all, {', '.join(TYPES)}"})

@@ -405,3 +405,54 @@ class MaterialMonthTests(MaterialTests):
         self.assertEqual(len(filtered['lessons']), 2)
         self.assertEqual(len(filtered['months']), 2)  # xulosa filtrga bog'liq emas
         self.assertEqual(self.api(self.teacher).get(url + '?month=2026-13').status_code, 400)
+
+
+class BoardBeforeLessonTests(TestCase):
+    """Doskani o'quvchi va ota-ona faqat boshlangan yoki tugagan darsda ko'radi — materiallar orqali ham (boshqa eshik emas)."""
+
+    api, post = MaterialTests.api, MaterialTests.post
+
+    def setUp(self):
+        MaterialTests.setUp(self)  # o'qituvchi, o'quvchi, ota-ona va guruh (testlari meros olinmaydi)
+        from django.utils import timezone
+
+        from apps.board.models import BoardSheet
+
+        self.lesson = Lesson.objects.create(course=self.course, title='Ertangi dars', starts_at=timezone.now(), status='scheduled')
+        BoardSheet.objects.create(lesson=self.lesson, index=0, strokes=[
+            {'id': 's', 'points': [[1, 1], [9, 9]], 'color': '#000', 'width': 2},
+        ])
+        self.post(lesson=str(self.lesson.id))  # o'quvchi darsni ro'yxatda ko'rishi uchun fayl ham bor
+
+    def view(self, user):
+        api = self.api(user)
+        folder = api.get(f'/api/v1/materials/lessons/{self.lesson.id}/').json()
+        row = api.get(f'/api/v1/materials/courses/{self.course.id}/lessons/').json()['lessons'][0]
+        card = api.get('/api/v1/materials/courses/').json()[0]
+        pdf = api.get(f'/api/v1/materials/lessons/{self.lesson.id}/board.pdf').status_code
+        return (folder['board'] is not None, row['has_board'], card['board_count'], pdf)
+
+    def set_status(self, status):
+        Lesson.objects.filter(pk=self.lesson.pk).update(status=status)
+
+    def test_prepared_board_is_hidden_until_the_lesson_starts(self):
+        for user in (self.student, self.parent):
+            with self.subTest(user=user.username):
+                self.assertEqual(self.view(user), (False, False, 0, 403))
+        self.assertEqual(self.view(self.teacher), (True, True, 1, 200))
+
+    def test_board_opens_for_live_and_finished_lessons(self):
+        for status in ('live', 'finished'):
+            self.set_status(status)
+            for user in (self.student, self.parent):
+                with self.subTest(status=status, user=user.username):
+                    self.assertEqual(self.view(user), (True, True, 1, 200))
+
+    def test_student_removed_from_a_live_lesson_cannot_take_its_board(self):
+        from apps.lessons.models import LessonBan
+
+        self.set_status('live')
+        LessonBan.objects.create(lesson=self.lesson, student=self.student, banned_by=self.teacher)
+        self.assertEqual(self.view(self.student), (False, False, 0, 403))
+        self.set_status('finished')  # dars tugagach doska materiallarda ochiladi (board bilan bir xil qoida)
+        self.assertEqual(self.view(self.student), (True, True, 1, 200))

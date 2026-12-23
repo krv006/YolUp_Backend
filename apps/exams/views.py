@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from apps.core.permissions import RequirePerm
 
 from . import selectors, services
-from .models import Exam
+from .models import Exam, ExamAttempt
 from .serializers import (
     AnswersSerializer,
     ExamCreateSerializer,
@@ -94,7 +94,7 @@ class ExamListCreateView(APIView):
 
     def get(self, request):
         now = timezone.now()
-        exams = selectors.exams_for(request.user)
+        exams = selectors.exams_for(request.user).prefetch_related('sections')
         course = request.query_params.get('course')
         if course:
             exams = exams.filter(course_id=course)
@@ -112,11 +112,13 @@ class ExamListCreateView(APIView):
             user=request.user, kind=ReminderPref.Kind.EXAM, target_id__in=[exam.id for exam in exams],
         ).values_list('target_id', 'minutes_before'))
         is_student = request.user.role == 'student'
+        taken = set(ExamAttempt.objects.filter(student=request.user, exam__in=exams).values_list('exam_id', flat=True)) \
+            if is_student else set()  # qatnashmagan imtihonda natija yo'q: hisoblab o'tirilmaydi
         for exam, row in zip(exams, rows):
             row['has_reminder'] = exam.id in mine
             row['reminder_minutes'] = mine.get(exam.id)
             if is_student:
-                row['my_total'] = services.my_total(exam, request.user) if row.get('state') == 'finished' else None
+                row['my_total'] = services.my_total(exam, request.user) if exam.id in taken and row.get('state') == 'finished' else None
             if child is not None:
                 row['child_result'] = services.child_result(exam, request.user, child) if row.get('state') == 'finished' else None
         return Response(rows)

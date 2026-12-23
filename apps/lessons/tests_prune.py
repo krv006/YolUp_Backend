@@ -42,7 +42,8 @@ class PruneBase(TestCase):
 class CourseDeleteFilesTests(PruneBase):
     def test_delete_course_removes_every_recording_file(self):
         self.make_recording()
-        services.delete_course(teacher=self.teacher, course=self.course, request=None)
+        with self.captureOnCommitCallbacks(execute=True):  # fayllar commit'dan keyin o'chadi
+            services.delete_course(teacher=self.teacher, course=self.course, request=None)
         self.assertEqual(list(self.root.iterdir()), [])
         self.assertFalse(LessonRecording.objects.exists())
 

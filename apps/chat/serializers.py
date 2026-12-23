@@ -1,3 +1,4 @@
+from django.db.models.manager import BaseManager
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -199,6 +200,20 @@ class MessageSerializer(serializers.ModelSerializer):
         }
 
 
+class ChatRoomRowsSerializer(serializers.ListSerializer):
+    """Ro'yxat: kurs guruhlari a'zolari bitta so'rov bilan — `members_count`, `online_count` va `can_write` shundan oladi."""
+
+    def to_representation(self, data):
+        rooms = list(data.all() if isinstance(data, BaseManager) else data)
+        courses = [room for room in rooms if room.kind == ChatRoom.Kind.COURSE and room.course_id]
+        members = selectors.member_ids_map(courses)
+        self.context.setdefault('_member_ids', {}).update(members)
+        user = self.context['request'].user
+        for room in courses:
+            selectors.remember_membership(user, room, user.id in members[room.pk])
+        return super().to_representation(rooms)
+
+
 class ChatRoomSerializer(serializers.ModelSerializer):
     """Chat ro'yxati qatori — Telegram uslubidagi list uchun hamma narsa bitta joyda."""
 
@@ -230,6 +245,7 @@ class ChatRoomSerializer(serializers.ModelSerializer):
     capabilities = serializers.SerializerMethodField()
 
     class Meta:
+        list_serializer_class = ChatRoomRowsSerializer
         model = ChatRoom
         fields = [
             'id', 'kind', 'course', 'direct_status', 'image', 'announcement_only', 'announcement_mode', 'can_write', 'can_comment',
@@ -427,7 +443,14 @@ class ChatRoomSerializer(serializers.ModelSerializer):
 
     def get_members_count(self, obj) -> int | None:
         # Kanal va kurs guruhi: o'qituvchi + a'zolar (`online_count` ham shu ro'yxatdan hisoblanadi, shuning uchun onlayn <= a'zolar)
-        return len(selectors.member_ids(obj)) if obj.kind in (ChatRoom.Kind.CHANNEL, ChatRoom.Kind.COURSE) else None
+        return len(self._member_ids(obj)) if obj.kind in (ChatRoom.Kind.CHANNEL, ChatRoom.Kind.COURSE) else None
+
+    def _member_ids(self, obj) -> list:
+        """A'zolar ro'yxati (`members_count` va `online_count` uchun bir marta); ro'yxatda hamma xonaga birdan olinadi."""
+        cache = self.context.setdefault('_member_ids', {})
+        if obj.pk not in cache:
+            cache[obj.pk] = selectors.member_ids(obj)
+        return cache[obj.pk]
 
     def get_capabilities(self, obj) -> dict:
         """Xona darajasidagi huquqlar: yozish, qadash va boshqalarning xabarini hamma uchun o'chirish."""
@@ -445,7 +468,7 @@ class ChatRoomSerializer(serializers.ModelSerializer):
         return caps
 
     def get_online_count(self, obj) -> int:
-        return len(presence.online_ids(selectors.member_ids(obj)))
+        return len(presence.online_ids(self._member_ids(obj)))
 
 
 def member_row(user, online: set, request=None) -> dict:

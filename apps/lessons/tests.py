@@ -967,7 +967,8 @@ class RecordingTests(APITestCase):
     def test_delete_teacher_only(self):
         r = self.api(self.student).delete(f'/api/v1/lessons/{self.lesson.id}/recording/')
         self.assertEqual(r.status_code, 403)
-        r = self.api(self.teacher).delete(f'/api/v1/lessons/{self.lesson.id}/recording/')
+        with self.captureOnCommitCallbacks(execute=True):  # fayl commit'dan keyin o'chadi
+            r = self.api(self.teacher).delete(f'/api/v1/lessons/{self.lesson.id}/recording/')
         self.assertEqual(r.status_code, 204)
         from pathlib import Path
 

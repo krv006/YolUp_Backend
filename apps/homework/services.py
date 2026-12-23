@@ -11,9 +11,10 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, prefetch_related_objects
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
@@ -21,7 +22,7 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied, 
 from apps.accounts.models import ParentChildLink, User
 from apps.core import audit
 from apps.core.limits import MAX_NOTE, check_ahead, limited_text
-from apps.core.text import clean_text, parse_moment, time_left
+from apps.core.text import clean_text, map_text, parse_moment, time_left, xml_safe
 from apps.core.uploads import original_file_name
 from apps.lessons.models import Course, Enrollment, Lesson
 
@@ -54,6 +55,7 @@ VOICE_MAX_MS = 10 * 60 * 1000
 
 # Vazifa matni (rich HTML): ruxsat etilgan teg/atribut/CSS ro'yxati va tozalash `html_clean` da (2026-11-23).
 MAX_BODY_CHARS = 300_000
+RECHECK_LOCK_SECONDS = 300  # AI xizmatiga yuborish shundan uzoq davom etmaydi
 
 
 def sanitize_html(html: str) -> str:
@@ -610,7 +612,7 @@ def send_deadline_reminders(*, now=None) -> dict:
     from django.db.models import Q
 
     assignments = (
-        Assignment.objects.filter(due_at__isnull=False, due_at__gt=now, status=Assignment.Status.ACTIVE)
+        Assignment.objects.filter(due_at__isnull=False, due_at__gt=now, status=Assignment.Status.ACTIVE, course__is_active=True)
         .filter(Q(reminder_halfway_sent_at__isnull=True) | Q(reminder_1h_sent_at__isnull=True) | Q(reminder_parents_sent_at__isnull=True))
         .select_related('course', 'course__teacher')
     )
@@ -650,10 +652,13 @@ def send_deadline_reminders(*, now=None) -> dict:
     return sent
 
 
+@transaction.atomic
 def delete_assignment(*, teacher: User, assignment_id) -> None:
     a = _get_assignment(assignment_id, allow_bank=True)
     if not _is_owner(a, teacher):
         raise PermissionDenied(_("Faqat kurs o'qituvchisi vazifani o'chira oladi."))
+    # o'quvchi ishlari ham birga o'chadi: kim, nimani, nechta ish bilan o'chirgani qolsin
+    audit.record(action='homework.delete', actor=teacher, target=a, meta={'title': a.title, 'submissions': a.submissions.count()})
     a.delete()
 
 
@@ -913,37 +918,66 @@ def list_assignments(*, user: User, course_id=None, status=None) -> list:
 
 
 def _list_course_assignments(*, user: User, course: Course, status=None) -> list:
-    result = []
     queryset = course.assignments.select_related('lesson').all()
-    if course.teacher_id != user.id:
+    is_teacher = course.teacher_id == user.id
+    if not is_teacher:
         queryset = hw_selectors.for_viewer(queryset.filter(status=Assignment.Status.ACTIVE), user)  # qoralamalar faqat o'qituvchiga
     elif status in ('draft', 'active', 'published'):
         queryset = queryset.filter(status=_clean_status(status))
-    for a in queryset:
+    assignments = list(queryset)
+    if not assignments:
+        return []
+    build = _teacher_rows if is_teacher else _viewer_rows
+    return build(user, course, assignments)
+
+
+def _teacher_rows(user: User, course: Course, assignments: list) -> list:
+    """O'qituvchi ro'yxati: hamma vazifaning sanoqlari bir nechta so'rov bilan (har vazifaga 7 tadan so'rov o'rniga)."""
+    prefetch_related_objects(assignments, 'assigned_students')
+    enrolled = set(_enrolled_students(course).values_list('pk', flat=True))
+    submitted: dict = {}
+    for assignment_id, student_id, state in Submission.objects.filter(assignment__in=assignments).values_list(
+            'assignment_id', 'student_id', 'status'):
+        submitted.setdefault(assignment_id, []).append((student_id, state))
+    waiting = (Submission.Status.PENDING_REVIEW, Submission.Status.CHECKING)
+    result = []
+    for a in assignments:
         item = _assignment_dict(a)
-        if course.teacher_id == user.id:
-            item['submissions_count'] = a.submissions.count()
-            # "N / M topshirdi": M — vazifa berilgan o'quvchilar, N — shulardan topshirganlar (bitta o'quvchi ko'p marta topshirsa ham 1)
-            audience = _audience_students(a)
-            item['students_count'] = audience.count()
-            item['submitted_count'] = a.submissions.filter(student__in=audience).values('student_id').distinct().count()
-            item['pending_review_count'] = a.submissions.filter(
-                status__in=(Submission.Status.PENDING_REVIEW, Submission.Status.CHECKING), student__in=audience).values('student_id').distinct().count()
-            item['graded_count'] = a.submissions.filter(status=Submission.Status.DONE, student__in=audience).values('student_id').distinct().count()
-            item['student_ids'] = [str(pk) for pk in a.assigned_students.values_list('pk', flat=True)] or None
-        else:
-            # O'quvchi (yoki ota-ona — bolasining) oxirgi topshirig'i holati
-            student_ids = [user.id]
-            if user.role == 'parent':
-                student_ids = list(ParentChildLink.objects.filter(
-                    parent=user, status=ParentChildLink.Status.APPROVED,
-                ).values_list('student_id', flat=True))
-            last = a.submissions.filter(student_id__in=student_ids).first()
-            item['my_submission'] = (
-                _submission_dict(last, include_result=False, for_parent=user.role == 'parent') if last else None
-            )
-            if user.role == User.Role.STUDENT:  # topshirish tugmasi: hali topshirmagan yoki o'qituvchi qayta so'ragan
-                item['can_submit'] = last is None or last.status in RESUBMITTABLE
+        rows = submitted.get(a.id, [])
+        assigned = [student.pk for student in a.assigned_students.all()]
+        audience = enrolled.intersection(assigned) if assigned else enrolled  # `_audience_students` bilan bir xil qoida
+        mine = [(student_id, state) for student_id, state in rows if student_id in audience]
+        item['submissions_count'] = len(rows)
+        # "N / M topshirdi": M — vazifa berilgan o'quvchilar, N — shulardan topshirganlar (bitta o'quvchi ko'p marta topshirsa ham 1)
+        item['students_count'] = len(audience)
+        item['submitted_count'] = len({student_id for student_id, _state in mine})
+        item['pending_review_count'] = len({student_id for student_id, state in mine if state in waiting})
+        item['graded_count'] = len({student_id for student_id, state in mine if state == Submission.Status.DONE})
+        item['student_ids'] = [str(pk) for pk in assigned] or None
+        result.append(item)
+    return result
+
+
+def _viewer_rows(user: User, course: Course, assignments: list) -> list:
+    """O'quvchi (yoki ota-ona — bolasining) oxirgi topshirig'i holati."""
+    student_ids = [user.id]
+    if user.role == 'parent':
+        student_ids = list(ParentChildLink.objects.filter(
+            parent=user, status=ParentChildLink.Status.APPROVED,
+        ).values_list('student_id', flat=True))
+    latest: dict = {}
+    for submission in Submission.objects.filter(assignment__in=assignments, student_id__in=student_ids).select_related(
+            'student').prefetch_related('extra_files'):
+        latest.setdefault(submission.assignment_id, submission)  # tartib `-created_at`: birinchisi — eng so'nggisi
+    result = []
+    for a in assignments:
+        item = _assignment_dict(a)
+        last = latest.get(a.id)
+        if last is not None:
+            last.assignment = a
+        item['my_submission'] = _submission_dict(last, include_result=False, for_parent=user.role == 'parent') if last else None
+        if user.role == User.Role.STUDENT:  # topshirish tugmasi: hali topshirmagan yoki o'qituvchi qayta so'ragan
+            item['can_submit'] = last is None or last.status in RESUBMITTABLE
         result.append(item)
     return result
 
@@ -1170,7 +1204,7 @@ def get_assignment(*, user: User, assignment_id) -> dict:
     if a.course.teacher_id == user.id:
         data['student_ids'] = [str(pk) for pk in a.assigned_students.values_list('pk', flat=True)] or None
         data['ai_group_summary'] = _stored_summary(a)
-        subs = list(a.submissions.select_related('student', 'assignment'))
+        subs = list(a.submissions.select_related('student', 'assignment', 'reviewed_by').prefetch_related('extra_files'))
         data['submissions'] = [
             _submission_dict(s, include_result=False, is_teacher=True) for s in subs
         ]
@@ -1192,7 +1226,7 @@ def get_assignment(*, user: User, assignment_id) -> dict:
             ).values_list('student_id', flat=True))
         data['submissions'] = [
             _submission_dict(s, include_result=False, for_parent=user.role == 'parent')
-            for s in a.submissions.filter(student_id__in=student_ids).select_related('student')
+            for s in a.submissions.filter(student_id__in=student_ids).select_related('student').prefetch_related('extra_files')
         ]
         if user.role == User.Role.STUDENT:
             data['can_submit'] = can_submit(user, a)
@@ -1316,8 +1350,10 @@ def submit(*, student: User, assignment_id, upload, extra_uploads=(), comment: s
             SubmissionFile.objects.create(
                 submission=submission, file=extra, original_name=original_file_name(extra.name, 'file'), size=extra.size, order=order,
             )
+        if has_questions:  # javoblar topshiriq bilan birga saqlanadi: aks holda javobsiz qator qolib, qayta topshirib bo'lmasdi
+            hw_questions.save_answers(submission, parsed_answers)
     if has_questions:
-        return _finish_question_submission(submission, a, parsed_answers)
+        return _finish_question_submission(submission, a)
     has_work = bool(submission.file or extra_uploads or submission.comment)  # fayl yoki izohga yozilgan matnli javob
     if not has_work or not a.ai_check or not _start_ai_check(submission):
         # AI o'chirilgan, sozlanmagan yoki ishlamayapti — o'qituvchi to'g'ridan-to'g'ri baholaydi
@@ -1327,10 +1363,9 @@ def submit(*, student: User, assignment_id, upload, extra_uploads=(), comment: s
     return _submission_dict(submission)
 
 
-def _finish_question_submission(submission: Submission, a: Assignment, parsed_answers: list) -> dict:
+def _finish_question_submission(submission: Submission, a: Assignment) -> dict:
     """Savolli vazifa topshirildi: testlar darhol baholanadi. Ochiq savol YO'Q bo'lsa natija avtomatik tasdiqlanadi (DONE);
     bor bo'lsa — AI xizmati (`ai_check`) yoki o'qituvchi baholaydi, yakuniy ballni o'qituvchi tasdiqlaydi."""
-    hw_questions.save_answers(submission, parsed_answers)
     percent = hw_questions.percent(submission)
     submission.overall_score = percent
     if a.grading != Assignment.Grading.NONE and percent is not None:
@@ -1356,7 +1391,7 @@ def _start_ai_check(submission: Submission) -> bool:
     AI sozlanmagan yoki xizmat ishlamasa — False qaytaradi, topshiriq o'qituvchiga qo'lda baholashga tushadi."""
     if not ai_client.enabled():
         return False
-    attempt = submission.check_attempts
+    attempt, status = submission.check_attempts, submission.status
     try:
         external_id = ai_client.submit(submission, attempt=attempt)
     except ai_client.TaskFileUnreadable as exc:
@@ -1370,12 +1405,14 @@ def _start_ai_check(submission: Submission) -> bool:
     except Exception:  # noqa: BLE001 — masalan buzuq fayl: topshiriq allaqachon saqlangan, o'qituvchi xabarsiz qolmasin
         logger.exception('Uy vazifasi AI uchun tayyorlanmadi (%s)', submission.id)
         return False
-    Submission.objects.filter(pk=submission.pk).update(
+    # yuborish davomida o'qituvchi baholagan bo'lishi mumkin: faqat holat o'zgarmagan topshiriq `checking` bo'ladi.
+    # `updated_at` qo'lda yangilanadi (`update` uni o'zgartirmaydi): kutish muddati shu paytdan hisoblanadi
+    started = Submission.objects.filter(pk=submission.pk, status=status, check_attempts=attempt).update(
         status=Submission.Status.CHECKING, ai_external_id=external_id, error='',
-        check_attempts=F('check_attempts') + 1,
+        check_attempts=F('check_attempts') + 1, updated_at=timezone.now(),
     )
     submission.refresh_from_db()
-    return True
+    return bool(started)
 
 
 def _student_label(student: User) -> str:
@@ -1500,19 +1537,28 @@ def recheck(*, user: User, submission_id) -> dict:
         raise ValidationError({'detail': _(
             "AI tekshiruv o'chirilgan. Topshiriqni o'zingiz baholang (ball qo'yib tasdiqlang)."
         )})
-    if s.status == Submission.Status.CHECKING:
+    lock = f'homework-recheck:{s.pk}'
+    if not cache.add(lock, 1, RECHECK_LOCK_SECONDS):  # tugma ikki marta bosilsa ikkinchi pullik tekshiruv ketmasin
         raise ValidationError({'detail': _("AI tekshiruv allaqachon davom etmoqda.")})
-    if s.status == Submission.Status.DONE:
-        raise ValidationError({'detail': _("Tasdiqlangan natijani qayta tekshirib bo'lmaydi.")})
-    if not _start_ai_check(s):
-        reason = s.error if s.error == ai_client.TASK_FILE_BLOCKED else _("AI xizmati hozir javob bermayapti. Birozdan keyin urinib ko'ring.")
-        raise ValidationError({'detail': reason})
+    try:
+        s.refresh_from_db()
+        if s.status == Submission.Status.CHECKING:
+            raise ValidationError({'detail': _("AI tekshiruv allaqachon davom etmoqda.")})
+        if s.status == Submission.Status.DONE:
+            raise ValidationError({'detail': _("Tasdiqlangan natijani qayta tekshirib bo'lmaydi.")})
+        if not _start_ai_check(s):
+            if s.status == Submission.Status.DONE:
+                raise ValidationError({'detail': _("Tasdiqlangan natijani qayta tekshirib bo'lmaydi.")})
+            reason = s.error if s.error == ai_client.TASK_FILE_BLOCKED else _("AI xizmati hozir javob bermayapti. Birozdan keyin urinib ko'ring.")
+            raise ValidationError({'detail': reason})
+    finally:
+        cache.delete(lock)
     return _submission_dict(s, is_teacher=True)
 
 
 # ── AI natijasini olib kelish (cron: `manage.py sync_homework_ai`) ──────────
-def _apply_ai_result(s: Submission, payload: dict) -> None:
-    result = payload.get('ai_result') or payload.get('final_result') or {}
+def _apply_ai_result(s: Submission, result: dict) -> None:
+    result = map_text(result, xml_safe)  # modeldan kelgan boshqaruv belgisi va yarim emoji bazani/PDF'ni yiqitmasin
     score = result.get('overall_score')
     try:
         value = float(score) if score is not None else None
@@ -1535,52 +1581,76 @@ def _release_for_manual(s: Submission, reason: str = '') -> None:
     _notify_new_submission(s)
 
 
+def _lock_checking(s: Submission) -> Submission | None:
+    """Tashqi xizmatni kutish paytida holat o'zgargan bo'lishi mumkin (boshqa jarayon): qator qulflab qayta o'qiladi."""
+    return Submission.objects.select_for_update(of=('self',)).select_related('assignment__course__teacher', 'student').filter(
+        pk=s.pk, status=Submission.Status.CHECKING, ai_external_id=s.ai_external_id).first()
+
+
+def _give_up_checking(s: Submission, reason: str) -> str:
+    with transaction.atomic():
+        current = _lock_checking(s)
+        if current is None:
+            return 'skipped'
+        _release_for_manual(current, reason)
+    return 'failed'
+
+
+def _sync_one(s: Submission, *, now, too_old: bool) -> str:
+    """Bitta topshiriqning natijasi: `done` | `failed` | `waiting` | `skipped` (boshqa jarayon ulgurgan)."""
+    if not s.ai_external_id or not ai_client.enabled():
+        return _give_up_checking(s, "AI xizmati sozlanmagan — o'zingiz baholang.")
+    try:
+        payload = ai_client.fetch(s.ai_external_id)
+    except ai_client.AIServiceError as exc:
+        logger.warning('AI natijasini olib bo\'lmadi (%s): %s', s.id, exc)
+        return _give_up_checking(s, "AI xizmati javob bermadi — o'zingiz baholang.") if too_old else 'waiting'
+    if not isinstance(payload, dict):
+        raise ValueError('AI javobi obyekt emas')
+    status = payload.get('status')
+    result = payload.get('ai_result') or payload.get('final_result')
+    if status in ('pending_review', 'approved') and result:
+        if not isinstance(result, dict):
+            raise ValueError('AI natijasi obyekt emas')
+        with transaction.atomic():
+            current = _lock_checking(s)
+            if current is None:
+                return 'skipped'
+            _apply_ai_result(current, result)
+            if ai_client.task_file_unread(current.assignment):
+                current.error = ai_client.TASK_FILE_SKIPPED
+            hw_questions.merge_ai(current, current.ai_result)  # savolli vazifa: AI ballari test ballari bilan birlashtiriladi
+            if current.assignment.grading != Assignment.Grading.NONE:
+                current.grade_value = five_from_percent(current.overall_score)  # o'qituvchiga 5 ballik taklif (tasdiqlaguncha o'quvchiga ko'rinmaydi)
+            current.status = Submission.Status.PENDING_REVIEW
+            current.checked_at = now
+            current.save()
+            _notify_new_submission(current)
+        return 'done'
+    if status in ('grading_failed', 'not_found'):
+        return _give_up_checking(s, "AI baholay olmadi — o'zingiz baholang.")
+    return _give_up_checking(s, "AI kutilgandan uzoq ishladi — o'zingiz baholang.") if too_old else 'waiting'
+
+
 def sync_ai_results(*, now=None, batch: int = 50) -> dict:
     """`checking` topshiriqlar uchun AI xizmatidan natijani oladi. Tayyor bo'lsa — o'qituvchi
-    baholashiga (ball AI taklifi bilan to'ldirilgan), xato yoki uzoq kutilsa — qo'lda baholashga."""
+    baholashiga (ball AI taklifi bilan to'ldirilgan), xato yoki uzoq kutilsa — qo'lda baholashga.
+    Har topshiriq alohida: bitta buzuq javob navbatdagi qolganlarni to'xtatmaydi."""
     now = now or timezone.now()
     give_up = timedelta(minutes=getattr(settings, 'HOMEWORK_AI_GIVE_UP_MINUTES', 15))
-    done = failed = waiting = 0
+    counts = {'done': 0, 'failed': 0, 'waiting': 0, 'skipped': 0}
     pending = Submission.objects.filter(status=Submission.Status.CHECKING).select_related(
         'assignment__course__teacher', 'student').order_by('updated_at')[:batch]
     for s in pending:
         too_old = now - s.updated_at > give_up
-        if not s.ai_external_id or not ai_client.enabled():
-            _release_for_manual(s, "AI xizmati sozlanmagan — o'zingiz baholang.")
-            failed += 1
-            continue
         try:
-            payload = ai_client.fetch(s.ai_external_id)
-        except ai_client.AIServiceError as exc:
-            logger.warning('AI natijasini olib bo\'lmadi (%s): %s', s.id, exc)
-            if too_old:
-                _release_for_manual(s, "AI xizmati javob bermadi — o'zingiz baholang.")
-                failed += 1
-            else:
-                waiting += 1
-            continue
-        status = payload.get('status')
-        if status in ('pending_review', 'approved') and (payload.get('ai_result') or payload.get('final_result')):
-            _apply_ai_result(s, payload)
-            if ai_client.task_file_unread(s.assignment):
-                s.error = ai_client.TASK_FILE_SKIPPED
-            hw_questions.merge_ai(s, s.ai_result)  # savolli vazifa: AI ballari test ballari bilan birlashtiriladi
-            if s.assignment.grading != Assignment.Grading.NONE:
-                s.grade_value = five_from_percent(s.overall_score)  # o'qituvchiga 5 ballik taklif (tasdiqlaguncha o'quvchiga ko'rinmaydi)
-            s.status = Submission.Status.PENDING_REVIEW
-            s.checked_at = now
-            s.save()
-            _notify_new_submission(s)
-            done += 1
-        elif status in ('grading_failed', 'not_found'):
-            _release_for_manual(s, "AI baholay olmadi — o'zingiz baholang.")
-            failed += 1
-        elif too_old:
-            _release_for_manual(s, "AI kutilgandan uzoq ishladi — o'zingiz baholang.")
-            failed += 1
-        else:
-            waiting += 1
-    return {'done': done, 'failed': failed, 'waiting': waiting}
+            outcome = _sync_one(s, now=now, too_old=too_old)
+        except Exception:  # noqa: BLE001 — sababi log'da; muddati o'tsa o'qituvchiga qo'lda baholashga beriladi
+            logger.exception('AI natijasi qayta ishlanmadi (%s)', s.id)
+            outcome = _give_up_checking(s, "AI baholay olmadi — o'zingiz baholang.") if too_old else 'waiting'
+        counts[outcome] += 1
+    del counts['skipped']
+    return counts
 
 
 # ── o'qituvchi baholashi/tasdiqlashi ────────────────────────────────────────
@@ -1681,6 +1751,7 @@ def request_resubmit(*, teacher: User, submission_id, comment: str = '') -> dict
     s = _get_submission(submission_id)
     if s.assignment.course.teacher_id != teacher.id:
         raise PermissionDenied(_("Faqat kurs o'qituvchisi qayta topshirishni so'rashi mumkin."))
+    s.refresh_from_db(from_queryset=Submission.objects.select_for_update())  # parallel baholash bilan ustma-ust yozmasin
     if s.status in (Submission.Status.CHECKING, Submission.Status.RESUBMIT_REQUESTED):
         raise ValidationError({'detail': _("Bu topshiriq hozir qayta topshirishga qaytarib bo'lmaydigan holatda.")})
     if s.assignment.submissions.filter(student_id=s.student_id, created_at__gt=s.created_at).exists():
@@ -2057,26 +2128,30 @@ def get_progress_report(*, user: User, student_id=None) -> dict:
             raise ValidationError({'student_id': _('Bu maydon majburiy.')})
         student = user
 
-    courses = Course.objects.filter(
+    courses = list(Course.objects.filter(
         enrollments__student=student, enrollments__status=Enrollment.Status.APPROVED,
-    ).distinct()
+    ).distinct())
+
+    # hamma kurs uchun ikki so'rov (har kursga ikkitadan o'rniga)
+    latest: dict = {}
+    for sub in Submission.objects.filter(assignment__course__in=courses, student=student).select_related('assignment').order_by(
+            'assignment_id', '-created_at'):
+        latest.setdefault(sub.assignment.course_id, {}).setdefault(sub.assignment_id, sub)
+    # Faqat o'quvchi ko'radigan vazifalar (qoralama va boshqalarga berilgani emas) + u allaqachon topshirganlari
+    visible: dict = {}
+    for course_id, pk in hw_selectors.for_students(
+            Assignment.objects.filter(course__in=courses, status=Assignment.Status.ACTIVE), [student.pk],
+    ).values_list('course_id', 'pk'):
+        visible.setdefault(course_id, set()).add(pk)
 
     subjects = []
     total_assignments = 0
     total_submitted = 0
     all_scores = []
     for course in courses:
-        submissions = (
-            Submission.objects.filter(assignment__course=course, student=student)
-            .order_by('assignment_id', '-created_at')
-        )
-        latest_by_assignment = {}
-        for sub in submissions:
-            latest_by_assignment.setdefault(sub.assignment_id, sub)
+        latest_by_assignment = latest.get(course.id, {})
         submitted_count = len(latest_by_assignment)
-        # Faqat o'quvchi ko'radigan vazifalar (qoralama va boshqalarga berilgani emas) + u allaqachon topshirganlari
-        visible = hw_selectors.for_students(Assignment.objects.filter(course=course, status=Assignment.Status.ACTIVE), [student.pk])
-        assignments_count = len(set(visible.values_list('id', flat=True)) | set(latest_by_assignment))
+        assignments_count = len(visible.get(course.id, set()) | set(latest_by_assignment))
         done_scores = [
             s.overall_score for s in latest_by_assignment.values()
             if s.status == Submission.Status.DONE and s.overall_score is not None

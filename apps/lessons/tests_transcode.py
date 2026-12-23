@@ -221,7 +221,8 @@ class StreamTests(RecordingBase):
         recording = self.recording()
         (self.tmp / 'lesson-final.mp4').write_bytes(b'M')
         LessonRecording.objects.filter(pk=recording.pk).update(mp4_file_name='lesson-final.mp4')
-        services.delete_recording(teacher=self.teacher, lesson=recording.lesson)
+        with self.captureOnCommitCallbacks(execute=True):  # fayllar commit'dan keyin o'chadi
+            services.delete_recording(teacher=self.teacher, lesson=recording.lesson)
         self.assertEqual(list(self.tmp.iterdir()), [])
 
 
