@@ -12,6 +12,12 @@ O'qituvchining brauzeri yoki mobil ilovasi video va audioni bo'lak-bo'lak yuklay
 | POST | `/api/v1/lessons/<id>/recording/audio/finalize/` | dars o'qituvchisi | `204` |
 | GET, PATCH | `/api/v1/lessons/<id>/recording-choice/` | dars o'qituvchisi | PATCH `{post_recording: bool}`. Javob `{post_recording: true \| false \| null, decided}` (`null`: hali tanlanmagan) |
 
+## Server yozuvi (2026-12-24)
+
+Server tomonda yozish yoqilgan bo'lsa jonli darsni server o'zi yozadi: dars qaysi qurilmadan o'tkazilganidan qat'i nazar yozuv chiqadi.
+Shu bo'limdagi bo'lak yuklash zaxira bo'lib qoladi: server yozuvi chiqmasa shu bo'laklar birlashtiriladi.
+Batafsil: [changelog](../../changelog/2026-12-24-server-dars-yozuvi.md).
+
 ## Yakunlash qoidasi (2026-12-19)
 
 - `finalize` dars davomida yuborilsa ham yozuv yopilmaydi. Video va ovoz dars tugagach (`finish`) bitta faylga birlashtiriladi.

@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-24 | Darsni server o'zi yozadi: telefondagi ilovadan o'tkazilgan dars ham yoziladi | main | [ochish](changelog/2026-12-24-server-dars-yozuvi.md) |
 | 2026-12-23 | Yopiq doska materiallarda ham yopiq, yangi chegaralar (`429`, WebSocket tezligi), ikki marta bosishda takror yo'q, ro'yxatlar tezlashdi (buzuvchi) | main | [ochish](changelog/2026-12-23-chegaralar-doska-va-tezlik.md) |
 | 2026-12-23 | Dars o'rtasida qo'shilib darsga kirgan o'quvchi davomatda sanaladi; `attendance_rate` 100 dan oshmaydi | main | [ochish](changelog/2026-12-23-dars-ortasida-qoshilgan-oquvchi.md) |
 | 2026-12-23 | Yana bir nechta matn chegarasi (buzuvchi), yarim emoji, eksport, qisqa telefon | main | [ochish](changelog/2026-12-23-matn-chegaralari-va-belgilar.md) |
