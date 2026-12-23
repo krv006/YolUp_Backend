@@ -31,6 +31,14 @@ Dars ketayotganda qabul qilingan o'quvchi darsga **kirgan bo'lsa**, shu dars ung
 
 Davomat dars birinchi marta jonli boshlangan paytdan hisoblanadi. O'qituvchi darsdan chiqib qayta kirsa hisob o'zgarmaydi. `teacher_note` 2000, `late_reason` 200 belgigacha.
 
+## Darsga qayta kirish (2026-12-24)
+
+Jonli darsdan chiqib qaytgan o'quvchida `left_at` yana `null` bo'ladi va `minutes` birinchi kirishdan OXIRGI chiqishgacha sanaladi (oradagi tanaffus ham kiradi). Qaytganini server ikki yo'l bilan biladi: yangi `POST /live/token/` yoki darsda yuborilayotgan [qurilma holati hisoboti](../live/qurilma-holati.md).
+
+## Diqqat tekshiruvlari (2026-12-24)
+
+`attention_total` faqat vaqti **kelgan** tekshiruvlarni sanaydi. Dars tugaganda vaqti kelmagan tekshiruvlar olib tashlanadi.
+
 ## Maydonlar
 
 Maydonlar: `id, lesson, lesson_title, student, joined_at, left_at, minutes, attention_total, attention_answered, focus_exits, focus, focus_alert, focus_percent, teacher_note, late_reason`.

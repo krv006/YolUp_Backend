@@ -12,6 +12,10 @@ Mijoz dars davomida qurilma va video sifati ko'rsatkichlarini yuboradi.
 
 `client-health` maydonlari (hammasi ixtiyoriy): `cpu_constrained, hardware_concurrency, device_memory, connection_quality, page_visible, events, tracks: [{source, fps, width, height, target_bitrate, bitrate, quality_limitation_reason, packets_lost, jitter, rtt}]`.
 
+## Darsda ekanlik belgisi (2026-12-24)
+
+Jonli darsda o'quvchidan kelgan hisobot u xonada turganini ham bildiradi: chiqqan deb yozilgan bo'lsa davomat tiklanadi. Shuning uchun hisobotni **faqat xonada turganda** (~30 soniyada bir) yuboring va darsdan chiqqach to'xtating.
+
 ## Xatolar
 
 | HTTP | Qachon |

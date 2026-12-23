@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-24 | Darsga qayta kirish davomati, "REC" belgisi o'zi o'chadi, `began_at`, yozuvda `incomplete`, web push tuzatildi | main | [ochish](changelog/2026-12-24-qayta-kirish-rec-va-push.md) |
 | 2026-12-24 | Jonli darsni uzaytirish (`extend/`), keyingi darslar surilishi, `ends_at`, "davom ettirasizmi?" bildirishnomasi | main | [ochish](changelog/2026-12-24-darsni-uzaytirish.md) |
 | 2026-12-24 | Darsni server o'zi yozadi: telefondagi ilovadan o'tkazilgan dars ham yoziladi | main | [ochish](changelog/2026-12-24-server-dars-yozuvi.md) |
 | 2026-12-23 | Yopiq doska materiallarda ham yopiq, yangi chegaralar (`429`, WebSocket tezligi), ikki marta bosishda takror yo'q, ro'yxatlar tezlashdi (buzuvchi) | main | [ochish](changelog/2026-12-23-chegaralar-doska-va-tezlik.md) |

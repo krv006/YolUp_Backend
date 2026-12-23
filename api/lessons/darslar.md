@@ -31,7 +31,12 @@ Boshqa filtrlar (`course`, `starts_at__gte` va hokazo) bilan birga ishlaydi. `or
 
 ## Dars maydonlari
 
-Dars maydonlari: `id, course, course_title, title, note, starts_at, duration_min, ends_at, status, room_name, created_at, avg_rating, rating_count, quiz (faqat yozishda), quiz_id, recurrence, recurrence_id, students_count, participants_count, attendance_rate, joined_count, focus_exits, assignment, my_rating, attended, recording_active, recording_started_at, post_recording, attendance_opens_at, has_reminder, reminder_minutes, number, is_missed, blocks_slot` ([dars raqami va belgilari](dars-raqami-va-holat-belgilari.md)).
+Dars maydonlari: `id, course, course_title, title, note, starts_at, duration_min, ends_at, began_at, status, room_name, created_at, avg_rating, rating_count, quiz (faqat yozishda), quiz_id, recurrence, recurrence_id, students_count, participants_count, attendance_rate, joined_count, focus_exits, assignment, my_rating, attended, recording_active, recording_started_at, post_recording, attendance_opens_at, has_reminder, reminder_minutes, number, is_missed, blocks_slot` ([dars raqami va belgilari](dars-raqami-va-holat-belgilari.md)).
+
+## Haqiqiy boshlanish va yozuv belgisi (2026-12-24)
+
+- `began_at`: dars **haqiqatda** boshlangan vaqt (birinchi marta jonli bo'lgan payt). Boshlanmagan darsda `null`. O'qituvchi qayta kirsa o'zgarmaydi: dars taymerini shundan sanang.
+- `recording_active`: "REC" belgisi shunga qarab ko'rsatiladi. Endi yozuv holati ochiq qolgani yetarli emas: serverga oxirgi **5 daqiqada** bo'lak kelgan bo'lsa (yoki server yozuvi ishlayotgan bo'lsa) `true`. Yozuv to'xtatilib yakunlanmasa belgi o'zi o'chadi.
 
 ## Boshlangan dars (2026-12-22)
 
