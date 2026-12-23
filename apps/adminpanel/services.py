@@ -10,7 +10,8 @@ from contextvars import ContextVar
 from datetime import date, timedelta
 
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, F, Max, Sum, Window
+from django.db.models.functions import RowNumber
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException, NotFound, ValidationError
@@ -596,15 +597,24 @@ def teacher_detail(teacher_id) -> dict:
     plan = plan_dict(sub.plan, subs, metrics)
     demo = sub.plan.key == 'demo'
     capacity = sub.plan.group_size
+    # hamma guruhning sonlari yig'ma so'rovlar bilan (har guruhga to'rttadan so'rov o'rniga)
+    courses = list(Course.objects.filter(teacher=teacher).order_by('-created_at'))
+    finished = {
+        row['course_id']: row for row in Lesson.objects.filter(course__in=courses, status=Lesson.Status.FINISHED)
+        .order_by().values('course_id').annotate(n=Count('id'), minutes=Sum('duration_min'), last=Max('starts_at'))
+    }
+    members = dict(
+        Enrollment.objects.filter(course__in=courses, status=Enrollment.Status.APPROVED)
+        .order_by().values_list('course_id').annotate(n=Count('id'))
+    )
+    recent = _recent_starts(courses)
     groups = []
-    for course in Course.objects.filter(teacher=teacher).order_by('-created_at'):
-        done = course.lessons.filter(status=Lesson.Status.FINISHED)
-        agg = done.aggregate(n=Count('id'), minutes=Sum('duration_min'))
-        last = done.order_by('-starts_at').first()
+    for course in courses:
+        agg = finished.get(course.pk, {})
         groups.append({
-            'id': str(course.pk), 'name': course.title, 'schedule': _schedule_text(course),
-            'students': course.enrollments.filter(status=Enrollment.Status.APPROVED).count(), 'capacity': capacity,
-            'hoursTaught': hours(agg['minutes']), 'lessonsCount': agg['n'] or 0, 'lastLessonAt': iso(last.starts_at) if last else None,
+            'id': str(course.pk), 'name': course.title, 'schedule': _schedule_text(recent.get(course.pk, [])),
+            'students': members.get(course.pk, 0), 'capacity': capacity,
+            'hoursTaught': hours(agg.get('minutes')), 'lessonsCount': agg.get('n') or 0, 'lastLessonAt': iso(agg.get('last')),
         })
     lessons = []
     attendance_ratio = None
@@ -643,12 +653,22 @@ def teacher_detail(teacher_id) -> dict:
 _WEEKDAYS = ['Du', 'Se', 'Cho', 'Pa', 'Ju', 'Sha', 'Ya']
 
 
-def _schedule_text(course: Course) -> str:
+def _recent_starts(courses: list) -> dict:
+    """{guruh_id: oxirgi 12 ta (bekor qilinmagan) darsning vaqti, yangisi birinchi} — hamma guruh uchun bitta so'rov."""
+    rows = Lesson.objects.filter(course__in=courses).exclude(status=Lesson.Status.CANCELLED).annotate(
+        position=Window(RowNumber(), partition_by=[F('course_id')], order_by=F('starts_at').desc()),
+    ).filter(position__lte=12).values_list('course_id', 'starts_at')
+    recent: dict = {}
+    for course_id, starts_at in rows:
+        recent.setdefault(course_id, []).append(starts_at)
+    return {course_id: sorted(starts, reverse=True) for course_id, starts in recent.items()}
+
+
+def _schedule_text(starts: list) -> str:
     """"Du, Cho — 18:00": shu guruhning yaqin/oxirgi darslari hafta kunlari va vaqti bo'yicha."""
-    lessons = list(course.lessons.exclude(status=Lesson.Status.CANCELLED).order_by('-starts_at')[:12])
-    if not lessons:
+    if not starts:
         return ''
-    local = [timezone.localtime(lesson.starts_at) for lesson in lessons]
+    local = [timezone.localtime(moment) for moment in starts]
     days = sorted({d.weekday() for d in local})
     clock = local[0].strftime('%H:%M')
     return f'{", ".join(_WEEKDAYS[d] for d in days)} — {clock}'

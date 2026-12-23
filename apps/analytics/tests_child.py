@@ -247,7 +247,7 @@ class ChildScoresTests(ChildAnalyticsBase):
         client = APIClient()
         client.force_authenticate(user or self.parent)
         with mock.patch('apps.analytics.child.timezone.now', return_value=NOW), mock.patch(
-            'apps.exams.services.child_result', return_value={'participated': True, 'score': 7.0, 'max': 9.0},
+            'apps.exams.services.own_totals', side_effect=lambda attempts, now=None: {a.pk: {'score': 7.0, 'max': 9.0} for a in attempts},
         ):
             return client.get(f'/api/v1/analytics/child/{self.student.id}/scores/', {'range': range_key})
 
