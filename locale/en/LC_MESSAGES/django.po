@@ -3594,3 +3594,31 @@ msgstr "Only the room owner or the course teacher can see requests."
 #: apps/voice/services.py
 msgid "Faqat xona egasi yoki kurs o'qituvchisi javob bera oladi."
 msgstr "Only the room owner or the course teacher can respond."
+
+#: apps/board/math_solver.py
+msgid "Ifodani tushunolmadim. Formulani tekshirib qayta kiriting."
+msgstr "Could not read the expression. Check the formula and enter it again."
+
+#: apps/board/math_solver.py
+msgid "Ifoda juda katta: daraja, faktorial yoki sonlarni kichraytiring."
+msgstr "The expression is too large: use a smaller power, factorial or numbers."
+
+#: apps/board/math_solver.py
+msgid "Formula kiriting."
+msgstr "Enter a formula."
+
+#: apps/board/math_solver.py
+msgid "Formula juda uzun."
+msgstr "The formula is too long."
+
+#: apps/board/math_solver.py
+msgid "Bu ifodani yechib bo'lmadi."
+msgstr "This expression could not be solved."
+
+#: apps/notifications/serializers.py
+msgid "Push manzili noto'g'ri."
+msgstr "Invalid push endpoint."
+
+#: apps/chat/consumers.py
+msgid "Xabarlar juda tez yuborilyapti. Biroz kutib qayta urinib ko'ring."
+msgstr "Messages are being sent too fast. Wait a moment and try again."

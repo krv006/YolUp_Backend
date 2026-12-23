@@ -3592,3 +3592,31 @@ msgstr "Запросы может видеть только владелец к�
 #: apps/voice/services.py
 msgid "Faqat xona egasi yoki kurs o'qituvchisi javob bera oladi."
 msgstr "Ответить может только владелец комнаты или преподаватель курса."
+
+#: apps/board/math_solver.py
+msgid "Ifodani tushunolmadim. Formulani tekshirib qayta kiriting."
+msgstr "Не удалось разобрать выражение. Проверьте формулу и введите её заново."
+
+#: apps/board/math_solver.py
+msgid "Ifoda juda katta: daraja, faktorial yoki sonlarni kichraytiring."
+msgstr "Слишком большое выражение: уменьшите степень, факториал или числа."
+
+#: apps/board/math_solver.py
+msgid "Formula kiriting."
+msgstr "Введите формулу."
+
+#: apps/board/math_solver.py
+msgid "Formula juda uzun."
+msgstr "Формула слишком длинная."
+
+#: apps/board/math_solver.py
+msgid "Bu ifodani yechib bo'lmadi."
+msgstr "Не удалось решить это выражение."
+
+#: apps/notifications/serializers.py
+msgid "Push manzili noto'g'ri."
+msgstr "Неверный адрес push-уведомлений."
+
+#: apps/chat/consumers.py
+msgid "Xabarlar juda tez yuborilyapti. Biroz kutib qayta urinib ko'ring."
+msgstr "Сообщения отправляются слишком часто. Подождите немного и попробуйте снова."
