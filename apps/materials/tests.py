@@ -47,7 +47,7 @@ class MaterialTests(TestCase):
         self.assertEqual(self.post(title='x' * 200).status_code, 201)
 
     def post_in_lesson(self, **extra):
-        """Dars papkasiga yuklaydi (o'quvchi/ota-ona faqat dars papkasidagi fayllarni ko'radi; "Umumiy" papka faqat o'qituvchiga)."""
+        """Dars papkasiga yuklaydi ."""
         from django.utils import timezone
 
         if not hasattr(self, '_folder_lesson'):
@@ -95,20 +95,25 @@ class MaterialTests(TestCase):
         self.assertEqual(self.api(self.student).get(f'/api/v1/materials/{material_id}/file/').status_code, 200)
         self.assertEqual(self.api(self.outsider).get(f'/api/v1/materials/{material_id}/file/').status_code, 403)
 
-    def test_the_general_folder_is_for_the_teacher_only(self):
-        """"Umumiy" papka (darssiz fayllar) faqat o'qituvchiga: o'quvchi va ota-ona ro'yxatda ham, to'g'ridan-to'g'ri havolada ham ko'rmaydi."""
+    def test_the_general_folder_is_open_to_course_students_and_parents(self):
+        """2026-12-24: "Umumiy" papka (darssiz fayllar) guruh o'quvchisi va ota-onasiga ham ochiq. Guruhda bo'lmagan yoki hali
+        tasdiqlanmagan o'quvchiga yopiq."""
         general_id = self.post(title='Umumiy fayl').json()['id']
         lesson_id = self.post_in_lesson(title='Dars fayli').json()['id']
-        self.assertEqual(self.api(self.teacher).get(f'/api/v1/materials/{general_id}/file/').status_code, 200)
-        for user in (self.student, self.parent):
+        pending = make('m_pending', 'student')
+        Enrollment.objects.create(course=self.course, student=pending, status='pending')
+        for user in (self.teacher, self.student, self.parent):
             api = self.api(user)
-            ids = [m['id'] for m in api.get('/api/v1/materials/').json()['results']]
-            self.assertEqual(ids, [lesson_id], user.username)  # umumiy fayl umuman ko'rinmaydi
-            self.assertEqual(api.get(f'/api/v1/materials/?course={self.course.id}&lesson=general').json()['results'], [], user.username)
-            self.assertEqual(api.get('/api/v1/materials/?search=Umumiy').json()['results'], [], user.username)
+            ids = {m['id'] for m in api.get('/api/v1/materials/').json()['results']}
+            self.assertEqual(ids, {general_id, lesson_id}, user.username)
+            general = api.get(f'/api/v1/materials/?course={self.course.id}&lesson=general').json()['results']
+            self.assertEqual([m['id'] for m in general], [general_id], user.username)
+            self.assertEqual(len(api.get('/api/v1/materials/?search=Umumiy').json()['results']), 1, user.username)
+            self.assertEqual(api.get(f'/api/v1/materials/{general_id}/file/').status_code, 200, user.username)
+        for user in (self.outsider, pending, self.other_teacher):
+            api = self.api(user)
+            self.assertEqual(api.get(f'/api/v1/materials/?course={self.course.id}').json()['results'], [], user.username)
             self.assertEqual(api.get(f'/api/v1/materials/{general_id}/file/').status_code, 403, user.username)
-        teacher_ids = {m['id'] for m in self.api(self.teacher).get('/api/v1/materials/').json()['results']}
-        self.assertEqual(teacher_ids, {general_id, lesson_id})
 
     def test_delete_only_by_teacher(self):
         material_id = self.post().json()['id']
@@ -137,7 +142,7 @@ class MaterialLessonFolderTests(MaterialTests):
         self.assertEqual((inside['lesson_id'], general['lesson_id']), (str(self.lesson1.id), None))
         api = self.api(self.student)
         self.assertEqual([m['id'] for m in api.get(f'/api/v1/materials/?lesson={self.lesson1.id}').json()['results']], [inside['id']])
-        self.assertEqual(api.get('/api/v1/materials/?lesson=general').json()['results'], [])  # o'quvchi "Umumiy"ni ko'rmaydi
+        self.assertEqual([m['id'] for m in api.get('/api/v1/materials/?lesson=general').json()['results']], [general['id']])
         teacher_api = self.api(self.teacher)
         self.assertEqual([m['id'] for m in teacher_api.get('/api/v1/materials/?lesson=general').json()['results']], [general['id']])
 
@@ -157,11 +162,11 @@ class MaterialLessonFolderTests(MaterialTests):
         BoardSheet.objects.create(lesson=self.lesson2, index=0, strokes=[{'id': 's', 'points': [[1, 1]], 'color': '#000', 'width': 2}])
         LessonRecording.objects.create(lesson=self.lesson2, status='completed', file_name='r.webm')
         courses = self.api(self.student).get('/api/v1/materials/courses/').json()
-        self.assertEqual([(c['title'], c['file_count']) for c in courses], [('Algebra', 4)])  # 2 dars fayli + video yozuv + doska ("Umumiy" sanalmaydi)
+        self.assertEqual([(c['title'], c['file_count']) for c in courses], [('Algebra', 5)])  # 2 dars fayli + "Umumiy" + video yozuv + doska
         teacher_courses = self.api(self.teacher).get('/api/v1/materials/courses/').json()
-        self.assertEqual([(c['title'], c['file_count']) for c in teacher_courses], [('Algebra', 5)])  # o'qituvchiga "Umumiy" ham kiradi
+        self.assertEqual([(c['title'], c['file_count']) for c in teacher_courses], [('Algebra', 5)])
         body = self.api(self.student).get(f'/api/v1/materials/courses/{self.course.id}/lessons/').json()
-        self.assertEqual(body['general'], {'available': False, 'file_count': 0})
+        self.assertEqual(body['general'], {'available': True, 'file_count': 1})
         teacher_body = self.api(self.teacher).get(f'/api/v1/materials/courses/{self.course.id}/lessons/').json()
         self.assertEqual(teacher_body['general'], {'available': True, 'file_count': 1})
         rows = {r['title']: r for r in body['lessons']}
@@ -287,16 +292,22 @@ class MaterialChatFilesTests(MaterialTests):
         self.assertEqual(self.folders(self.teacher)['Algebra']['file_count'], 3)
         body = self.api(self.teacher).get(f'/api/v1/materials/courses/{self.course.id}/lessons/').json()
         self.assertEqual(body['general']['file_count'], 3)
-        # o'quvchiga "Umumiy" (yuklangan ham, chatdagi ham) sanalmaydi
-        self.assertEqual(self.folders(self.student)['Algebra']['file_count'], 0)
-        body = self.api(self.student).get(f'/api/v1/materials/courses/{self.course.id}/lessons/').json()
-        self.assertEqual(body['general'], {'available': False, 'file_count': 0})
+        # o'quvchi hammasini, ota-ona faqat yuklanganini ko'radi (guruh chati ota-onaga yopiq)
+        for user, count in ((self.student, 3), (self.parent, 1)):
+            self.assertEqual(self.folders(user)['Algebra']['file_count'], count, user.username)
+            body = self.api(user).get(f'/api/v1/materials/courses/{self.course.id}/lessons/').json()
+            self.assertEqual(body['general'], {'available': True, 'file_count': count}, user.username)
 
     def test_list_includes_chat_files_in_general_and_not_in_a_lesson_folder(self):
         lesson = Lesson.objects.create(course=self.course, title='1-dars', starts_at=timezone_now(), status='finished')
         self.post(title='Yuklangan')
         self.send()
-        self.assertEqual(self.api(self.student).get(f'/api/v1/materials/?course={self.course.id}&lesson=general').json()['results'], [])
+        seen = self.api(self.student).get(f'/api/v1/materials/?course={self.course.id}&lesson=general').json()['results']
+        self.assertEqual({row['source'] for row in seen}, {'upload', 'chat'})
+        for row in seen:
+            self.assertEqual(self.api(self.student).get(row['url']).status_code, 200, row['source'])
+        parent_rows = self.api(self.parent).get(f'/api/v1/materials/?course={self.course.id}&lesson=general').json()['results']
+        self.assertEqual({row['source'] for row in parent_rows}, {'upload'})
         api = self.api(self.teacher)
         rows = api.get(f'/api/v1/materials/?course={self.course.id}&lesson=general').json()['results']
         self.assertEqual({row['source'] for row in rows}, {'upload', 'chat'})
@@ -385,7 +396,7 @@ class CourseCardMatchesLessonFoldersTests(MaterialLessonFolderTests):
             card = {c['title']: c for c in self.api(user).get('/api/v1/materials/courses/').json()}['Algebra']['file_count']
             body = self.api(user).get(f'/api/v1/materials/courses/{self.course.id}/lessons/').json()
             self.assertEqual(card, body['general']['file_count'] + sum(r['file_count'] for r in body['lessons']), user.username)
-            self.assertEqual(card, 4 if user == self.teacher else 3)  # 1 umumiy (faqat o'qituvchiga) + 1 dars fayli + 1 video + 1 doska
+            self.assertEqual(card, 4, user.username)  # 1 umumiy + 1 dars fayli + 1 video + 1 doska
 
 
 class MaterialMonthTests(MaterialTests):

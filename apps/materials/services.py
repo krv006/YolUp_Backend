@@ -53,11 +53,6 @@ def can_view(user: User, course: Course) -> bool:
     return False
 
 
-def sees_general(user: User) -> bool:
-    """"Umumiy" papka (darssiz fayllar va chatga yuborilgan fayllar) faqat o'qituvchiga (va adminga) ochiq: o'quvchi va ota-ona uni ko'rmaydi."""
-    return user.role in (User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN)
-
-
 def visible_courses(user: User):
     if user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN) or user.is_superuser:
         return Course.objects.all()
@@ -123,7 +118,7 @@ def delete(*, user: User, material_id) -> None:
 
 def file_for(*, user: User, material_id):
     material = get_material(material_id)
-    if not can_view(user, material.course) or (material.lesson_id is None and not sees_general(user)):
+    if not can_view(user, material.course):
         raise PermissionDenied(_("Bu materialni ko'rish huquqingiz yo'q."))
     return material.file.path, material.original_name, mimetypes.guess_type(material.original_name)[0] or 'application/octet-stream'
 
@@ -171,13 +166,15 @@ def course_folders(user: User) -> list:
     `file_count` (yuklangan + chatga yuborilgan fayllar + video yozuvlar + doskalar), `recording_count` (video yozuvi bor darslar), `board_count` (doskasi bo'sh emas darslar).
     Video/doska sonlari `lesson_folders` bilan bir xil qoidada: bekor qilingan/o'chirilgan darslar sanalmaydi,
     o'quvchi/ota-ona faqat tayyor yozuvni sanaydi."""
-    sees_all = sees_general(user)
-    uploaded = Count('materials', distinct=True) if sees_all else Count('materials', filter=Q(materials__lesson__isnull=False), distinct=True)  # "Umumiy" fayllar o'quvchiga sanalmaydi
-    courses = list(visible_courses(user).annotate(file_count=uploaded).order_by('-created_at', 'title').distinct())  # yangi guruh birinchi
+    is_staff = user.role in (User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN)  # tayyor bo'lmagan yozuv va yopiq doska faqat ularga
+    courses = list(
+        visible_courses(user).annotate(file_count=Count('materials', distinct=True))
+        .order_by('-created_at', 'title').distinct(),  # yangi guruh birinchi
+    )
     ids = [c.id for c in courses]
     lessons = (
         Lesson.objects.filter(course_id__in=ids, is_deleted=False).exclude(status=Lesson.Status.CANCELLED)
-        .annotate(has_recording=_recording_exists(OuterRef('pk'), sees_all), has_board=_board_exists(OuterRef('pk'), user, sees_all))
+        .annotate(has_recording=_recording_exists(OuterRef('pk'), is_staff), has_board=_board_exists(OuterRef('pk'), user, is_staff))
     )
 
     def per_course(flag: str) -> dict:
@@ -185,7 +182,7 @@ def course_folders(user: User) -> list:
         return dict(rows)
 
     recordings, boards = per_course('has_recording'), per_course('has_board')
-    in_chat = chat_file_counts(user, ids) if sees_all else {}
+    in_chat = chat_file_counts(user, ids)  # ota-onaga bo'sh: `chat_files`
     return [
         {
             # `file_count` = yuklangan + chatdagi + video yozuvlar + doskalar (dars papkalaridagi `file_count` yig'indisiga teng);
@@ -322,12 +319,12 @@ def lesson_folders(*, user: User, course_id, month: str | None = None) -> dict:
         'months': list(months.values()),
         'course': {'id': str(course.id), 'title': course.title, 'kind': course.kind},
         'general': {
-            # `available` — "Umumiy" papka faqat o'qituvchiga ochiq (o'quvchi/ota-onaga `false`, soni 0)
-            'available': sees_general(user),
+            # "Umumiy" papka guruhni ko'radigan hammaga ochiq (2026-12-24). `available` eski mijozlar uchun qoldirilgan.
+            'available': True,
             'file_count': (
                 Material.objects.filter(course=course, lesson__isnull=True).count()
-                + chat_files(user, [course.id]).count()  # chatga yuborilgan fayllar ham "Umumiy" papkada
-            ) if sees_general(user) else 0,
+                + chat_files(user, [course.id]).count()  # chatga yuborilgan fayllar ham "Umumiy" papkada (ota-onaga sanalmaydi)
+            ),
         },
         'lessons': [{
             'id': str(lesson.id), 'title': lesson.title or course.title, 'number': numbers.get(lesson.id),
