@@ -31,6 +31,7 @@ JOBS = [
     ('notify_opened_quizzes', 'notify_opened_quizzes', (), 60),  # ochilish vaqti kelgan test haqida guruhga xabar
     ('close_stale_voice_rooms', 'close_stale_voice_rooms', (), 300),
     ('close_finished_lesson_rooms', 'close_finished_lesson_rooms', (), 60),  # tugagan darsga eski token bilan qayta kirib xona qayta ochilsa yopadi
+    ('enforce_room_access', 'enforce_room_access', (), 30),  # keshdagi token bilan qaytgan chetlashtirilganlar
     ('sync_ai_quizzes', 'sync_ai_quizzes', (), 30),
     ('sync_exam_writing_ai', 'sync_exam_writing_ai', (), 30),
     ('send_lesson_reminders', 'send_lesson_reminders', (), 60),
