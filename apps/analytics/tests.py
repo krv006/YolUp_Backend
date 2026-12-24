@@ -207,7 +207,7 @@ class MyAnalyticsTests(APITestCase):
         resp = self.client.get('/api/v1/analytics/me/')
         data = resp.json()
         self.assertEqual(data['attempt_count'], 2)
-        self.assertEqual(data['avg_percentage'], 65.0)  # (80% + 50%) / 2
+        self.assertEqual(data['avg_percentage'], 50.0)  # bir testning so'nggi urinishi (50%) eskisi (80%) o'rnini bosadi
         self.assertEqual(len(data['recent_attempts']), 2)
         self.assertEqual(data['recent_attempts'][0]['course_title'], 'Ingliz tili')
 
