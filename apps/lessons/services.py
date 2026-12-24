@@ -488,17 +488,47 @@ def revoke_invite_link(*, teacher: User, course: Course, request=None) -> None:
         audit.record(action='course.invite_link_revoke', actor=teacher, target=course, request=request)
 
 
-@transaction.atomic
-def join_by_code(*, student: User, code: str, request=None) -> dict:
-    """O'quvchi kod bilan guruhga qo'shiladi: `{course_id, status: joined | pending}`."""
-    if student.role != User.Role.STUDENT:
-        raise PermissionDenied(_("Havola orqali faqat o'quvchi qo'shiladi."))
+def _course_by_invite(code) -> Course:
+    """Taklif kodi bo'yicha guruh; kod yo'q, bekor qilingan yoki muddati tugagan bo'lsa xato."""
     code = clean_text(code, 'code').upper()
     course = Course.objects.filter(invite_code=code, is_active=True).select_related('teacher').first() if code else None
     if course is None:
         raise NotFound(_('Taklif havolasi topilmadi yoki bekor qilingan.'))
     if course.invite_expires_at and course.invite_expires_at < timezone.now():
         raise ValidationError({'detail': _('Taklif havolasining muddati tugagan.')})
+    return course
+
+
+def invite_preview(*, student: User, code) -> dict:
+    """Qo'shilishdan OLDIN: kod qaysi guruhniki. Hech narsa yozmaydi. Faqat o'quvchiga (`join_by_code` kabi)."""
+    if student.role != User.Role.STUDENT:
+        raise PermissionDenied(_("Havola orqali faqat o'quvchi qo'shiladi."))
+    course = _course_by_invite(code)
+    mine = Enrollment.objects.filter(course=course, student=student).first()
+    return {
+        'course_id': str(course.id),
+        'title': course.title,
+        'subject': course.subject,
+        'teacher_name': course.teacher.get_full_name() or course.teacher.username,
+        'requires_approval': course.invite_requires_approval,
+        'my_status': mine.status if mine else None,
+    }
+
+
+def own_requests_for(user: User):
+    """O'quvchining o'zi yuborgan, o'qituvchi javobini kutayotgan so'rovlari (takliflar `invitations_for` da)."""
+    return (Enrollment.objects
+            .filter(student=user, status=Enrollment.Status.PENDING, invited_by__isnull=True, course__is_active=True)
+            .select_related('student', 'course')
+            .order_by('-created_at'))
+
+
+@transaction.atomic
+def join_by_code(*, student: User, code: str, request=None) -> dict:
+    """O'quvchi kod bilan guruhga qo'shiladi: `{course_id, status: joined | pending}`."""
+    if student.role != User.Role.STUDENT:
+        raise PermissionDenied(_("Havola orqali faqat o'quvchi qo'shiladi."))
+    course = _course_by_invite(code)
     target = Enrollment.Status.PENDING if course.invite_requires_approval else Enrollment.Status.APPROVED
     enrollment, created = Enrollment.objects.get_or_create(course=course, student=student, defaults={'status': target})
     accepted = False
@@ -1747,10 +1777,18 @@ def share_recording(*, teacher: User, lesson: Lesson):
     return publish_recording_message(lesson, recording.title or lesson.title or lesson.course.title)
 
 
+def _missing_chunks(recording) -> dict:
+    """Serverga yetib kelmagan bo'laklar soni (`_append_chunk` sessiya yozuvlariga qo'shib boradi). Sessiya oxiridagi
+    yo'qolgan bo'laklar (ulardan keyin hech narsa kelmagan) bu yerda ko'rinmaydi."""
+    return {
+        kind: sum(s.get('missing', 0) for s in getattr(recording, f'{kind}_sessions') or [] if isinstance(s, dict))
+        for kind in ('video', 'audio')
+    }
+
+
 def _recording_incomplete(recording) -> bool:
     """Yozuvning bir qismi serverga yetmagan yoki yakuniy fayl yig'ilgandan keyin kelgan — mijoz buni aytishi kerak."""
-    sessions = [*(recording.video_sessions or []), *(recording.audio_sessions or [])]
-    if any(isinstance(s, dict) and s.get('missing') for s in sessions):
+    if any(_missing_chunks(recording).values()):
         return True
     return LATE_CHUNK_WARNING.split('%s')[0] in (recording.merge_warning or '')
 
@@ -1831,6 +1869,7 @@ def recording_info(*, user: User, lesson: Lesson) -> dict:
         'ready': file_ready and not converting,
         'post_to_chat': recording.post_to_chat,
         'incomplete': _recording_incomplete(recording),
+        'missing_chunks': _missing_chunks(recording),
         'created_at': recording.created_at,
         'ended_at': recording.ended_at,
         'error': recording.error,

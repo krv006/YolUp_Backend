@@ -121,6 +121,11 @@ def _may_enter(room: VoiceRoom, user: User) -> bool:
     return VoiceRoomJoinRequest.objects.filter(room=room, user=user, status=VoiceRoomJoinRequest.Status.APPROVED).exists()
 
 
+def may_stay(room: VoiceRoom, user: User) -> bool:
+    """Jonli xonada turishga haqli: guruh a'zosi va (taklif bilan kiriladigan xonada) tasdiqlangan."""
+    return _is_member(room.course, user) and _may_enter(room, user)
+
+
 def raise_hand(*, user: User, room_id) -> dict:
     room = _get_room(room_id)
     if room.status != VoiceRoom.Status.LIVE:

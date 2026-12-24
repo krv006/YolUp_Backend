@@ -48,7 +48,7 @@ class CourseViewSet(viewsets.ModelViewSet):
     @property
     def throttle_scope(self):
         """Taklif kodini taxmin qilib ko'rishdan himoya: `join` auth chegarasi (30/daq) bilan."""
-        return 'auth' if getattr(self, 'action', None) == 'join' else None
+        return 'auth' if getattr(self, 'action', None) in ('join', 'invite_preview') else None
     search_fields = ['title', 'subject']
     ordering_fields = ['created_at', 'title']
 
@@ -65,7 +65,7 @@ class CourseViewSet(viewsets.ModelViewSet):
             return [RequirePerm('course.edit')()]  # faqat o'qituvchi (kurs egaligi progress.ensure_teacher'da tekshiriladi)
         if self.action in ('invite_link',):
             return [RequirePerm('course.edit')()]  # faqat o'qituvchi (kurs egaligi service'da tekshiriladi)
-        if self.action == 'join':
+        if self.action in ('join', 'invite_preview', 'my_requests'):
             return [RequirePerm('course.enroll')()]
         if self.action in ('requests', 'respond_request'):
             return [RequirePerm('course.edit')()]  # faqat o'qituvchi (o'z kurslari service'da tekshiriladi)
@@ -210,6 +210,17 @@ class CourseViewSet(viewsets.ModelViewSet):
             student_id=request.data.get('student_id'), request=request,
         )
         return Response({'removed': removed})
+
+    @action(detail=False, url_path='invite-preview')
+    def invite_preview(self, request):
+        """`?code=` — kod qaysi guruhniki (qo'shilmasdan)."""
+        return Response(services.invite_preview(student=request.user, code=request.query_params.get('code')))
+
+    @action(detail=False, url_path='my-requests')
+    def my_requests(self, request):
+        """O'quvchining tasdiq kutayotgan so'rovlari."""
+        page = self.paginate_queryset(services.own_requests_for(request.user))
+        return self.get_paginated_response(EnrollmentSerializer(page, many=True).data)
 
     @action(detail=False)
     def requests(self, request):
