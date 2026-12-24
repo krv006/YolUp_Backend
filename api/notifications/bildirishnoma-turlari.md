@@ -81,7 +81,7 @@ Ota-onaga borgan `payment_reminder` da `data.student_id` bor, u qaysi farzand ha
 | `support_reply` | Murojaatga javob keldi | murojaat egasi | Murojaatga javob | `support` / murojaat id |
 | `push_test` | Foydalanuvchi sinov bildirishnomasini so'radi | o'zi | Sinov xabari | - |
 
-`chat_message` faqat push orqali keladi: bildirishnomalar ro'yxatida va `unread-count` da bo'lmaydi. Bitta xonadan bir foydalanuvchiga 30 soniyada ko'pi bilan bitta push boradi.
+`chat_message` faqat push orqali keladi: bildirishnomalar ro'yxatida va `unread-count` da bo'lmaydi. Telefonga shu chatni hozir ochib turmagan a'zoga boradi (bitta suhbatdan 3 soniyada ko'pi bilan bitta, `tag` = `chat:<xona_id>`); brauzerga faqat oflayn a'zoga, 30 soniyada ko'pi bilan bitta.
 
 `support_reply` `data`: `title, ticket_number`.
 

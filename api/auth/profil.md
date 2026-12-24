@@ -13,6 +13,10 @@ O'z profilini ko'rish, tahrirlash, avatarni yuklash va o'chirish, akkauntni o'ch
 | DELETE | `/api/v1/auth/me/avatar/` | kirgan | Avatarni o'chirish |
 | GET | `/api/v1/auth/me/stats/` | kirgan | `{groups, students, experience_years}` |
 
+## Til
+
+`preferred_language` (`uz`, `ru`, `en`). Har kirishda (login, ro'yxatdan o'tish, Google/Apple, 2FA, akkaunt almashtirish) so'rovning `Accept-Language` sarlavhasi shu maydonga yoziladi; keyin `PATCH /api/v1/auth/me/` bilan o'zgartiriladi.
+
 ## `me` maydonlari
 
 `me` maydonlari: `id, username, first_name, last_name, middle_name, role, phone, email, invite_code, avatar, avg_rating, rating_count, certificates, is_approved, preferred_language, lesson_reminder_minutes, linked_accounts, available_roles, role_switch_blocked (null | phone_required | student_not_allowed), birth_date, city, bio, experience_years, subject, parent_phone, password_changed_at, two_factor_enabled, notify_messages, notify_email, email_verified, phone_verified, phone_verified_at, target_band (0-1600), theme (light | dark | system), text_size (small | medium | large), grade, must_change_password, notify_child_absent, notify_child_new_device, notify_homework_due, muted_kinds (ko'pi bilan 50), can_create_tests, email_setup_required, email_setup_deadline`.

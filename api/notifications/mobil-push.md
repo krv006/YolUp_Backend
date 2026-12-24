@@ -13,6 +13,7 @@ Qurilmani ro'yxatga olish, o'chirish va sinov.
 ## Push ma'lumoti
 
 - mobil (FCM) `data`: `{notification_id, kind, link_type, link_id}`, sarlavha va matn `notification` qismida.
+- chat xabari: Android `tag` va iOS `thread-id` = `chat:<xona_id>`. Shu chatni ochib turgan (faol `ws/chat/<xona_id>/` ulanishi bor) foydalanuvchiga yuborilmaydi; fonga o'tganda `{"type":"presence","state":"away"}` yuboring.
 
 ## Foydalanuvchi sozlamalari
 

@@ -1,12 +1,12 @@
 # Kanal materiallari
 
-Kanallarga yuborilgan fayllar "Materiallar" sahifasida alohida bo'lim bo'lib chiqadi.
+Kanal "Materiallar" sahifasida chiqmaydi (2026-12-24). Bitta kanal fayllarini `materials/channels/<id>/` orqali olish mumkin.
 
 ## Endpointlar
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| GET | `/api/v1/materials/channels/` | kirgan (a'zo bo'lgan kanallari) | `[{id, title, kind: "channel", image, is_owner, file_count}]` |
+| GET | `/api/v1/materials/channels/` | kirgan | Doim `[]` (eski mijozlar uchun qoldirilgan) |
 | GET | `/api/v1/materials/channels/<channel_id>/?kind=&search=&page=` | kanal a'zosi yoki egasi | Sahifalangan: `results` va `channel {id, title, kind}` |
 
 ## Fayl maydonlari

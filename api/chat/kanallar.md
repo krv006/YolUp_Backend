@@ -17,6 +17,10 @@ O'qituvchi kanal ochadi, a'zo va guruhlarni boshqaradi.
 
 Hamma endpoint `chat.use` ruxsatini talab qiladi, undan tashqari xonaga a'zolik va amal huquqi tekshiriladi. Ota-ona kurs guruhlari chatini ko'rmaydi: unga shaxsiy chat va farzandi orqali a'zo bo'lgan kanallar ochiq. Nima mumkinligini xona va xabardagi `capabilities` dan o'qing, rolga qarab taxmin qilmang.
 
+## Bitta kanal
+
+Bitta o'qituvchida bitta kanal bo'ladi: ikkinchisini ochish `400` (`details.detail`). Kanal o'chirilgach yana bitta ochish mumkin.
+
 ## A'zosiz kanal
 
 Faqat `title` majburiy. `course_ids` va `student_ids` yuborilmasa yoki bo'sh ro'yxat (`[]`) bo'lsa ham kanal ochiladi (`201`,
@@ -41,7 +45,7 @@ Kanalga postni faqat o'qituvchi yozadi.
 
 | HTTP | Qachon |
 |---|---|
-| 400 | Nom 1-200 belgi emas; tavsif 2000 belgidan uzun; identifikatorlar ro'yxati noto'g'ri |
+| 400 | Kanal allaqachon bor; nom 1-200 belgi emas; tavsif 2000 belgidan uzun; identifikatorlar ro'yxati noto'g'ri |
 | 401 | Token yo'q, yaroqsiz yoki seans bekor qilingan |
 | 403 | Kanalni faqat o'qituvchi ochadi; kanal, guruh yoki o'quvchi sizniki emas |
 | 404 | A'zo yoki bog'lanish topilmadi |

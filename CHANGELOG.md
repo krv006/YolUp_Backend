@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-24 | Chat push ilova ochiq bo'lsa ham keladi, kirishda tanlangan til saqlanadi, bitta o'qituvchida bitta kanal, kanal materiallarda chiqmaydi | main | [ochish](changelog/2026-12-24-bildirishnoma-til-va-kanal.md) |
 | 2026-12-24 | Guruhni kod bo'yicha ko'rish (`invite-preview/`), o'z so'rovlari (`my-requests/`), kirish huquqi xona ichida ham tekshiriladi, `finalize` dan keyin "REC" darhol o'chadi, `missing_chunks` | main | [ochish](changelog/2026-12-24-kod-korish-va-xonadan-chiqarish.md) |
 | 2026-12-24 | Darsga qayta kirish davomati, "REC" belgisi o'zi o'chadi, `began_at`, yozuvda `incomplete`, web push tuzatildi | main | [ochish](changelog/2026-12-24-qayta-kirish-rec-va-push.md) |
 | 2026-12-24 | Jonli darsni uzaytirish (`extend/`), keyingi darslar surilishi, `ends_at`, "davom ettirasizmi?" bildirishnomasi | main | [ochish](changelog/2026-12-24-darsni-uzaytirish.md) |
