@@ -227,6 +227,15 @@ class OpenModeTests(MediaBase):
         self.assertEqual(got[self.uid(self.s3)], {TrackSource.MICROPHONE})
         self.assertEqual(got[self.uid(self.s1)], {TrackSource.MICROPHONE, TrackSource.CAMERA})  # mavjud ruxsat saqlanadi
 
+    def test_the_server_recorder_is_never_touched(self):
+        """Egress yozuvchisi yashirin ishtirokchi: ruxsati yozilsa "yashirin" belgisi o'chib, ro'yxatda o'quvchidek chiqardi."""
+        room = self.room()
+        room.participants.append(participant('EG_recorder'))
+        self.patch({'open_mic': True}, room)
+        self.patch({'open_camera': True}, room)
+        self.patch({'open_mic': False, 'open_camera': False}, room)
+        self.assertNotIn('EG_recorder', {identity for identity, _sources, _can in room.updates})
+
     def test_camera_mode_respects_parent_consent(self):
         Consent.objects.create(student=self.s3, granted_by=self.parent, kind=Consent.Kind.CAMERA, granted=False)
         room = self.room()

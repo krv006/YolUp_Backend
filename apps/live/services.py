@@ -983,6 +983,12 @@ def _student_id(identity: str):
     return identity[5:] if identity.startswith('user-') else identity
 
 
+def _people(listing) -> list:
+    """Xonadagi odamlar. Server yozuvchisi (Egress, `EG_...`) tashlanadi: unga ruxsat yozilsa LiveKit "yashirin" belgisini
+    o'chiradi va u ishtirokchilar ro'yxatida o'quvchidek ko'rinadi."""
+    return [p for p in listing.participants if p.identity.startswith('user-')]
+
+
 async def _revoke_media(room_name: str, kind: str, skip: set, only=None, mute: bool = True) -> list:
     """Xonadagi ishtirokchilardan (o'qituvchi/`skip` dan tashqari, `only` berilsa faqat shular) shu manbani O'CHIRADI (mute) va
     RUXSATini qaytarib oladi. Qaytaradi: tegilgan ishtirokchilar identity'lari. Ruxsat ro'yxati bo'shab qolsa `can_publish=False`
@@ -998,7 +1004,7 @@ async def _revoke_media(room_name: str, kind: str, skip: set, only=None, mute: b
     touched = []
     try:
         listing = await client.room.list_participants(ListParticipantsRequest(room=room_name))
-        for participant in listing.participants:
+        for participant in _people(listing):
             if participant.identity in skip or (only is not None and participant.identity not in only):
                 continue
             changed = False
@@ -1040,7 +1046,7 @@ async def _open_media(room_name: str, kind: str, skip: set, denied: set) -> list
     touched = []
     try:
         listing = await client.room.list_participants(ListParticipantsRequest(room=room_name))
-        for participant in listing.participants:
+        for participant in _people(listing):
             if participant.identity in skip or participant.identity in denied:
                 continue
             sources = set(participant.permission.can_publish_sources) | {source}
