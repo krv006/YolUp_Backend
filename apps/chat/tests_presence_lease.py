@@ -56,6 +56,15 @@ class PresenceLeaseTests(TestCase):
         self.user.refresh_from_db()
         self.assertGreater(self.user.last_seen_at, timezone.now() - timedelta(minutes=1))
 
+    def test_viewers_of_a_chat_are_told_apart_from_the_merely_online(self):
+        presence.mark_online(self.uid, 'notif-socket')
+        self.assertEqual(presence.viewing_ids([self.uid], 'r1'), set())
+        presence.mark_online(self.uid, presence.room_connection('r1', 'ws'))
+        self.assertEqual(presence.viewing_ids([self.uid], 'r1'), {self.uid})
+        self.assertEqual(presence.viewing_ids([self.uid], 'r2'), set())
+        with self.later(presence.LEASE + 1):
+            self.assertEqual(presence.viewing_ids([self.uid], 'r1'), set())
+
     def test_heartbeat_after_expiry_revives(self):
         presence.mark_online(self.uid, 'a')
         with self.later(presence.LEASE + 1):
@@ -90,10 +99,13 @@ class _FakeRedis:
 
         class Pipe:
             def hvals(self, key):
-                calls.append(key)
+                calls.append((client.hvals, key))
+
+            def hgetall(self, key):
+                calls.append((client.hgetall, key))
 
             def execute(self):
-                return [client.hvals(key) for key in calls]
+                return [read(key) for read, key in calls]
 
         return Pipe()
 

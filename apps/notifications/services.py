@@ -439,9 +439,9 @@ def _init_firebase_messaging():
         return None
 
 
-def send_mobile_push(notification: Notification, recipients: list[User], title: str = '') -> None:
+def send_mobile_push(notification: Notification, recipients: list[User], title: str = '', tag: str = '') -> None:
     """`send_web_push` bilan bir xil naqsh (best-effort, eskirgan qurilma
-    o'chiriladi), faqat FCM orqali mobil qurilmalarga."""
+    o'chiriladi), faqat FCM orqali mobil qurilmalarga. `tag` bir xil bo'lsa telefon eskisini yangisi bilan almashtiradi."""
     title = title or push_title(notification)
     user_ids = [u.id for u in recipients]
     devices = list(PushDevice.objects.filter(user_id__in=user_ids))
@@ -464,9 +464,11 @@ def send_mobile_push(notification: Notification, recipients: list[User], title: 
                 'link_id': notification.link_id or '',
                 'kind': notification.kind or '',
             },
-            android=messaging.AndroidConfig(priority='high'),
+            android=messaging.AndroidConfig(
+                priority='high', notification=messaging.AndroidNotification(tag=tag) if tag else None,
+            ),
             apns=messaging.APNSConfig(
-                payload=messaging.APNSPayload(aps=messaging.Aps(sound='default')),
+                payload=messaging.APNSPayload(aps=messaging.Aps(sound='default', thread_id=tag or None)),
             ),
         )
         try:

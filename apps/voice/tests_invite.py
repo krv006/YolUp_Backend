@@ -157,3 +157,10 @@ class VoiceNotificationTests(VoiceBase):
 
         for kind in ('opened', 'scheduled', 'invited', 'join_requested', 'request_approved', 'request_denied'):
             self.assertIn(f'voice.{kind}', KIND_TITLES)
+
+    def test_opening_a_room_pushes_to_the_phones_of_the_group(self):
+        with patch('apps.notifications.services.send_mobile_push') as mobile:
+            self.create_room(self.teacher_token, title='Speaking')
+        notification, recipients = mobile.call_args.args
+        self.assertEqual(notification.kind, 'voice.opened')
+        self.assertIn(self.student.pk, [u.pk for u in recipients])

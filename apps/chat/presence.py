@@ -170,6 +170,30 @@ def broadcast_presence(user_id, online: bool, last_seen_at=None) -> None:
         logging.getLogger('apps').warning('presence xabari yuborilmadi (user %s)', user_id, exc_info=True)
 
 
+def room_connection(room_id, conn: str) -> str:
+    """Chat ulanishining nomi: qaysi xonaga ochilgani ijaraning o'zida saqlanadi."""
+    return f'{room_id}|{conn}'
+
+
+def viewing_ids(user_ids, room_id) -> set:
+    """Shu chatni HOZIR ochib turganlar (faol, muddati o'tmagan chat ulanishi bor). `online_ids` kabi bitta paketda o'qiydi."""
+    ids = [str(i) for i in user_ids]
+    now, prefix = time.time(), room_connection(room_id, '')
+    backend, client = _redis()
+    if client is not None:
+        pipe = client.pipeline()
+        for i in ids:
+            pipe.hgetall(backend.make_and_validate_key(_key(i)))
+        rows = [{k.decode() if isinstance(k, bytes) else k: v for k, v in raw.items()} for raw in pipe.execute()]
+    else:
+        found = cache.get_many([_key(i) for i in ids])
+        rows = [found.get(_key(i)) or {} for i in ids]
+    return {
+        i for i, row in zip(ids, rows)
+        if any(conn.startswith(prefix) and float(until) > now for conn, until in row.items())
+    }
+
+
 def online_ids(user_ids) -> set:
     """Kamida bitta muddati o'tmagan ijarasi bor foydalanuvchilar."""
     ids = [str(i) for i in user_ids]
@@ -230,6 +254,9 @@ class PresenceMixin:
     presence_active = False
     _presence_task = None
 
+    def presence_conn(self) -> str:
+        return self.channel_name
+
     async def presence_enter(self):
         await self._presence_switch(True)
 
@@ -252,7 +279,7 @@ class PresenceMixin:
             return
         self.presence_active = active
         self._presence_beat(active)
-        await database_sync_to_async(_apply_presence)(self.scope['user'].id, active, self.channel_name)
+        await database_sync_to_async(_apply_presence)(self.scope['user'].id, active, self.presence_conn())
 
     def _presence_beat(self, active: bool):
         """Faol ulanish ijarasini davriy uzaytiradi; `away` yoki yopilishda to'xtaydi."""
@@ -273,7 +300,7 @@ class PresenceMixin:
         while True:
             await asyncio.sleep(HEARTBEAT)
             try:
-                if await database_sync_to_async(heartbeat)(user_id, self.channel_name):
+                if await database_sync_to_async(heartbeat)(user_id, self.presence_conn()):
                     await database_sync_to_async(_announce_online)(user_id)
             except asyncio.CancelledError:
                 raise
