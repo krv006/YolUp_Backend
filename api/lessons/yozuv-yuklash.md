@@ -23,6 +23,8 @@ Batafsil: [changelog](../../changelog/2026-12-24-server-dars-yozuvi.md).
 - `finalize` dars davomida yuborilsa ham yozuv yopilmaydi. Video va ovoz dars tugagach (`finish`) bitta faylga birlashtiriladi.
 - Ekran ulashish to'xtab, qayta yoqilsa, yangi `session` bilan (`index` 0 dan) yuklashda davom eting. Hammasi bitta yozuvga tushadi.
 - Oxirgi sessiya tugagach ikkala `finalize` ni yana yuboring.
+- **"REC" belgisi (2026-12-24):** yozishni to'xtatganda darhol yuklangan har tur uchun `finalize` yuboring: belgi (`recording_active`) shu zahoti o'chadi. Navbatda qolgan bo'laklar yetib borgach `finalize` ni yana yuboring.
+- `finalize` dan keyin yozishni davom ettirsangiz **yangi** `session` oching. Eski sessiya bo'lagi belgini qayta yoqmaydi.
 
 ## Formatlar: brauzer va mobil ilova (2026-12-22)
 

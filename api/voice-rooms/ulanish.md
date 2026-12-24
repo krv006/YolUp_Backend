@@ -29,3 +29,7 @@ Xona maydonlari: `id, course, created_by, created_by_name, title, access_mode, s
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
 - [Modul indeksi](README.md)
+
+## Xona ichida tekshirish (2026-12-24)
+
+Har kirishda yangi token oling. Server xonadagilarni vaqti-vaqti bilan tekshiradi: kirish huquqi qolmagan foydalanuvchi uziladi (`PARTICIPANT_REMOVED`).

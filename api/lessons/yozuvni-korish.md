@@ -13,7 +13,7 @@ Yozuv holati, video oqimi, o'chirish va chatga yuborish.
 
 ## Yozuv holati
 
-Yozuv holati asosiy maydonlari: `lesson_id, title, status, ready, post_to_chat, incomplete, created_at, ended_at, error, stream_url, thumbnail_url` va statistika/doska maydonlari.
+Yozuv holati asosiy maydonlari: `lesson_id, title, status, ready, post_to_chat, incomplete, missing_chunks, created_at, ended_at, error, stream_url, thumbnail_url` va statistika/doska maydonlari.
 
 - `status: "merging"` bo'lsa bo'laklar birlashtirilmoqda (uzun darsda bir necha daqiqa): kuting va qayta so'rang. 20 daqiqadan ortiq qotib qolsa `failed` bo'ladi.
 - `status: "converting"` bo'lsa yozuv hali tayyorlanmoqda: `stream_url` `null`.
@@ -21,6 +21,7 @@ Yozuv holati asosiy maydonlari: `lesson_id, title, status, ready, post_to_chat, 
 
 - Telefonda yozilgan dars ham shu tartibda tayyorlanadi va hamma qurilmada ochiladigan MP4 bo'ladi (2026-12-22).
 - `incomplete: true` (2026-12-24): yozuvning bir qismi serverga yetib kelmagan (yoki yakuniy fayl yig'ilgandan keyin kelgan). Video ochiladi, lekin to'liq emas: foydalanuvchiga buni ayting.
+- `missing_chunks: {"video": 3, "audio": 4}` (2026-12-24): yetib kelmagan bo'laklar soni. Sessiya oxirida yo'qolgan (ulardan keyin hech narsa kelmagan) bo'laklar sanalmaydi.
 - Serverga bitta ham bo'lak kelmagan bo'lsa `status: "failed"` va `error` da sababi keladi. Materiallar papkasida bunday darsda faqat doska PDF'i ko'rinadi.
 
 ## Xatolar

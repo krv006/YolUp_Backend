@@ -17,6 +17,7 @@ Video aloqa LiveKit orqali: backend token va server manzilini beradi, mijoz Live
 - Darsni faqat o'qituvchi boshlaydi: o'qituvchi `token` olgan zahoti dars `live` bo'ladi. Rejalashtirilgan soatdan ko'pi bilan 30 daqiqa oldin kirsa bo'ladi (16:00 dagi darsga 15:30 dan); undan ertaroq `400` ("Dars vaqti hali kelmagan"), dars `scheduled` bo'lib qoladi. Kuni o'tib ketgan darsni kechikib boshlash mumkin. Avtomatik yakunlash vaqti haqiqiy boshlangan vaqtdan hisoblanadi; o'qituvchi qayta kirsa ham dars birinchi boshlanganidan `duration_min` + 3 soatdan oshmaydi.
 - O'quvchi darsga faqat o'qituvchi boshlagandan keyin kira oladi.
 - Dars boshlanganda guruhning tasdiqlangan o'quvchilariga bildirishnoma va push keladi (pastda).
+- **Har kirishda yangi token oling** (2026-12-24). Server xonadagi ishtirokchilarni vaqti-vaqti bilan tekshiradi: kirish huquqi qolmagan foydalanuvchi uziladi va LiveKit SDK `Disconnected` hodisasini `PARTICIPANT_REMOVED` sababi bilan beradi. Bu holatda o'zi qayta ulanmang: `token` so'rang, `403` bo'lsa sababini ko'rsating.
 - `join_delay_ms > 0` bo'lsa ulanishdan oldin shuncha kuting va foydalanuvchiga "Navbatda" holatini ko'rsating.
 
 ## Dars boshlandi bildirishnomasi

@@ -36,7 +36,7 @@ Dars maydonlari: `id, course, course_title, title, note, starts_at, duration_min
 ## Haqiqiy boshlanish va yozuv belgisi (2026-12-24)
 
 - `began_at`: dars **haqiqatda** boshlangan vaqt (birinchi marta jonli bo'lgan payt). Boshlanmagan darsda `null`. O'qituvchi qayta kirsa o'zgarmaydi: dars taymerini shundan sanang.
-- `recording_active`: "REC" belgisi shunga qarab ko'rsatiladi. Endi yozuv holati ochiq qolgani yetarli emas: serverga oxirgi **5 daqiqada** bo'lak kelgan bo'lsa (yoki server yozuvi ishlayotgan bo'lsa) `true`. Yozuv to'xtatilib yakunlanmasa belgi o'zi o'chadi.
+- `recording_active`: "REC" belgisi shunga qarab ko'rsatiladi. Endi yozuv holati ochiq qolgani yetarli emas: serverga oxirgi **5 daqiqada** bo'lak kelgan bo'lsa (yoki server yozuvi ishlayotgan bo'lsa) `true`. Yozuv to'xtatilib yakunlanmasa belgi o'zi o'chadi. Yuklangan har tur uchun `finalize` yuborilsa darhol `false` bo'ladi (2026-12-24).
 
 ## Boshlangan dars (2026-12-22)
 
