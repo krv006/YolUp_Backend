@@ -18,6 +18,8 @@ AI taklif qilgan bahoni o'qituvchi tasdiqlaydi (faqat test savollaridan iborat v
 
 AI tekshiruv asinxron: topshiriq `checking` holatida bo'ladi, natija keyinroq keladi. O'qituvchiga `ai_state` (`checking`, `unscored`, `ready`, `failed`, `none`), `ai_grade_value`, `ai_summary`, `ai_result` keladi ([maydonlar](topshiriqlar.md)).
 
+Informatika kursining vazifasi umumiy tekshiruv profili bilan baholanadi.
+
 Bir nechta rasm yoki PDF birga tekshiriladi. Bir nechta Word yoki audio fayl AI'ga yuborilmaydi va qo'lda baholanadi. Vazifa matnidagi rasmlar AI'ga berilmaydi.
 
 ## Qayta tekshiruv

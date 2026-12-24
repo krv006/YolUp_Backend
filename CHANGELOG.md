@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-24 | Informatika vazifalarida AI tekshiruv `failed` bo'lib qolishi tuzatildi | main | [ochish](changelog/2026-12-24-informatika-ai-tekshiruv.md) |
 | 2026-12-24 | Xato kuzatuvi: `X-Request-ID` xato hisobotiga biriktiriladi, `sentry-trace` va `baggage` sarlavhalariga ruxsat | main | [ochish](changelog/2026-12-24-xato-kuzatuvi.md) |
 | 2026-12-24 | Chat push ilova ochiq bo'lsa ham keladi, kirishda tanlangan til saqlanadi, bitta o'qituvchida bitta kanal, kanal materiallarda chiqmaydi | main | [ochish](changelog/2026-12-24-bildirishnoma-til-va-kanal.md) |
 | 2026-12-24 | Guruhni kod bo'yicha ko'rish (`invite-preview/`), o'z so'rovlari (`my-requests/`), kirish huquqi xona ichida ham tekshiriladi, `finalize` dan keyin "REC" darhol o'chadi, `missing_chunks` | main | [ochish](changelog/2026-12-24-kod-korish-va-xonadan-chiqarish.md) |
