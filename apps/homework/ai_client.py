@@ -50,7 +50,9 @@ _SUBJECT_MAP = {
     'chemistry': ('chemistry', '', ''),
     'biology': ('biology', '', ''),
     'ecology': ('biology', '', ''),
-    'computer_science': ('computer_science', '', ''),
+    # Xizmatning `computer_science` profili OpenAI modeliga `max_tokens` yuboradi va har safar 400 oladi (2026-12-24),
+    # shuning uchun umumiy profilga beriladi. Xizmatda tuzatilgach ('computer_science', '', '') ga qaytaring.
+    'computer_science': ('general', 'Computer Science', ''),
     'history': ('history', '', ''),
     'literature': ('essay', '', ''),
     'geography': ('general', 'Geography', ''),
