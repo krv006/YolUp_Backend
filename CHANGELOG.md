@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-24 | Noma'lum WebSocket manzili `500` emas, rad javobi beradi | main | [ochish](changelog/2026-12-24-ws-nomalum-manzil.md) |
 | 2026-12-24 | "Umumiy" papka (darssiz materiallar) o'quvchi va ota-onaga ochildi | main | [ochish](changelog/2026-12-24-umumiy-papka-ochildi.md) |
 | 2026-12-24 | Informatika vazifalarida AI tekshiruv `failed` bo'lib qolishi tuzatildi | main | [ochish](changelog/2026-12-24-informatika-ai-tekshiruv.md) |
 | 2026-12-24 | Xato kuzatuvi: `X-Request-ID` xato hisobotiga biriktiriladi, `sentry-trace` va `baggage` sarlavhalariga ruxsat | main | [ochish](changelog/2026-12-24-xato-kuzatuvi.md) |
