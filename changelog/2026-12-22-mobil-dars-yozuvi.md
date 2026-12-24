@@ -1,6 +1,6 @@
 # 2026-12-22: mobil ilovadan dars yozuvi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Telefon formatlari
 

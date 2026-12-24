@@ -1,6 +1,6 @@
 # 2026-12-22: ovozli xona: taklif qilish, bildirishnomalar, kirish holati
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Taklif qilish
 

@@ -1,6 +1,6 @@
 # 2026-12-24: guruhni kod bo'yicha ko'rish, o'z so'rovlari, xona ichida tekshirish, "REC" belgisi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24).**
 
 ## 1. Guruhni qo'shilishdan oldin ko'rish
 

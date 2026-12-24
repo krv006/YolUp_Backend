@@ -1,6 +1,6 @@
 # 2026-12-19: kurs o'chirilganda chat real vaqtda yo'qoladi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Yangi `chat_room_deleted` hodisasi
 

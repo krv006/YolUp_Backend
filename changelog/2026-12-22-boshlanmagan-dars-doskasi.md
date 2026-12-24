@@ -1,6 +1,6 @@
 # 2026-12-22: boshlanmagan darsning doskasi o'quvchiga yopiq
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Doskani ochish
 

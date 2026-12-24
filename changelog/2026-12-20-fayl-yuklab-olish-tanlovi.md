@@ -1,6 +1,6 @@
 # 2026-12-20: fayl yuborayotganda yuklab olishga ruxsat tanlovi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Fayl yuborish
 

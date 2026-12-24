@@ -1,6 +1,6 @@
 # 2026-12-19: kanal a'zosiz ham ochiladi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Kanal ochishda guruh yoki o'quvchi tanlash shart emas
 

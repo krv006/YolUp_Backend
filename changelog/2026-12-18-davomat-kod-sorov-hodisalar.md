@@ -1,6 +1,6 @@
 # 2026-12-18: davomat faqat qabuldan keyin, kod 5 daqiqa, so'rov va jonli hodisalar
 
-**Holat: main** (PR #3 `main` ga qo'shilgan; productionga chiqqani alohida tasdiqlanmagan).
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Davomat: guruhga keyin qo'shilgan o'quvchi "kelmadi" emas
 

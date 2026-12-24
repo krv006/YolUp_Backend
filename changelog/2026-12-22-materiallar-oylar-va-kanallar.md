@@ -1,6 +1,6 @@
 # 2026-12-22: materiallar: oylar kurs boshidan, kanal fayllari bo'limi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Oylar tartibi
 

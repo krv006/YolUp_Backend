@@ -1,6 +1,6 @@
 # 2026-11-25: Jadval, ovozli vazifa, testni guruhga berish va boshqalar
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 - Yangi `GET /api/v1/schedule/?from=&to=`: darslar va guruhga berilgan testlar bitta jadvalda.
 - Darslar ro'yxatining standart tartibi: yangisi birinchi. Materiallardagi guruhlar ham yangidan eskiga.

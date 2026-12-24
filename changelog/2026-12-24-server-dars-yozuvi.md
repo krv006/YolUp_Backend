@@ -1,6 +1,6 @@
 # 2026-12-24: darsni server o'zi yozadi (telefondan o'tkazilgan dars ham)
 
-**Holat: main** (sozlama bilan yoqiladi, yoqilgani alohida e'lon qilinadi).
+**Holat: deploy qilingan (2026-12-24)** (sozlama bilan yoqiladi, yoqilgani alohida e'lon qilinadi).
 
 ## 1. Server tomonda yozish
 

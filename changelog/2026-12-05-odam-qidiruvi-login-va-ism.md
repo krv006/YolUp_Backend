@@ -1,6 +1,6 @@
 # 2026-12-05: odam qidiruvi — login platformadan, ism suhbatdoshlardan, `@` ixtiyoriy
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. `@` ixtiyoriy
 

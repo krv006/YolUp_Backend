@@ -1,6 +1,6 @@
 # 2026-12-16: kuzatuvchi — so'rov bildirishnomasi, birinchi email parolsiz, o'qituvchi chatlari
 
-**Holat: hali main'da emas.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Bog'lanish so'rovi o'quvchiga bildirishnoma bo'lib keladi
 

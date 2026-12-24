@@ -1,6 +1,6 @@
 # 2026-12-19: guruhdagi e'lon rejimi olib tashlandi
 
-**Holat: main.** **Buzuvchi o'zgarish.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).** **Buzuvchi o'zgarish.**
 
 ## 1. Guruhda doim hamma a'zo yozadi
 

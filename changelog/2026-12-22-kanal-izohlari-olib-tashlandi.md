@@ -1,6 +1,6 @@
 # 2026-12-22: kanalda izoh yozish olib tashlandi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Kanal izohlari
 

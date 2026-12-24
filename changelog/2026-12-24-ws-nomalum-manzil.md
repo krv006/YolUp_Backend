@@ -1,6 +1,6 @@
 # 2026-12-24: noma'lum WebSocket manzili toza rad etiladi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24).**
 
 ## Nima o'zgardi
 

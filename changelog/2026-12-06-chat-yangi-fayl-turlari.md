@@ -1,6 +1,6 @@
 # 2026-12-06: chatda yangi fayl turlari (.md, arxivlar va boshqalar)
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Ruxsat etilgan turlar kengaytirildi
 

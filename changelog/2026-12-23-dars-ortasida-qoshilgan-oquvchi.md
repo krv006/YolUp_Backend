@@ -1,6 +1,6 @@
 # 2026-12-23: dars o'rtasida qo'shilgan o'quvchining davomati
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 **Endpointlar:**
 

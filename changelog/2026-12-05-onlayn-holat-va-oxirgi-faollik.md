@@ -1,6 +1,6 @@
 # 2026-12-05: onlayn holat va oxirgi faollik
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Tab yashirilganda yoki ilova fonga o'tganda oflayn
 

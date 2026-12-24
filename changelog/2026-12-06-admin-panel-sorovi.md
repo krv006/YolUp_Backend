@@ -1,6 +1,6 @@
 # 2026-12-06: admin panel so'rovi — e'lon xatolari, demo o'qituvchi kirish ma'lumotlari, WebSocket
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. E'lonni bir nechta foydalanuvchiga yuborish: xatolar aniqlashtirildi
 

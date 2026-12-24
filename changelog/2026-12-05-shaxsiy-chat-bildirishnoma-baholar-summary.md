@@ -1,6 +1,6 @@
 # 2026-12-05: shaxsiy chat bildirishnomalari, baholar `summary`
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Shaxsiy chat so'rovi bildirishnomaga ham yoziladi
 

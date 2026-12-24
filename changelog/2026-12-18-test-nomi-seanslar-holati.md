@@ -1,6 +1,6 @@
 # 2026-12-18: bir xil nomli test saqlanmaydi, yopilgan seanslar "Faol emas" bo'lib ko'rinadi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Test nomi takrorlanmaydi
 

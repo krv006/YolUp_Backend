@@ -1,6 +1,6 @@
 # 2026-12-05: doskada qisman o'chirish, bitta o'quvchini ovozsiz qilish, yangi qidiruv qoidasi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Doskada qisman o'chirish
 

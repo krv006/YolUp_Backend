@@ -1,6 +1,6 @@
 # 2026-12-02: Yangi admin panel API, matnli javob chegarasi, test qoralamasi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## Yangi admin panel API: `/api/admin/v1/`
 

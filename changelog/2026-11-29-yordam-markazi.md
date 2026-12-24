@@ -1,6 +1,6 @@
 # 2026-11-29: Yordam markazi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## Yordam markazi
 

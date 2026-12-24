@@ -1,6 +1,6 @@
 # 2026-12-05: bir nechta GET bitta so'rovda (`POST /api/v1/batch/`), `X-Client-Page` sarlavhasi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Batch endpoint
 

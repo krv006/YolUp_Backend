@@ -1,6 +1,6 @@
 # 2026-12-23: yana bir nechta matn chegarasi, yarim emoji va eksport fayllari
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Uzun matn qirqilmaydi
 

@@ -1,6 +1,6 @@
 # 2026-12-05: admin panel uchun batch (`POST /api/admin/v1/batch`)
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Panel so'rovlarini bitta so'rovga yig'ish
 

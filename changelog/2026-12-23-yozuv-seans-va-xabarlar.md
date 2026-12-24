@@ -1,6 +1,6 @@
 # 2026-12-23: yozuv holati, kirish tarixi, takroriy xabarlar va mobil ilova sinovi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Yozuv `merging` holatida qoladi
 

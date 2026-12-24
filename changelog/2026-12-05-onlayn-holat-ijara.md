@@ -1,6 +1,6 @@
 # 2026-12-05: "Hozir onlayn" noto'g'ri qolib ketishi tuzatildi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Uzilgan ulanish foydalanuvchini "onlayn" qoldirmaydi
 

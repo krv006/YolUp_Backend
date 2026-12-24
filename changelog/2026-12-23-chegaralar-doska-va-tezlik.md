@@ -1,6 +1,6 @@
 # 2026-12-23: chegaralar, doska ko'rinishi, ikki marta bosish, ro'yxatlar tezligi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## Buzuvchi o'zgarishlar
 

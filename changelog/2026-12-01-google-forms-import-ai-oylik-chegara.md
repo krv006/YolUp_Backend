@@ -1,6 +1,6 @@
 # 2026-12-01: Google Form'ni to'g'ri javoblar bilan import, AI oylik chegarasi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## Google Form'ni to'g'ri javoblar bilan import
 

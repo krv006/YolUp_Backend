@@ -1,6 +1,6 @@
 # 2026-12-05: test muddati yopadi, darslar tartibi, email kodi xatning o'zida
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Muddati o'tgan testni yechib bo'lmaydi
 

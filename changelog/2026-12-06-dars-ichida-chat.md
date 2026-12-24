@@ -1,6 +1,6 @@
 # 2026-12-06: jonli dars ichida guruh chati
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Token javobida `chat_room_id`
 

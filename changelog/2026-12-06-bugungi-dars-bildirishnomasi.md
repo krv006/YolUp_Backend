@@ -1,6 +1,6 @@
 # 2026-12-06: bugungi dars haqida o'quvchilarga xabar (o'qituvchi tanlasa)
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. `notify_students` va `lesson.scheduled_today`
 

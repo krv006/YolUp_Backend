@@ -1,6 +1,6 @@
 # 2026-12-20: vazifa kartasi va ro'yxat bir xil
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. "Muddati yaqin vazifalar" kartasi ichida bo'sh ro'yxat
 

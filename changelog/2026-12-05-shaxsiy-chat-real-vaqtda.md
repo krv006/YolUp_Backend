@@ -1,6 +1,6 @@
 # 2026-12-05: shaxsiy chat so'rovi real vaqtda
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. `chat_room` hodisasi
 

@@ -1,6 +1,6 @@
 # 2026-12-06: o'qituvchi taklifi, bog'langan akkauntlar, telefon va email almashtirish, boshqa qoidalar
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 Bir nechta ruxsat va akkaunt qoidasi kuchaytirildi. Quyida mijoz ko'radigan hamma o'zgarishlar. **Buzuvchi o'zgarishlar** — 1, 3, 4.
 

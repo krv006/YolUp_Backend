@@ -1,6 +1,6 @@
 # 2026-12-19: o'qituvchi qidiruvdagi hammaga yoza oladi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Qidiruv natijasida `can_message: "write"`
 

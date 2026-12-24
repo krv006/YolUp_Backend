@@ -1,6 +1,6 @@
 # 2026-12-19: xato yozilgan email darhol bildiriladi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Yangi xato: `email_invalid`
 

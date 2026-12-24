@@ -1,6 +1,6 @@
 # 2026-12-04: 5 ballik baho, AI tekshiruv, qidiruvda `@`, "Umumiy" papka, email bandligi, admin panel qo'shimchalari
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## Uy vazifasi: faqat 5 ballik baho
 

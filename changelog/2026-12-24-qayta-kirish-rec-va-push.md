@@ -1,6 +1,6 @@
 # 2026-12-24: darsga qayta kirish, "REC" belgisi, web push
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24).**
 
 ## 1. "REC" belgisi o'zi o'chadi
 

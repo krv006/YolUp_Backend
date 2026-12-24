@@ -1,6 +1,6 @@
 # 2026-12-19: login katta-kichik harfga bog'liq emas
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. `Kamron` akkauntiga `kamron` deb ham kiriladi
 

@@ -1,6 +1,6 @@
 # 2026-12-18: E2E audit tuzatishlari: baholash, qayta qo'shilish, parallel so'rovlar, bildirishnomalar
 
-**Holat: main** (PR #11; productionga chiqqani alohida tasdiqlanmagan).
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Darsni faqat qatnashgan o'quvchi baholaydi (xatti-harakat o'zgardi)
 

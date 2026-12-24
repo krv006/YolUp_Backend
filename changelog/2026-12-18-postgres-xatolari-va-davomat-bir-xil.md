@@ -1,6 +1,6 @@
 # 2026-12-18: guruhga yozilish (Postgres) tuzatildi, davomat hamma ekranda bir xil, boshqa tuzatishlar
 
-**Holat: main** (PR #8; productionga chiqqani alohida tasdiqlanmagan).
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Guruhga yozilish so'rovi (`POST /api/v1/courses/<id>/enroll/`)
 

@@ -1,6 +1,6 @@
 # 2026-12-24: xato kuzatuvi, `X-Request-ID` va Sentry sarlavhalari
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24).**
 
 ## Nima o'zgardi
 

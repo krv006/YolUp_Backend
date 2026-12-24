@@ -1,6 +1,6 @@
 # 2026-12-19: o'qituvchi tahlili — guruhlar va o'quvchilar kesimi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Uchta yangi endpoint
 

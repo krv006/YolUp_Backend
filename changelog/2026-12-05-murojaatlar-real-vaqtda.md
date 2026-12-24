@@ -1,6 +1,6 @@
 # 2026-12-05: murojaatlar real vaqtda (ilova <-> admin panel)
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. `support_ticket` va `supportTicket` hodisalari
 

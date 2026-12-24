@@ -1,6 +1,6 @@
 # 2026-12-06: kod xatida nusxalash boshqa sahifaga olib ketmaydi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. "Nusxalash" havola-tugmasi olib tashlandi
 

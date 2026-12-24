@@ -1,6 +1,6 @@
 # 2026-12-18: vaqti kelmagan darsni boshlab bo'lmaydi, "Dars ketmoqda" qotib qolmaydi, materiallar oyma-oy
 
-**Holat: main** (PR #3 `main` ga qo'shilgan; productionga chiqqani alohida tasdiqlanmagan).
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Vaqti kelmagan darsni boshlab bo'lmaydi
 

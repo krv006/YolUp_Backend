@@ -1,6 +1,6 @@
 # 2026-12-19: profil rasmi va ismi real vaqtda almashadi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Yangi `user_updated` hodisasi
 

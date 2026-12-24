@@ -1,6 +1,6 @@
 # 2026-12-05: uy vazifasida AI ogohlantirishlari, dars yozuvi e'loni
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Topshiriqning `error` maydonida ikki yangi tushuntirish matni
 

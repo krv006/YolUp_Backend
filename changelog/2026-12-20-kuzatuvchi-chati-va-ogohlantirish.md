@@ -1,6 +1,6 @@
 # 2026-12-20: kuzatuvchi chati, oxirgi faollik va darsdan chiqish xabari
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Kuzatuvchining oxirgi faolligi real vaqtda
 

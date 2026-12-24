@@ -1,6 +1,6 @@
 # 2026-12-24: jonli darsni uzaytirish
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24).**
 
 ## 1. Uzaytirish va keyingi darslarni surish
 

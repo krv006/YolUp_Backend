@@ -1,6 +1,6 @@
 # 2026-12-06: guruhga qo'shilish so'rovi tasdiqlansa yoki rad etilsa o'quvchiga xabar
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. `enrollment.approved` va `enrollment.declined` bildirishnomalari
 

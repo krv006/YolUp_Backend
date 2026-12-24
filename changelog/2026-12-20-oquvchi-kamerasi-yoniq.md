@@ -1,6 +1,6 @@
 # 2026-12-20: o'quvchi darsga kamerasi yoniq kiradi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Yangi maydon: `camera_on_join`
 

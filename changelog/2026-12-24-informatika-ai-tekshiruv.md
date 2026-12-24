@@ -1,6 +1,6 @@
 # 2026-12-24: informatika vazifalarida AI tekshiruv tuzatildi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24).**
 
 ## Nima o'zgardi
 

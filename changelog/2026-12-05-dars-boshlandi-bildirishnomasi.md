@@ -1,6 +1,6 @@
 # 2026-12-05: o'qituvchi darsga kirsa o'quvchilarga "darsga kirdi, qo'shiling"; darsdan chiqishni tasdiqlash
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Dars boshlandi bildirishnomasi
 

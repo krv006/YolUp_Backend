@@ -1,6 +1,6 @@
 # 2026-12-05: chat sarlavhasidagi "onlayn" / "oxirgi faollik" sahifani yangilamasdan o'zgaradi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. `presence` hodisasi xona ulanishiga ham keladi
 

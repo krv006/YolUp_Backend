@@ -1,6 +1,6 @@
 # 2026-12-05: chat fayllari filtrida `?type=`, email tasdiqlash kodi xati
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Chat fayllarida `?type=` ham qabul qilinadi
 

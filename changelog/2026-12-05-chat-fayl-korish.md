@@ -1,6 +1,6 @@
 # 2026-12-05: CSV, XLSX, TXT, DOCX chat ichida ko'rinadi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. `preview_url` va ko'rish endpointi
 

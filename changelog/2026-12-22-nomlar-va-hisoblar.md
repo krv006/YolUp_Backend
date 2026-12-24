@@ -1,6 +1,6 @@
 # 2026-12-22: test nomlari ajraladi, statistika va bildirishnoma matnlari aniqlashtirildi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Test nomlari
 

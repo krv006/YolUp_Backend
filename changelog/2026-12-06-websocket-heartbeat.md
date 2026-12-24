@@ -1,6 +1,6 @@
 # 2026-12-06: WebSocket uzilishlari — heartbeat va bardoshlilik
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. `ping` / `pong` va noto'g'ri xabarga bardoshlilik
 

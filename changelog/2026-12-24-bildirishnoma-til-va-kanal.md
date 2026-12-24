@@ -1,6 +1,6 @@
 # 2026-12-24: chat bildirishnomalari, kirishdagi til, bitta kanal
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24).**
 
 ## 1. Chat bildirishnomasi ilova ochiq bo'lsa ham keladi
 

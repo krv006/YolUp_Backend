@@ -1,6 +1,6 @@
 # 2026-12-18: yopiq guruh, dars raqami, o'tkazib yuborilgan dars, mijoz uchun eslatmalar
 
-**Holat: main** (PR #4 `main` ga qo'shilgan; productionga chiqqani alohida tasdiqlanmagan).
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Yopiq guruh (`is_listed`)
 

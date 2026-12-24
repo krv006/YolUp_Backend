@@ -1,6 +1,6 @@
 # 2026-12-22: hisob va tekshiruvlar
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Darsni ko'chirish va o'chirish
 

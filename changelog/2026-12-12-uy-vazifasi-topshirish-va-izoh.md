@@ -1,6 +1,6 @@
 # 2026-12-12: uy vazifasi — bir marta topshirish, AI izohini tahrirlash, o'qituvchiga shaxsiy yozish
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Vazifa bir marta topshiriladi
 

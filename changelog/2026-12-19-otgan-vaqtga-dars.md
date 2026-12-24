@@ -1,6 +1,6 @@
 # 2026-12-19: darsni o'tgan vaqtga ko'chirib bo'lmaydi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. `starts_at` tahrirlashda ham tekshiriladi
 

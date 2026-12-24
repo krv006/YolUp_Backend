@@ -1,6 +1,6 @@
 # 2026-12-05: chetlatish natijasi, demo SMS holati, doska va AI test qoidalari
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Chetlatish javobida `removed`
 

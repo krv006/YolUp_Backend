@@ -1,6 +1,6 @@
 # 2026-12-06: admin panel — e'lonni bir nechta foydalanuvchiga yoki rol bo'yicha yuborish
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Yangi auditoriyalar: `users`, `teachers`, `students`
 

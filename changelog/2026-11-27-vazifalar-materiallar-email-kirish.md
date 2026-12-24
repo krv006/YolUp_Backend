@@ -1,6 +1,6 @@
 # 2026-11-27: Hamma kurslar vazifalari, materiallar sanog'i, email bilan kirish
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 - `GET /api/v1/homework/assignments/` `course` siz ham ishlaydi: hamma kurslar vazifalari bitta so'rovda.
 - Materiallar: guruh va dars papkasidagi `file_count` video yozuv va doskani ham sanaydi; dars qatorida yangi `upload_count` (faqat yuklangan fayllar).

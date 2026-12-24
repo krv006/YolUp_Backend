@@ -1,6 +1,6 @@
 # 2026-12-20: o'quvchi qidiruvi, guruhlar ro'yxati va ovozli xona
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. O'quvchi o'qituvchini username orqali qidiradi
 

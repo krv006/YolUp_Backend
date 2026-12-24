@@ -1,6 +1,6 @@
 # 2026-12-06: jonli darsda boshqaruvni o'quvchiga topshirish (tashkilotchi)
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Boshqaruvni topshirish va qaytarib olish
 

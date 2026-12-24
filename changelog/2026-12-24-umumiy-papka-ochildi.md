@@ -1,6 +1,6 @@
 # 2026-12-24: "Umumiy" papka o'quvchi va ota-onaga ochildi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24).**
 
 ## Nima o'zgardi
 

@@ -1,6 +1,6 @@
 # 2026-12-19: hamma username kichik harfda
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. `username` doim kichik harfda
 

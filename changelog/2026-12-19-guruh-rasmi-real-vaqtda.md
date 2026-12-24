@@ -1,6 +1,6 @@
 # 2026-12-19: guruh rasmi va nomi real vaqtda yangilanadi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Yangi `chat_room_updated` hodisasi
 

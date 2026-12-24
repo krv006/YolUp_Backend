@@ -1,6 +1,6 @@
 # 2026-12-05: o'qituvchi guruhiga qo'shilgan har qanday o'quvchiga yozadi
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Tasdiq kutayotgan o'quvchiga ham yozish mumkin
 

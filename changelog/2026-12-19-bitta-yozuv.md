@@ -1,6 +1,6 @@
 # 2026-12-19: bitta dars, bitta yozuv
 
-**Holat: main.**
+**Holat: deploy qilingan (2026-12-24 da tasdiqlandi).**
 
 ## 1. Dars davomidagi `finalize` yozuvni yopmaydi
 
