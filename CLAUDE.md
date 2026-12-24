@@ -83,7 +83,9 @@ Katta modullarda qo'shimcha mantiq alohida fayllarda (masalan `lessons/{schedule
 - **Imtihonga biriktirilgan test** imtihon tugaguncha o'quvchi va ota-onaga ko'rinmaydi. `opens_at` kelajakda bo'lgan test haqidagi xabarni `notify_opened_quizzes` ochilganda bir marta yuboradi (`Quiz.notified_at`).
 - **Imtihon vaqti sinxron:** bo'lim chegaralari saqlanmaydi, `starts_at` va bo'limlar davomiyligidan server soati bo'yicha hisoblanadi (`exams/services.timeline`; bo'limni oldin tugatgan o'quvchi uchun `student_timeline`). Kech kirgan o'quvchi faqat qolgan vaqtni oladi, qayta topshirish yo'q (`ExamAttempt` bitta).
 - **Ovozli xona** (`apps/voice`): guruhda bir vaqtda faqat bitta faol xona bo'ladi (bazadagi cheklov `unique_active_voice_room_per_course`), oxirgi ishtirokchi chiqsa o'zi yopiladi. Xonani faqat o'qituvchi ochadi; taklif qilingan a'zo (`voice/services.invite`) so'rovsiz kiradi.
-- **Kanalda izoh yo'q:** kanalga faqat o'qituvchi post yozadi, `thread_root_id` `400` qaytaradi. Eski izohlar bazada qoladi, lekin ko'rsatilmaydi.
+- **Kanalda izoh yo'q:** kanalga faqat o'qituvchi post yozadi, `thread_root_id` `400` qaytaradi. Eski izohlar bazada qoladi, lekin ko'rsatilmaydi. Bitta o'qituvchida bitta kanal; kanal Workspace materiallarida chiqmaydi (`materials/channels/` doim `[]`).
+- **Chat push:** telefonga shu chatni ochib turmagan a'zoga boradi (ilova boshqa sahifada ochiq bo'lsa ham; `presence.viewing_ids`), brauzerga faqat oflayn a'zoga.
+- **Til:** kirishda (`sessions.start_session`) so'rovning `Accept-Language` i `preferred_language` ga yoziladi: mijoz kirgach shu maydonga o'tadi.
 - **Doskani ochish:** o'quvchi faqat jonli yoki tugagan dars doskasini ochadi (`board/services.not_open_reason`; REST `403`, WebSocket `4409`), o'qituvchi istalgan payt, ota-ona ochmaydi (`403`).
 - **Doska:** o'quvchi faqat ruxsat berilgan, hali guruhda, chetlatilmagan va dars tugamagan bo'lsa chizadi (`board/services.can_draw`); ruxsat yozuvining o'zi yetmaydi. PDF ni `fresh_pdf` orqali oling (doska o'zgargan bo'lsa qayta yasaydi).
 - **Email bildirishnoma** faqat `email_verified` yoki `email_exempt` manzilga ketadi.

@@ -170,7 +170,18 @@ def country_for_ip(ip) -> str:
         return ''
 
 
+def _remember_language(user, request) -> None:
+    """Kirishda ekranda tanlangan til (`Accept-Language`) saqlanadi: mijoz kirgach `preferred_language` ga o'tadi va u
+    standart 'uz' bo'lib qolsa, boshqa tilda kirgan foydalanuvchi o'zbekchaga qaytib qolardi (2026-12-24)."""
+    header = request.META.get('HTTP_ACCEPT_LANGUAGE', '') if request is not None else ''
+    code = header.split(',')[0].split(';')[0].split('-')[0].strip().lower()
+    if code in dict(settings.LANGUAGES) and code != user.preferred_language:
+        user.preferred_language = code
+        user.save(update_fields=['preferred_language'])
+
+
 def start_session(user, request) -> UserSession:
+    _remember_language(user, request)
     meta = request.META if request is not None else {}
     ip = client_ip(request)
     session = UserSession.objects.create(
