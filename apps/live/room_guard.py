@@ -51,7 +51,8 @@ async def _occupants(service) -> dict:
     for room in (await service.list_rooms(ListRoomsRequest())).rooms:
         if room.num_participants and room.name.startswith(('lesson-', 'voice-')):
             result = await service.list_participants(ListParticipantsRequest(room=room.name))
-            found[room.name] = [p.identity for p in result.participants]
+            found[room.name] = {
+                p.identity: bool(getattr(getattr(p, 'permission', None), 'can_publish', False)) for p in result.participants}
     return found
 
 
@@ -97,9 +98,19 @@ def _voice_room(name: str):
     return VoiceRoom.objects.select_related('course').filter(pk=room_id).first()
 
 
-def _plan(occupants: dict) -> tuple[list, list]:
-    """Bazaga qarab nima qilinadi: (chiqariladiganlar [(xona, identity, obyekt, user_id)], yopiladiganlar [xona])."""
-    evict, close = [], []
+def _voice_unpermitted(room: VoiceRoom, present: dict, occupants: dict) -> list:
+    """Gapirishga haqqi yo'q, lekin LiveKit'da mikrofoni ochiq (tartib almashgunga qadar olingan token bilan kirgan)."""
+    if room.speak_mode != VoiceRoom.SpeakMode.RAISE_HAND:
+        return []
+    publishing = [user_id for user_id, identity in present.items() if occupants.get(identity)]
+    users = User.objects.in_bulk(publishing)
+    return [user_id for user_id in publishing if user_id in users and not voice_services.may_speak(room, users[user_id])]
+
+
+def _plan(occupants: dict) -> tuple[list, list, list]:
+    """Bazaga qarab nima qilinadi: (chiqariladiganlar [(xona, identity, obyekt, user_id)], yopiladiganlar [xona],
+    mikrofoni yopiladiganlar [(xona, identity)])."""
+    evict, close, mute = [], [], []
     lessons = {
         lesson.room_name: lesson for lesson in Lesson.objects.select_related('course').filter(
             room_name__in=[n for n in occupants if n.startswith('lesson-')], status=Lesson.Status.LIVE)
@@ -113,14 +124,24 @@ def _plan(occupants: dict) -> tuple[list, list]:
                 close.append(name)
                 continue
             intruders = _voice_intruders(target, present)
+            staying = {user_id: identity for user_id, identity in present.items() if user_id not in intruders}
+            mute += [(name, staying[user_id]) for user_id in _voice_unpermitted(target, staying, identities)]
         else:
             continue
         evict += [(name, present[user_id], target, user_id) for user_id in intruders]
-    return evict, close
+    return evict, close, mute
 
 
-async def _apply(service, evict: list, close: list) -> tuple[list, list]:
-    removed, closed = [], []
+async def _apply(service, evict: list, close: list, mute: list) -> tuple[list, list, list]:
+    removed, closed, muted = [], [], []
+    for name, identity in mute:
+        try:
+            await service.update_participant(voice_services.speaking_update(name, identity, False))
+        except ServerError as exc:
+            if exc.code != ServerErrorCode.NOT_FOUND:
+                logger.warning('mikrofonni yopib bo\'lmadi (%s)', name, exc_info=True)
+            continue
+        muted.append((name, identity))
     for item in evict:
         try:
             await service.remove_participant(RoomParticipantIdentity(room=item[0], identity=item[1]))
@@ -137,17 +158,17 @@ async def _apply(service, evict: list, close: list) -> tuple[list, list]:
                 logger.warning('xonani yopib bo\'lmadi (%s)', name, exc_info=True)
             continue
         closed.append(name)
-    return removed, closed
+    return removed, closed, muted
 
 
 def remove_uninvited() -> int:
-    """Haqqi yo'qlarni xonadan chiqaradi. Qaytaradi: chiqarilganlar + yopilgan xonalar soni."""
+    """Haqqi yo'qlarni xonadan chiqaradi. Qaytaradi: chiqarilganlar + yopilgan xonalar + yopilgan mikrofonlar soni."""
     try:
         occupants = _call(_occupants)
-        evict, close = _plan(occupants) if occupants else ([], [])
-        if not (evict or close):
+        evict, close, mute = _plan(occupants) if occupants else ([], [], [])
+        if not (evict or close or mute):
             return 0
-        removed, closed = _call(lambda service: _apply(service, evict, close))
+        removed, closed, muted = _call(lambda service: _apply(service, evict, close, mute))
     except (OSError, aiohttp.ClientError, asyncio.TimeoutError, ServerError) as exc:
         logger.info('room_guard: LiveKit javob bermadi: %s', exc)
         return 0
@@ -156,4 +177,6 @@ def remove_uninvited() -> int:
         audit.record(action='room.evict', target=target, meta={'user_id': str(user_id)})
     for name in closed:
         logger.warning("Yopilgan ovozli xona qayta ochilgan edi, yopildi: %s", name)
-    return len(removed) + len(closed)
+    for name, identity in muted:
+        logger.info("Ruxsatsiz ochiq mikrofon yopildi (%s, %s)", name, identity)
+    return len(removed) + len(closed) + len(muted)

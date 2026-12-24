@@ -10,7 +10,7 @@ from .models import VoiceRoom, VoiceRoomJoinRequest
 class VoiceRoomCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = VoiceRoom
-        fields = ['course', 'title', 'access_mode', 'scheduled_at']
+        fields = ['course', 'title', 'access_mode', 'speak_mode', 'scheduled_at']
 
     def validate_scheduled_at(self, value):
         if value is not None and value <= timezone.now():
@@ -33,7 +33,7 @@ class VoiceRoomSerializer(serializers.ModelSerializer):
     class Meta:
         model = VoiceRoom
         fields = [
-            'id', 'course', 'created_by', 'created_by_name', 'title', 'access_mode', 'status',
+            'id', 'course', 'created_by', 'created_by_name', 'title', 'access_mode', 'speak_mode', 'status',
             'scheduled_at', 'started_at', 'ended_at', 'participant_count', 'created_at', 'host_id', 'host_identity',
             'host_name', 'my_request_status', 'can_join',
         ]

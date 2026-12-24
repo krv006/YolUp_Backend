@@ -9,15 +9,15 @@ from apps.accounts.models import User
 from apps.core.management.commands.run_scheduler import JOBS
 from apps.lessons.models import Course, Enrollment, Lesson, LessonBan
 from apps.live import room_guard
-from apps.voice.models import VoiceRoom, VoiceRoomJoinRequest
+from apps.voice.models import VoiceHand, VoiceRoom, VoiceRoomJoinRequest
 
 
 class FakeRoomService:
     """LiveKit serverining o'rnida: xonalar va ichidagilar, nima chiqarilgani va yopilgani."""
 
-    def __init__(self, rooms, down=False):
-        self.rooms, self.down = rooms, down
-        self.removed, self.deleted = [], []
+    def __init__(self, rooms, down=False, can_publish=True):
+        self.rooms, self.down, self.can_publish = rooms, down, can_publish
+        self.removed, self.deleted, self.muted = [], [], []
 
     async def list_rooms(self, request):
         if self.down:
@@ -25,10 +25,14 @@ class FakeRoomService:
         return SimpleNamespace(rooms=[SimpleNamespace(name=n, num_participants=len(p)) for n, p in self.rooms.items()])
 
     async def list_participants(self, request):
-        return SimpleNamespace(participants=[SimpleNamespace(identity=i) for i in self.rooms[request.room]])
+        permission = SimpleNamespace(can_publish=self.can_publish)
+        return SimpleNamespace(participants=[SimpleNamespace(identity=i, permission=permission) for i in self.rooms[request.room]])
 
     async def remove_participant(self, request):
         self.removed.append((request.room, request.identity))
+
+    async def update_participant(self, request):
+        self.muted.append((request.room, request.identity, request.permission.can_publish))
 
     async def delete_room(self, request):
         self.deleted.append(request.room)
@@ -47,8 +51,8 @@ class RoomGuardBase(TestCase):
     def enroll(self, student, status=Enrollment.Status.APPROVED):
         Enrollment.objects.create(course=self.course, student=student, status=status)
 
-    def run_guard(self, rooms, down=False):
-        service = FakeRoomService(rooms, down)
+    def run_guard(self, rooms, down=False, can_publish=True):
+        service = FakeRoomService(rooms, down, can_publish)
 
         class Client:
             def __init__(self, **kwargs):
@@ -162,3 +166,33 @@ class RoomGuardScheduleTests(TestCase):
         periods = {command: period for _label, command, _args, period in JOBS}
 
         self.assertLessEqual(periods.get('enforce_room_access', 10 ** 9), 30)
+
+
+class VoiceSpeakGuardTests(RoomGuardBase):
+    """"Qo'l ko'tarib gapirish" xonasida eski (gapirishga ruxsatli) token bilan qaytgan o'quvchining mikrofoni yopiladi."""
+
+    def setUp(self):
+        super().setUp()
+        self.speaker = self.user('rg_speaker')
+        self.enroll(self.speaker)
+        self.room = VoiceRoom.objects.create(
+            course=self.course, created_by=self.teacher, status=VoiceRoom.Status.LIVE, speak_mode=VoiceRoom.SpeakMode.RAISE_HAND,
+        )
+        VoiceHand.objects.create(room=self.room, user=self.speaker, status=VoiceHand.Status.ALLOWED)
+
+    def occupants(self, *users):
+        return {self.room.room_name: [f'user-{u.id}' for u in users]}
+
+    def test_only_students_without_permission_are_muted(self):
+        service, count = self.run_guard(self.occupants(self.teacher, self.member, self.speaker))
+        self.assertEqual(service.muted, [(self.room.room_name, f'user-{self.member.id}', False)])
+        self.assertEqual((service.removed, count), ([], 1))
+
+    def test_listener_is_left_alone(self):
+        service, count = self.run_guard(self.occupants(self.member), can_publish=False)
+        self.assertEqual((service.muted, count), ([], 0))
+
+    def test_open_room_is_left_alone(self):
+        VoiceRoom.objects.filter(pk=self.room.pk).update(speak_mode=VoiceRoom.SpeakMode.OPEN)
+        service, count = self.run_guard(self.occupants(self.member))
+        self.assertEqual((service.muted, count), ([], 0))

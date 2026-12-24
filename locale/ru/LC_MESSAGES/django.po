@@ -3636,3 +3636,9 @@ msgstr "Урок может длиться не более %(n)s минут."
 
 msgid "Sizda kanal bor. Yangisini ochish uchun avval eskisini o'chiring."
 msgstr "У вас уже есть канал. Чтобы открыть новый, сначала удалите старый."
+
+msgid "Gapirish tartibini faqat xona egasi o'zgartiradi."
+msgstr "Порядок выступления может менять только владелец комнаты."
+
+msgid "Qiymat `open` yoki `raise_hand` bo'lishi kerak."
+msgstr "Значение должно быть `open` или `raise_hand`."
