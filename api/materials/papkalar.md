@@ -23,7 +23,7 @@ Darslar ro'yxatidagi har darsda va `.../lessons/<id>/` dagi `lesson` obyektida `
 
 ## "Umumiy" papka
 
-**"Umumiy" papka** (darssiz fayllar va chatga yuborilgan fayllar) faqat o'qituvchi va adminga ochiq. O'quvchi va ota-onada `general.available: false`; tugmani yashiring.
+**"Umumiy" papka** (darssiz fayllar va chatga yuborilgan fayllar) guruhni ko'ra oladigan hammaga ochiq. O'quvchi hammasini, ota-ona faqat yuklangan fayllarni ko'radi (chat fayllari unga yopiq). `general.available` endi doim `true`. O'zgarish: [CHANGELOG](../../changelog/2026-12-24-umumiy-papka-ochildi.md).
 
 ## Xatolar
 

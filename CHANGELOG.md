@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-24 | "Umumiy" papka (darssiz materiallar) o'quvchi va ota-onaga ochildi | main | [ochish](changelog/2026-12-24-umumiy-papka-ochildi.md) |
 | 2026-12-24 | Informatika vazifalarida AI tekshiruv `failed` bo'lib qolishi tuzatildi | main | [ochish](changelog/2026-12-24-informatika-ai-tekshiruv.md) |
 | 2026-12-24 | Xato kuzatuvi: `X-Request-ID` xato hisobotiga biriktiriladi, `sentry-trace` va `baggage` sarlavhalariga ruxsat | main | [ochish](changelog/2026-12-24-xato-kuzatuvi.md) |
 | 2026-12-24 | Chat push ilova ochiq bo'lsa ham keladi, kirishda tanlangan til saqlanadi, bitta o'qituvchida bitta kanal, kanal materiallarda chiqmaydi | main | [ochish](changelog/2026-12-24-bildirishnoma-til-va-kanal.md) |
