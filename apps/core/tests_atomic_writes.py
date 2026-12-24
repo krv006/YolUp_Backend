@@ -63,7 +63,7 @@ class AtomicWriteTests(TestCase):
 
     def test_series_with_a_quiz_is_created_together(self):
         quiz = Quiz.objects.create(course=self.course, title='T')
-        starts = timezone.localtime() + timedelta(days=2)
+        starts = (timezone.localtime() + timedelta(days=2)).replace(hour=10)  # yarim tun yaqinida yiqilmasin
         with patch('apps.lessons.services.update_lesson_quiz', side_effect=RuntimeError):
             response = self.api(self.teacher).post('/api/v1/lessons/', {
                 'course': str(self.course.pk), 'starts_at': starts.isoformat(), 'quiz': str(quiz.pk),

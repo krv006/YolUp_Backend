@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from apps.core.parsers import JSONParser
 from apps.core.permissions import RequirePerm, user_has_perm
 from apps.core.limits import limited_text
+from apps.core.streaming import with_range
 from apps.core.uploads import open_stored
 
 from . import board, services
@@ -170,7 +171,7 @@ class AssignmentFileView(APIView):
 
     def get(self, request, assignment_id):
         path, name = services.assignment_file(user=request.user, assignment_id=assignment_id)
-        return FileResponse(open_stored(path), as_attachment=True, filename=name)
+        return with_range(request, FileResponse(open_stored(path), as_attachment=True, filename=name))
 
 
 class AssignmentVoiceView(APIView):
@@ -180,7 +181,7 @@ class AssignmentVoiceView(APIView):
 
     def get(self, request, assignment_id):
         path, mime = services.assignment_voice(user=request.user, assignment_id=assignment_id)
-        return FileResponse(open_stored(path), content_type=mime)
+        return with_range(request, FileResponse(open_stored(path), content_type=mime))
 
 
 class SubmissionDraftView(APIView):
@@ -274,7 +275,7 @@ class SubmissionFileView(APIView):
         path, name = services.submission_file(
             user=request.user, submission_id=submission_id, index=request.query_params.get('index'),
         )
-        return FileResponse(open_stored(path), as_attachment=True, filename=name)
+        return with_range(request, FileResponse(open_stored(path), as_attachment=True, filename=name))
 
 
 class RecheckView(APIView):
