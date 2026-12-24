@@ -7,14 +7,15 @@ Xona ro'yxati, yaratish, ko'rish va yopish.
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
 | GET | `/api/v1/voice-rooms/?course=` | `voice.join` | Ro'yxat |
-| POST | `/api/v1/voice-rooms/` | faqat guruh o'qituvchisi (`voice.create`) | `{course, title, access_mode, scheduled_at? (kelajakda)}` |
+| POST | `/api/v1/voice-rooms/` | faqat guruh o'qituvchisi (`voice.create`) | `{course, title, access_mode, speak_mode? (open|raise_hand), scheduled_at? (kelajakda)}` |
 | GET | `/api/v1/voice-rooms/<id>/` | `voice.join` | |
 | POST | `/api/v1/voice-rooms/<id>/close/` | xona egasi yoki guruh o'qituvchisi | |
 
 ## Xona maydonlari
 
-Xona maydonlari: `id, course, created_by, created_by_name, title, access_mode, status, scheduled_at, started_at, ended_at, participant_count, created_at, host_id, host_identity ("user-<id>"), host_name, my_request_status, can_join`.
+Xona maydonlari: `id, course, created_by, created_by_name, title, access_mode, speak_mode, status, scheduled_at, started_at, ended_at, participant_count, created_at, host_id, host_identity ("user-<id>"), host_name, my_request_status, can_join`.
 
+- `speak_mode`: `open` (standart) hamma gapiradi, `raise_hand` faqat ruxsat olgan ([gapirish tartibi](gapirish-tartibi.md)).
 - `host_name`: xona egasining ismi.
 - `my_request_status`: shu foydalanuvchining kirish so'rovi yoki taklifi holati (`pending`, `approved`, `denied`), bo'lmasa `null`. Ochiq xonada doim `null`.
 - `can_join`: hozir kira oladimi. `true` bo'lsa "Kirish" tugmasi, `false` va `access_mode: "invite_only"` bo'lsa "So'rov yuborish" (`pending` da "Kutilmoqda"). Rejalashtirilgan xonada vaqti kelguncha `false` (xona egasi va o'qituvchidan tashqari).

@@ -6,12 +6,14 @@ Xona tokeni olish va chiqish.
 
 | Method | Yo'l | Kim | So'rov va javob |
 |---|---|---|---|
-| POST | `/api/v1/voice-rooms/<id>/join/` | guruh a'zosi | `{token, url, room, is_moderator}` |
+| POST | `/api/v1/voice-rooms/<id>/join/` | guruh a'zosi | `{token, url, room, is_moderator, speak_mode, can_speak}` |
 | POST | `/api/v1/voice-rooms/<id>/leave/` | `voice.join` | `{updated}` |
 
 ## Xona maydonlari
 
-Xona maydonlari: `id, course, created_by, created_by_name, title, access_mode, status, scheduled_at, started_at, ended_at, participant_count, created_at, host_id, host_identity ("user-<id>")`.
+Xona maydonlari: `id, course, created_by, created_by_name, title, access_mode, speak_mode, status, scheduled_at, started_at, ended_at, participant_count, created_at, host_id, host_identity ("user-<id>")`.
+
+`can_speak: false` bo'lsa token faqat tinglashga beriladi.
 
 ## Xatolar
 

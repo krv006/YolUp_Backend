@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-24 | Ovozli xonada gapirish tartibi: hamma gapiradi yoki qo'l ko'tarib (`speak_mode`, `can_speak`) | main | [ochish](changelog/2026-12-24-ovozli-xona-gapirish-tartibi.md) |
 | 2026-12-24 | O'quvchi va ota-ona bir xil test o'rtachasini ko'radi (har testning so'nggi urinishi) | main | [ochish](changelog/2026-12-24-test-ortachasi.md) |
 | 2026-12-24 | Noma'lum WebSocket manzili `500` emas, rad javobi beradi | deploy qilingan (2026-12-24) | [ochish](changelog/2026-12-24-ws-nomalum-manzil.md) |
 | 2026-12-24 | "Umumiy" papka (darssiz materiallar) o'quvchi va ota-onaga ochildi | deploy qilingan (2026-12-24) | [ochish](changelog/2026-12-24-umumiy-papka-ochildi.md) |

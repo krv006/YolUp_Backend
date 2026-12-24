@@ -12,6 +12,8 @@ Qatnashchi qo'l ko'taradi, xona egasi ruxsat beradi yoki rad etadi.
 | POST | `/api/v1/voice-rooms/<id>/raise-hand/<user_id>/allow/` | xona egasi yoki guruh o'qituvchisi | |
 | POST | `/api/v1/voice-rooms/<id>/raise-hand/<user_id>/dismiss/` | xona egasi yoki guruh o'qituvchisi | |
 
+`raise_hand` tartibida `allow` mikrofonni ochadi, `dismiss` yopadi: [gapirish tartibi](gapirish-tartibi.md).
+
 ## Xatolar
 
 | HTTP | Qachon |
