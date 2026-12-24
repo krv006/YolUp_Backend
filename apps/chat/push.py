@@ -55,7 +55,10 @@ def recipients_for(message: Message) -> list:
     ids = {str(i) for i in selectors.member_ids(room)} - {str(message.sender_id)}
     if not ids:
         return []
-    ids -= presence.viewing_ids(ids, room.id)
+    watching = presence.viewing_ids(ids, room.id)
+    if watching:  # "push kelmadi" shikoyatini logdan hal qilish uchun (2026-12-24)
+        logger.info('chat push: xabar=%s xona=%s chatni ochib turibdi=%s', message.pk, room.pk, ','.join(sorted(watching)))
+    ids -= watching
     ids -= {str(u.id) for u in message.mentions.all()}
     if not ids:
         return []

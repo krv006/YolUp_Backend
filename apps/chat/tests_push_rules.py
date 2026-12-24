@@ -51,6 +51,13 @@ class ChatPushRuleTests(ChatV2Base):
         self.assertEqual(mobile, {'s3'})
         self.assertEqual(web, {'s3'})
 
+    def test_a_member_skipped_for_watching_the_chat_is_logged(self):
+        """2026-12-24: "push kelmadi" shikoyatini logdan hal qilib bo'lsin."""
+        presence.mark_online(self.student.id, presence.room_connection(self.room.id, 'ws1'))
+        with self.assertLogs('apps', 'INFO') as logs:
+            self.send_push(self.message())
+        self.assertIn(f'chatni ochib turibdi={self.student.id}', '\n'.join(logs.output))
+
     def test_looking_at_another_chat_does_not_mute_this_one(self):
         presence.mark_online(self.student.id, presence.room_connection('boshqa-xona', 'ws1'))
         mobile, _web = self.send_push(self.message())
@@ -110,6 +117,18 @@ class ViewingSocketTests(TransactionTestCase):
 
 class FcmMessageTests(ChatV2Base):
     """FCM ga ketadigan xabarning o'zi: bir suhbatniki bitta `tag` ostida (telefonda yangilanadi, to'planmaydi)."""
+
+    def test_every_phone_send_is_logged_without_the_token(self):
+        services.register_push_device(user=self.student, token='sirli-token', platform='android', device_id='d1')
+        note = Notification(description='Maxfiy matn', kind='chat_message', link_type='chat_room', link_id=str(self.room.id))
+        with mock.patch('apps.notifications.services._firebase_messaging', return_value=messaging), \
+                mock.patch.object(messaging, 'send'), self.assertLogs('apps', 'INFO') as logs:
+            services.send_mobile_push(note, [self.student], title='Algebra')
+        line = '\n'.join(logs.output)
+        self.assertIn(f'mobile push yuborildi: user={self.student.id}', line)
+        self.assertIn('kind=chat_message', line)
+        self.assertNotIn('sirli-token', line)
+        self.assertNotIn('Maxfiy', line)
 
     def sent(self, **kwargs):
         services.register_push_device(user=self.student, token='tok', platform='android', device_id='d1')
