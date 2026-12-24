@@ -1,10 +1,13 @@
-"""Chat xabarlari uchun push (brauzer va mobil) — faqat hozir chatda BO'LMAGAN a'zolarga.
+"""Chat xabarlari uchun push (brauzer va mobil).
 
 Qoidalar:
-  - yuboruvchining o'ziga, hozir chat WebSocket'i ochiq a'zolarga (ular xabarni jonli ko'radi) push yo'q;
+  - yuboruvchining o'ziga va SHU chatni hozir ochib turgan a'zoga push yo'q;
+  - telefonga qolgan hammaga boradi, ilova boshqa sahifada ochiq bo'lsa ham (2026-12-24, Telegramdagidek);
+  - brauzerga faqat oflayn a'zoga;
   - `notify_messages=false` bo'lgan yoki shu suhbatni ovozsiz qilgan (`muted`, muddati o'tmagan) a'zoga yo'q;
   - @eslatilganga alohida `mention` bildirishnomasi boradi — bu yerdan ikkinchi push yuborilmaydi;
-  - bir a'zoga bir suhbatdan 30 soniyada ko'pi bilan bitta push (xabarlar ketma-ket kelsa to'planib qolmasin);
+  - bir a'zoga bir suhbatdan: brauzerga 30, telefonga 3 soniyada ko'pi bilan bitta (telefonda bir suhbatning
+    xabarlari bitta bildirishnomada yangilanib turadi);
   - push bildirishnomalar ro'yxatiga yozilmaydi (bazada `Notification` qatori yaratilmaydi) — faqat qurilmaga boradi.
 Hammasi fonda bajariladi; xato xabar yuborishni hech qachon buzmaydi.
 """
@@ -24,6 +27,7 @@ from .models import ChatRoom, Message, RoomRead
 logger = logging.getLogger('apps')
 
 THROTTLE_SECONDS = 30
+MOBILE_THROTTLE_SECONDS = 3
 MAX_RECIPIENTS = 300
 
 _PLACEHOLDERS = {
@@ -51,7 +55,7 @@ def recipients_for(message: Message) -> list:
     ids = {str(i) for i in selectors.member_ids(room)} - {str(message.sender_id)}
     if not ids:
         return []
-    ids -= presence.online_ids(ids)
+    ids -= presence.viewing_ids(ids, room.id)
     ids -= {str(u.id) for u in message.mentions.all()}
     if not ids:
         return []
@@ -77,11 +81,14 @@ def _send(message_id) -> None:
     if message is None:
         return
     room = message.room
-    users = [
-        u for u in recipients_for(message)
-        if cache.add(f'chat:push:{room.id}:{u.id}', 1, THROTTLE_SECONDS)
+    recipients = recipients_for(message)
+    online = presence.online_ids([u.id for u in recipients])
+    mobile = [u for u in recipients if cache.add(f'chat:push:m:{room.id}:{u.id}', 1, MOBILE_THROTTLE_SECONDS)]
+    web = [
+        u for u in recipients
+        if str(u.id) not in online and cache.add(f'chat:push:{room.id}:{u.id}', 1, THROTTLE_SECONDS)
     ]
-    if not users:
+    if not mobile and not web:
         return
     sender = message.sender
     sender_name = (sender.get_full_name() or sender.username) if sender else 'Chat'
@@ -91,5 +98,7 @@ def _send(message_id) -> None:
         id=uuid.uuid4(), description=_body(message, sender_name, group), kind='chat_message',
         link_type='chat_room', link_id=str(room.id),
     )
-    send_web_push(note, users, title=title)
-    send_mobile_push(note, users, title=title)
+    if web:
+        send_web_push(note, web, title=title)
+    if mobile:
+        send_mobile_push(note, mobile, title=title, tag=f'chat:{room.id}')

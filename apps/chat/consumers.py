@@ -39,7 +39,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils.translation import gettext as _
 
-from .presence import PresenceMixin
+from .presence import PresenceMixin, room_connection
 from .ws_auth import ResilientJsonMixin, SessionBoundMixin
 
 TYPING_KINDS = ('text', 'voice')
@@ -59,6 +59,9 @@ def user_group_name(user_id) -> str:
 
 
 class ChatConsumer(ResilientJsonMixin, PresenceMixin, SessionBoundMixin, AsyncJsonWebsocketConsumer):
+    def presence_conn(self) -> str:
+        return room_connection(self.room_id, self.channel_name)
+
     async def connect(self):
         user = self.scope['user']
         room_id = self.scope['url_route']['kwargs']['room_id']

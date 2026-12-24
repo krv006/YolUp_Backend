@@ -297,7 +297,10 @@ def post_homework_message(*, user: User, room_id, assignment_id) -> Message:
         raise ValidationError({'assignment_id': _("Vazifa hali e'lon qilinmagan.")})
     if assignment.assigned_students.exists():
         raise ValidationError({'assignment_id': _("Vazifa faqat ayrim o'quvchilarga berilgan, uni butun guruhga yuborib bo'lmaydi.")})
-    return _create_assignment_card(assignment, sender=user)
+    message = _create_assignment_card(assignment, sender=user)
+    # qo'lda qayta yuborilgan eslatma; yangi vazifadagi avtomatik karta uchun alohida bildirishnoma bor
+    transaction.on_commit(lambda: push.schedule(message))
+    return message
 
 
 def _image_owner_room(teacher: User, room_id) -> ChatRoom:

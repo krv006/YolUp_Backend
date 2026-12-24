@@ -51,14 +51,11 @@ class ChannelMaterialTests(Base):
     def files(self, user, query=''):
         return self.api(user).get(f'/api/v1/materials/channels/{self.channel.id}/{query}')
 
-    def test_channel_folder_is_listed_for_the_owner_and_members_only(self):
+    def test_channels_are_not_listed_among_workspace_materials(self):
+        """2026-12-24: kanal Workspace'dagi materiallar ro'yxatida chiqmaydi (fayllari kanal chatida qoladi)."""
         self.send('a.pdf', 'b.docx')
-        for user in (self.teacher, self.student, self.parent):
-            rows = self.api(user).get('/api/v1/materials/channels/').json()
-            self.assertEqual([(r['id'], r['title'], r['kind'], r['file_count']) for r in rows],
-                             [(str(self.channel.id), 'Yangiliklar', 'channel', 2)], user.username)
-        for user in (self.outsider, self.other_teacher):
-            self.assertEqual(self.api(user).get('/api/v1/materials/channels/').json(), [])
+        for user in (self.teacher, self.student, self.parent, self.outsider):
+            self.assertEqual(self.api(user).get('/api/v1/materials/channels/').json(), [], user.username)
 
     def test_files_open_in_the_channel_folder_and_can_be_filtered(self):
         self.send('a.pdf', 'jadval.xlsx')
@@ -80,7 +77,6 @@ class ChannelMaterialTests(Base):
         post = self.send('a.pdf')
         self.api(self.teacher).post(f'/api/v1/chat/rooms/{self.channel.id}/messages/', {'text': 'faqat matn'}, format='json')
         Message.objects.filter(pk=post['id']).update(deleted_at=datetime.now(dt_tz.utc))
-        self.assertEqual(self.api(self.student).get('/api/v1/materials/channels/').json()[0]['file_count'], 0)
         self.assertEqual(self.files(self.student).json()['results'], [])
 
     def test_a_file_closed_for_download_says_so(self):

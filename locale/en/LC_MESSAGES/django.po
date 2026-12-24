@@ -3635,3 +3635,6 @@ msgstr "Only a live lesson can be extended."
 #, python-format
 msgid "Dars ko'pi bilan %(n)s daqiqa davom etishi mumkin."
 msgstr "A lesson can last at most %(n)s minutes."
+
+msgid "Sizda kanal bor. Yangisini ochish uchun avval eskisini o'chiring."
+msgstr "You already have a channel. Delete the old one before creating a new one."

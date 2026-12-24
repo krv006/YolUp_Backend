@@ -104,12 +104,13 @@ class CourseLessonFoldersView(APIView):
 
 
 class ChannelFoldersView(APIView):
-    """`GET /materials/channels/` — foydalanuvchining kanallari va ulardagi fayllar soni."""
+    """`GET /materials/channels/` — doim bo'sh ro'yxat: kanal Workspace materiallarida chiqmaydi (2026-12-24).
+    Yo'l eski mijozlar uchun qoldirilgan; kanal fayllari kanal chatida va `materials/channels/<id>/` da ochiladi."""
 
     permission_classes = [RequirePerm('course.view')]
 
     def get(self, request):
-        return Response(services.channel_folders(request.user))
+        return Response([])
 
 
 class ChannelFilesView(generics.GenericAPIView):

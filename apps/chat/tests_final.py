@@ -120,7 +120,7 @@ class ChatPushTests(ChatV2Base):
 
     def test_online_muted_and_disabled_members_are_skipped(self):
         message = self.message()
-        presence.mark_online(self.student.id)
+        presence.mark_online(self.student.id, presence.room_connection(self.room.id, 'ws'))
         self.assertEqual(self.ids(message), {'s3'})
         presence.mark_offline(self.student.id)
         RoomRead.objects.create(room=self.room, user=self.student2, last_read_at=timezone.now(), muted=True)
