@@ -12,6 +12,7 @@ Hamma modullarga tegishli qoidalar.
 | [sahifalash.md](sahifalash.md) | Sahifalangan ro'yxatlar, qidiruv va tartib |
 | [til-vaqt-fayllar.md](til-vaqt-fayllar.md) | `Accept-Language`, vaqt zonasi, fayl yuklash va yuklab olish |
 | [integratsiyalar.md](integratsiyalar.md) | Tashqi xizmat sozlanmaganda xatti-harakat |
+| [xato-kuzatuvi.md](xato-kuzatuvi.md) | `X-Request-ID`, Sentry tracing sarlavhalari |
 | [rollar-va-ruxsatlar.md](rollar-va-ruxsatlar.md) | Rollar va ruxsat kalitlari |
 | [websocket.md](websocket.md) | WebSocket: yopilish kodlari, heartbeat (`ping`/`pong`), qayta ulanish |
 
