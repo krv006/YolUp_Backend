@@ -8,7 +8,7 @@ o'tishi mumkin, shuning uchun avval xavfsiz ID ro'yxati olinadi.
 """
 from datetime import timedelta
 
-from django.db.models import Avg, Count, F, Q, Sum, Window
+from django.db.models import Avg, Count, Exists, F, OuterRef, Q, Sum, Window
 from django.db.models.functions import RowNumber
 from django.utils import timezone
 
@@ -187,10 +187,18 @@ def dashboard_summary() -> dict:
     }
 
 
+def _latest_attempts(attempts):
+    """Har (test, o'quvchi) juftligining ENG SO'NGGI urinishi qoladi: o'rtachada qayta topshirish eskisining o'rnini bosadi.
+    Ota-ona (`child.py`) va o'qituvchi (`teacher.py`) tahlilidagi qoida bilan bir xil."""
+    newer = QuizAttempt.objects.filter(
+        quiz_id=OuterRef('quiz_id'), student_id=OuterRef('student_id'), max_score__gt=0, created_at__gt=OuterRef('created_at'))
+    return attempts.filter(~Exists(newer))
+
+
 def _attempt_summary(attempts) -> dict:
-    """`QuizAttempt` queryset'idan urinishlar soni va o'rtacha foiz."""
+    """Urinishlar soni (hammasi) va o'rtacha foiz (har testning so'nggi urinishi)."""
     total = attempts.count()
-    avg_pct = attempts.annotate(pct=F('score') * 100.0 / F('max_score')).aggregate(avg=Avg('pct'))['avg']
+    avg_pct = _latest_attempts(attempts).annotate(pct=F('score') * 100.0 / F('max_score')).aggregate(avg=Avg('pct'))['avg']
     return {
         'attempt_count': total,
         'avg_percentage': round(avg_pct, 1) if avg_pct is not None else None,
@@ -257,7 +265,7 @@ def _student_overview(student: User, attempts) -> dict:
     due_total = len(due)
     on_time = sum(1 for sub in due if sub.created_at <= sub.assignment.due_at)
 
-    quiz_by_course = {row['quiz__course_id']: row['avg'] for row in attempts.order_by().annotate(
+    quiz_by_course = {row['quiz__course_id']: row['avg'] for row in _latest_attempts(attempts).order_by().annotate(
         pct=F('score') * 100.0 / F('max_score')).values('quiz__course_id').annotate(avg=Avg('pct'))}
     titles = dict(Course.objects.filter(pk__in=course_ids).values_list('id', 'title'))
     return {
@@ -281,9 +289,9 @@ def student_trends(student: User, period: str) -> dict:
     now = timezone.localtime(timezone.now())
     edges = _period_edges(period, count, now)
     labels = [_format_label(period, edges[i]) for i in range(count)]
-    values = QuizAttempt.objects.filter(
+    values = _latest_attempts(QuizAttempt.objects.filter(
         student=student, max_score__gt=0, created_at__gte=edges[0], created_at__lt=edges[-1],
-    ).annotate(pct=F('score') * 100.0 / F('max_score')).aggregate(**{
+    )).annotate(pct=F('score') * 100.0 / F('max_score')).aggregate(**{
         f'b{i}': Avg('pct', filter=_bucket('created_at', edges[i], edges[i + 1])) for i in range(count)})
     return {
         'period': period, 'labels': labels,

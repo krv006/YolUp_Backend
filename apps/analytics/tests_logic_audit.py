@@ -5,10 +5,11 @@ from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
 from apps.accounts.models import ParentChildLink, User
+from apps.quizzes.models import Quiz, QuizAttempt
 from apps.homework.models import Assignment, Submission
 from apps.lessons.models import Attendance, Course, Enrollment, Lesson
 
-from . import selectors
+from . import child, selectors
 
 
 class AuditBase(APITestCase):
@@ -55,6 +56,32 @@ class OwnStatsTests(AuditBase):
         data = selectors.student_own_stats(self.student)
         self.assertEqual((data['avg_grade'], data['grades_count'], data['homework_on_time_rate']), (4.0, 1, 100))
         self.assertEqual(data['courses'][0]['grade_avg'], 4.0)
+
+
+class OwnQuizAverageTests(AuditBase):
+    """2026-12-24: o'quvchiga 37,5%, ota-onasiga 75% ko'rinardi: o'quvchida HAMMA urinish, boshqalarda so'nggisi sanalardi."""
+
+    def attempt(self, quiz, score, days):
+        row = QuizAttempt.objects.create(quiz=quiz, student=self.student, score=score, max_score=10)
+        QuizAttempt.objects.filter(pk=row.pk).update(created_at=self.ago(days))
+
+    def test_a_retake_replaces_the_old_result_everywhere(self):
+        first = Quiz.objects.create(course=self.course, title='A', status='published')
+        second = Quiz.objects.create(course=self.course, title='B', status='published')
+        self.attempt(first, 5, 3)
+        self.attempt(second, 0, 2)
+        self.attempt(second, 0, 1)
+        self.attempt(second, 10, 0)
+
+        data = selectors.student_own_stats(self.student)
+        self.assertEqual(data['attempt_count'], 4)          # urinishlar soni hammasi
+        self.assertEqual(len(data['recent_attempts']), 4)   # tarix to'liq qoladi
+        self.assertEqual(data['avg_percentage'], 75.0)
+        self.assertEqual(data['courses'][0]['test_avg'], 75.0)
+        parent_side = child._bucket_averages(child._score_points(self.student))['quiz']
+        self.assertEqual(data['avg_percentage'], parent_side * 10)
+        trend = selectors.student_trends(self.student, 'year')['quiz_avg_score']
+        self.assertEqual([value for value in trend if value is not None], [75.0])
 
 
 class AttendanceRateTests(AuditBase):

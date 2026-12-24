@@ -47,7 +47,7 @@ class StudentAnalyticsTests(TestCase):
         self.assertEqual((data['lessons_attended'], data['lessons_missed'], data['attendance_rate_month']), (3, 1, 75))
         self.assertEqual(data['homework_on_time_rate'], 67)
         self.assertEqual(data['courses'][0]['course_title'], 'Algebra')
-        self.assertEqual((data['courses'][0]['test_avg'], data['courses'][0]['grade_avg']), (70.0, 4.0))
+        self.assertEqual((data['courses'][0]['test_avg'], data['courses'][0]['grade_avg']), (60.0, 4.0))  # so'nggi urinish
         self.assertIn('recent_attempts', data)  # eski maydonlar saqlanadi
 
     def test_empty_student_has_nulls_not_errors(self):
@@ -60,7 +60,7 @@ class StudentAnalyticsTests(TestCase):
     def test_student_trends(self):
         data = self.api.get('/api/v1/analytics/me/trends/?period=week').json()
         self.assertEqual(len(data['labels']), len(data['quiz_avg_score']))
-        self.assertIn(70.0, data['quiz_avg_score'])
+        self.assertIn(60.0, data['quiz_avg_score'])  # faqat so‘nggi urinish
 
     def test_trends_bad_period_and_other_roles(self):
         self.assertEqual(self.api.get('/api/v1/analytics/me/trends/?period=decade').status_code, 400)
