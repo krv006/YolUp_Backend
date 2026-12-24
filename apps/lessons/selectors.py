@@ -180,14 +180,24 @@ def lesson_numbers(course_id) -> dict:
 
 
 def recording_running_q(now=None) -> Q:
-    """Yozuv hozir haqiqatan ketyaptimi (REC belgisi). Mijoz "to'xtatdim" demaydi va holat `recording` bo'lib qolaveradi:
-    bo'laklar `FILE_IDLE_AFTER` dan beri kelmasa, yozuv to'xtagan. Server yozuvi (Egress) bo'lak yubormaydi, shuning
-    uchun u yakunlanmagan ekan ketyapti."""
+    """Yozuv hozir haqiqatan ketyaptimi (REC belgisi). Holat `recording` dars oxirigacha qoladi, shuning uchun u yetarli emas:
+
+    - yuklangan har tomon `finalize` qilingan bo'lsa, mijoz yozishni to'xtatgan. Yangi sessiya bu belgini bekor qiladi
+      (`services._append_chunk`), telefonda navbatda qolgan shu sessiya bo'lagi esa yo'q. Sessiya yubormaydigan eski
+      mijoz qayta boshlaganini bilib bo'lmaydi, uning `finalize` i hisobga olinmaydi;
+    - `finalize` yubormagan mijozda bo'laklar `FILE_IDLE_AFTER` dan beri kelmasa, yozuv to'xtagan. Kechikkan bo'lakni
+      yoshiga qarab ajratib bo'lmaydi: sekin tarmoqda yozuv davom etayotgan paytdagi bo'lak ham xuddi shunday keladi.
+
+    Server yozuvi (Egress) bo'lak yubormaydi, shuning uchun u yakunlanmagan ekan ketyapti."""
     from apps.live.services import FILE_IDLE_AFTER
 
     now = now or timezone.now()
     egress_running = Q(egress_done_at__isnull=True, egress_files__isnull=False) & ~Q(egress_files=[])
-    return Q(status=LessonRecording.Status.RECORDING) & (Q(updated_at__gte=now - FILE_IDLE_AFTER) | egress_running)
+    video_done = Q(video_ready_at__isnull=False) & ~Q(video_session='')
+    audio_done = Q(audio_finalized_at__isnull=False) & ~Q(audio_session='')
+    stopped = (video_done | audio_done) & (video_done | Q(video_file_name='')) & (audio_done | Q(audio_file_name=''))
+    chunks_running = Q(updated_at__gte=now - FILE_IDLE_AFTER) & ~stopped
+    return Q(status=LessonRecording.Status.RECORDING) & (chunks_running | egress_running)
 
 
 def with_card_stats(qs: QuerySet[Lesson], user: User) -> QuerySet[Lesson]:

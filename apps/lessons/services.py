@@ -1777,10 +1777,18 @@ def share_recording(*, teacher: User, lesson: Lesson):
     return publish_recording_message(lesson, recording.title or lesson.title or lesson.course.title)
 
 
+def _missing_chunks(recording) -> dict:
+    """Serverga yetib kelmagan bo'laklar soni (`_append_chunk` sessiya yozuvlariga qo'shib boradi). Sessiya oxiridagi
+    yo'qolgan bo'laklar (ulardan keyin hech narsa kelmagan) bu yerda ko'rinmaydi."""
+    return {
+        kind: sum(s.get('missing', 0) for s in getattr(recording, f'{kind}_sessions') or [] if isinstance(s, dict))
+        for kind in ('video', 'audio')
+    }
+
+
 def _recording_incomplete(recording) -> bool:
     """Yozuvning bir qismi serverga yetmagan yoki yakuniy fayl yig'ilgandan keyin kelgan — mijoz buni aytishi kerak."""
-    sessions = [*(recording.video_sessions or []), *(recording.audio_sessions or [])]
-    if any(isinstance(s, dict) and s.get('missing') for s in sessions):
+    if any(_missing_chunks(recording).values()):
         return True
     return LATE_CHUNK_WARNING.split('%s')[0] in (recording.merge_warning or '')
 
@@ -1861,6 +1869,7 @@ def recording_info(*, user: User, lesson: Lesson) -> dict:
         'ready': file_ready and not converting,
         'post_to_chat': recording.post_to_chat,
         'incomplete': _recording_incomplete(recording),
+        'missing_chunks': _missing_chunks(recording),
         'created_at': recording.created_at,
         'ended_at': recording.ended_at,
         'error': recording.error,
