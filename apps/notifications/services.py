@@ -473,11 +473,12 @@ def send_mobile_push(notification: Notification, recipients: list[User], title: 
         )
         try:
             messaging.send(message)
+            logger.info('mobile push yuborildi: user=%s qurilma=%s kind=%s', device.user_id, device.id, notification.kind)
         except messaging.UnregisteredError:
             device.delete()
         except messaging.SenderIdMismatchError:
             device.delete()
-        except FirebaseError:
-            logger.warning('mobile push failed for device %s', device.id)
+        except FirebaseError as exc:
+            logger.warning('mobile push failed for device %s: %s', device.id, exc.code)
         except Exception:  # noqa: BLE001 — push umuman ishlamasa ham notification o'zi saqlanib qolgan
             logger.exception('mobile push failed')
