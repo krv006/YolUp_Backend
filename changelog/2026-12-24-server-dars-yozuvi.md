@@ -1,6 +1,8 @@
 # 2026-12-24: darsni server o'zi yozadi (telefondan o'tkazilgan dars ham)
 
-**Holat: deploy qilingan (2026-12-24)** (sozlama bilan yoqiladi, yoqilgani alohida e'lon qilinadi).
+**Holat: deploy qilingan (2026-12-24).** **Server yozuvi 2026-12-24 da productionda yoqildi.**
+
+Sinov darsida tekshirildi: yozuv holati `recording`, dars tugagach taxminan 1 daqiqada `completed`, fayl MP4, guruhga e'lon va o'quvchilarga bildirishnoma keldi. Yozuv o'qituvchi darsga kirgandan 30 soniyagacha keyin boshlanishi mumkin. Ovoz real qurilmada hali tasdiqlanmagan.
 
 ## 1. Server tomonda yozish
 
