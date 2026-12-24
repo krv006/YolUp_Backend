@@ -37,6 +37,11 @@ class SubjectMappingTests(SimpleTestCase):
         self.assertEqual(ai_client.subject_fields('astronomy', '')['subject_key'], 'physics')
         self.assertEqual(ai_client.subject_fields('literature', '')['subject_key'], 'essay')
 
+    def test_computer_science_is_graded_by_the_general_profile(self):
+        """2026-12-24: xizmatning `computer_science` profili har safar 400 qaytarardi (model `max_tokens` ni rad etadi)."""
+        fields = ai_client.subject_fields('computer_science', '')
+        self.assertEqual((fields['subject_key'], fields['custom_subject_name']), ('general', 'Computer Science'))
+
     def test_other_subjects_use_general_with_a_name(self):
         fields = ai_client.subject_fields('geography', '')
         self.assertEqual((fields['subject_key'], fields['custom_subject_name']), ('general', 'Geography'))
