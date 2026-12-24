@@ -4,6 +4,7 @@ Frontend/loglar/audit bir so'rovni bitta ID orqali bog'laydi (debugging uchun ol
 """
 import uuid
 
+import sentry_sdk
 from django.http import JsonResponse
 from django.utils.translation import gettext as _
 
@@ -16,6 +17,7 @@ class RequestIDMiddleware:
 
     def __call__(self, request):
         request.request_id = request.headers.get(self.HEADER) or uuid.uuid4().hex[:12]
+        sentry_sdk.set_tag('request_id', request.request_id[:64])  # Sentry o'chiq bo'lsa ta'siri yo'q
         response = self.get_response(request)
         response[self.HEADER] = request.request_id
         return response

@@ -281,7 +281,8 @@ CORS_ALLOW_CREDENTIALS = True
 # preflight bosqichida to'xtatadi (katta fayl yuklash shu domenga to'g'ridan-to'g'ri ketadi).
 from corsheaders.defaults import default_headers  # noqa: E402
 
-CORS_ALLOW_HEADERS = (*default_headers, 'x-request-id', 'x-client-page')  # x-client-page: frontend sahifa nomi (access log)
+# x-client-page: frontend sahifa nomi (access log); sentry-trace, baggage: web Sentry tracing qo'shsa preflight yiqilmasin
+CORS_ALLOW_HEADERS = (*default_headers, 'x-request-id', 'x-client-page', 'sentry-trace', 'baggage')
 CORS_EXPOSE_HEADERS = ['x-request-id']
 
 CSRF_TRUSTED_ORIGINS = [
@@ -550,3 +551,9 @@ LOGGING = {
         },
     },
 }
+
+# Xato kuzatuvi (Sentry, apps/core/sentry.py): `SENTRY_DSN` bo'sh bo'lsa o'chiq. Testlar hech qachon Sentry'ga yubormaydi.
+if 'test' not in _sys.argv:
+    from apps.core.sentry import init_sentry
+
+    init_sentry(os.environ)

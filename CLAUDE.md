@@ -54,6 +54,8 @@ python manage.py compilemessages                                      # gettext 
 
 Tashqi integratsiyalar (AI, SMS, email, push, Google/Apple, tashqi xizmatlar) env bo'sh bo'lsa **o'chiq** bo'ladi (endpoint 400/503 qaytaradi yoki jim o'tkazadi), platformaning qolgan qismi ishlayveradi. Yangi integratsiyada shu xulqni saqlang.
 
+Xato kuzatuvi: Sentry (`apps/core/sentry.py`, `SENTRY_DSN` bo'sh bo'lsa o'chiq). `logger.error/exception` issue ochadi, `WARNING` Sentry Logs'ga boradi. So'rov tanasi, cookie, query, foydalanuvchi ma'lumoti va IP yuborilmaydi; yangi turdagi sir chiqsa `_PATTERNS` ga qo'shing.
+
 `'test' in sys.argv` bo'lsa umumiy throttle o'chadi va fon ishlari (`apps/core/background.py`) joyida bajariladi; `manage.py test` da parol hasher'i MD5. View'da `throttle_classes` aniq yozilgan bo'lsa (masalan `LoginView`) u testlarda ham ishlaydi va hisoblagich testdan testga o'tadi.
 
 ## Arxitektura

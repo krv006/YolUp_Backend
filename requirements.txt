@@ -44,3 +44,6 @@ dnspython>=2.6
 PyJWT[crypto]>=2.8
 # Doska kod bloki (PDF/rasmda sintaksis ranglash) — apps.board.code_highlight; yo'q bo'lsa ham oddiy rangda chiziladi
 Pygments>=2.17
+
+# Xato kuzatuvi (Sentry) — apps.core.sentry; SENTRY_DSN bo'sh bo'lsa o'chiq
+sentry-sdk>=3.1,<4

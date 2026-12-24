@@ -49,6 +49,7 @@ JOBS = [
     ('prune_notifications', 'prune_notifications', ('--apply',), 24 * 3600),  # 180 kundan eski bildirishnomalar (jadval cheksiz o'smasin)
     ('snapshot_plans', 'snapshot_plans', (), 24 * 3600),  # admin panel: tarif/MRR kunlik snapshot ("o'tgan oyga nisbatan" farqlar)
     ('watchdog', 'watchdog', (), 60),  # ikkinchi serverni tekshiradi, yiqilsa/tiklansa Telegram/webhook (apps/monitoring/.../watchdog.py)
+    ('sentry_heartbeat', 'sentry_heartbeat', (), 300),  # Sentry Crons: belgi kelmasa rejalashtiruvchi to'xtagan (DSN bo'lmasa hech narsa)
 ]
 # Standart ro'yxatga KIRMAYDI (fayl o'chiradi) — faqat `--only` bilan aniq so'ralganda ishga tushadi
 OPTIONAL_JOBS = [
