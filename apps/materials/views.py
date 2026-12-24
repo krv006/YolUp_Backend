@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.permissions import RequirePerm
+from apps.core.streaming import with_range
 from apps.core.uploads import open_stored
 
 from . import services
@@ -157,4 +158,5 @@ class MaterialFileView(APIView):
 
     def get(self, request, pk):
         path, name, mime = services.file_for(user=request.user, material_id=pk)
-        return FileResponse(open_stored(path), as_attachment=request.query_params.get('inline') != '1', filename=name, content_type=mime)
+        return with_range(request, FileResponse(
+            open_stored(path), as_attachment=request.query_params.get('inline') != '1', filename=name, content_type=mime))

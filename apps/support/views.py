@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.core.parsers import JSONParser
 from apps.core.limits import limited_text
+from apps.core.streaming import with_range
 from apps.core.text import clean_text
 from apps.core.uploads import original_file_name
 from apps.notifications.models import Notification
@@ -357,7 +358,7 @@ class AttachmentView(APIView):
         response = FileResponse(handle, content_type=item.mime, filename=item.name)
         response['X-Content-Type-Options'] = 'nosniff'
         response['Cache-Control'] = 'private, no-store'
-        return response
+        return with_range(request, response)
 
 
 def _is_open_now(config: HelpConfig) -> bool:
