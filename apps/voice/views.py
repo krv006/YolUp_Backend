@@ -50,7 +50,8 @@ class VoiceRoomViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
         data = serializer.validated_data
         room = services.create_room(
             user=request.user, course=data['course'], title=data.get('title', ''),
-            access_mode=data.get('access_mode', 'open'), scheduled_at=data.get('scheduled_at'),
+            access_mode=data.get('access_mode', 'open'),
+            speak_mode=data.get('speak_mode', 'open'), scheduled_at=data.get('scheduled_at'),
         )
         return Response(self._room(room), status=status.HTTP_201_CREATED)
 
@@ -67,6 +68,13 @@ class VoiceRoomViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewset
     @action(detail=True, methods=['post'])
     def close(self, request, pk=None):
         room = services.close_room(user=request.user, room_id=pk, request=request)
+        return Response(self._room(room))
+
+    @action(detail=True, methods=['post'], url_path='speak-mode')
+    def speak_mode(self, request, pk=None):
+        """Xona egasi: `{speak_mode: open|raise_hand}` — hamma gapiradi yoki faqat ruxsat olgan."""
+        room = services.set_speak_mode(
+            user=request.user, room_id=pk, speak_mode=request.data.get('speak_mode'), request=request)
         return Response(self._room(room))
 
     @action(detail=True, methods=['get', 'post', 'delete'], url_path='raise-hand')

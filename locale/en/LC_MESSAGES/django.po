@@ -3638,3 +3638,9 @@ msgstr "A lesson can last at most %(n)s minutes."
 
 msgid "Sizda kanal bor. Yangisini ochish uchun avval eskisini o'chiring."
 msgstr "You already have a channel. Delete the old one before creating a new one."
+
+msgid "Gapirish tartibini faqat xona egasi o'zgartiradi."
+msgstr "Only the room owner can change who may speak."
+
+msgid "Qiymat `open` yoki `raise_hand` bo'lishi kerak."
+msgstr "The value must be `open` or `raise_hand`."

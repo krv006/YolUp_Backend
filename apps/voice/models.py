@@ -31,6 +31,10 @@ class VoiceRoom(TimeStampedUUIDModel):
         OPEN = 'open', 'Ochiq'
         INVITE_ONLY = 'invite_only', "So'rov asosida"
 
+    class SpeakMode(TextChoices):
+        OPEN = 'open', 'Hamma gapiradi'
+        RAISE_HAND = 'raise_hand', "Qo'l ko'tarib so'rash"
+
     class Status(TextChoices):
         SCHEDULED = 'scheduled', 'Rejalashtirilgan'
         LIVE = 'live', 'Jonli'
@@ -40,6 +44,8 @@ class VoiceRoom(TimeStampedUUIDModel):
     created_by = ForeignKey(settings.AUTH_USER_MODEL, CASCADE, related_name='+')
     title = CharField(max_length=200, blank=True)
     access_mode = CharField(max_length=12, choices=AccessMode.choices, default=AccessMode.OPEN)
+    # `raise_hand`: o'quvchi tinglovchi bo'lib kiradi, egasi qo'liga ruxsat bergandagina mikrofoni ochiladi
+    speak_mode = CharField(max_length=10, choices=SpeakMode.choices, default=SpeakMode.OPEN)
     status = CharField(max_length=10, choices=Status.choices, default=Status.LIVE, db_index=True)
     # Ixtiyoriy — bo'sh bo'lsa xona darhol "live" holatida yaratiladi.
     scheduled_at = DateTimeField(null=True, blank=True)

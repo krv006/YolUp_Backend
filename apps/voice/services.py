@@ -10,7 +10,8 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from livekit.api import AccessToken, LiveKitAPI, ServerError, ServerErrorCode, VideoGrants
-from livekit.protocol.room import DeleteRoomRequest, RoomParticipantIdentity
+from livekit.protocol.models import ParticipantPermission, TrackSource
+from livekit.protocol.room import DeleteRoomRequest, RoomParticipantIdentity, UpdateParticipantRequest
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts.models import User
@@ -126,6 +127,55 @@ def may_stay(room: VoiceRoom, user: User) -> bool:
     return _is_member(room.course, user) and _may_enter(room, user)
 
 
+def may_speak(room: VoiceRoom, user: User) -> bool:
+    """Mikrofon ochishga haqlimi: ochiq tartibda hamma, aks holda egasi/o'qituvchi yoki qo'liga ruxsat berilgan a'zo."""
+    if room.speak_mode == VoiceRoom.SpeakMode.OPEN or _is_owner_or_teacher(room, user):
+        return True
+    return VoiceHand.objects.filter(room=room, user=user, status=VoiceHand.Status.ALLOWED).exists()
+
+
+def speaking_update(room_name: str, identity: str, allowed: bool) -> UpdateParticipantRequest:
+    """LiveKit'da ichkaridagi ishtirokchining gapirish ruxsati (tinglash har doim ochiq)."""
+    return UpdateParticipantRequest(room=room_name, identity=identity, permission=ParticipantPermission(
+        can_subscribe=True, can_publish=allowed, can_publish_data=True,
+        can_publish_sources=[TrackSource.MICROPHONE] if allowed else [],
+    ))
+
+
+def _set_speaking(room_name: str, user_ids: list, allowed: bool) -> None:
+    for user_id in user_ids:
+        _livekit('gapirish ruxsati', 'update_participant', speaking_update(room_name, f'user-{user_id}', allowed))
+
+
+def _speaking_after_commit(room: VoiceRoom, user_ids: list, allowed: bool) -> None:
+    name = room.room_name
+    if user_ids:
+        transaction.on_commit(lambda: background.run(_set_speaking, name, user_ids, allowed))
+
+
+@transaction.atomic
+def set_speak_mode(*, user: User, room_id, speak_mode, request=None) -> VoiceRoom:
+    """Egasi suhbat davomida tartibni almashtiradi: ichkaridagi o'quvchilarning mikrofoni darhol yopiladi yoki ochiladi."""
+    room = _get_room(room_id)
+    if not _is_owner_or_teacher(room, user):
+        raise PermissionDenied(_("Gapirish tartibini faqat xona egasi o'zgartiradi."))
+    if not isinstance(speak_mode, str) or speak_mode not in VoiceRoom.SpeakMode.values:
+        raise ValidationError({'speak_mode': _("Qiymat `open` yoki `raise_hand` bo'lishi kerak.")})
+    if room.status == VoiceRoom.Status.ENDED:
+        raise ValidationError(_('Bu xona yopilgan.'))
+    if room.speak_mode == speak_mode:
+        return room
+    room.speak_mode = speak_mode
+    room.save(update_fields=['speak_mode', 'updated_at'])
+    closing = speak_mode == VoiceRoom.SpeakMode.RAISE_HAND
+    if closing:  # oldingi ruxsatlar eskirgan: hamma qaytadan so'raydi
+        room.hands.filter(status=VoiceHand.Status.ALLOWED).delete()
+    inside = room.participants.filter(left_at__isnull=True).exclude(user_id__in=[room.created_by_id, room.course.teacher_id])
+    _speaking_after_commit(room, list(inside.values_list('user_id', flat=True)), not closing)
+    audit.record(action='voice.speak_mode', actor=user, target=room, meta={'speak_mode': speak_mode}, request=request)
+    return room
+
+
 def raise_hand(*, user: User, room_id) -> dict:
     room = _get_room(room_id)
     if room.status != VoiceRoom.Status.LIVE:
@@ -135,14 +185,18 @@ def raise_hand(*, user: User, room_id) -> dict:
     if not _may_enter(room, user):
         raise PermissionDenied(_("Bu xonaga kirish uchun avval so'rov yuboring va tasdiqlanishini kuting."))
     hand, _created = VoiceHand.objects.get_or_create(room=room, user=user)
-    if hand.status != VoiceHand.Status.RAISED:
+    speaking = room.speak_mode == VoiceRoom.SpeakMode.RAISE_HAND and hand.status == VoiceHand.Status.ALLOWED
+    if hand.status != VoiceHand.Status.RAISED and not speaking:
         hand.status = VoiceHand.Status.RAISED
         hand.save(update_fields=['status', 'updated_at'])
     return _hand_dict(hand)
 
 
 def lower_hand(*, user: User, room_id) -> None:
-    VoiceHand.objects.filter(room_id=_get_room(room_id).id, user=user).delete()
+    room = _get_room(room_id)
+    deleted, _details = VoiceHand.objects.filter(room=room, user=user).delete()
+    if deleted and room.speak_mode == VoiceRoom.SpeakMode.RAISE_HAND and not _is_owner_or_teacher(room, user):
+        _speaking_after_commit(room, [user.id], False)
 
 
 def list_hands(*, user: User, room_id) -> list:
@@ -164,6 +218,8 @@ def answer_hand(*, user: User, room_id, target_user_id, allow: bool) -> list:
         qs.update(status=VoiceHand.Status.ALLOWED)
     else:
         qs.delete()
+    if room.speak_mode == VoiceRoom.SpeakMode.RAISE_HAND:
+        _speaking_after_commit(room, [target_user_id], allow)
     return list_hands(user=user, room_id=room_id)
 
 
@@ -177,7 +233,7 @@ def _get_room(room_id) -> VoiceRoom:
 @transaction.atomic
 def create_room(
     *, user: User, course: Course, title: str = '',
-    access_mode: str = VoiceRoom.AccessMode.OPEN, scheduled_at=None,
+    access_mode: str = VoiceRoom.AccessMode.OPEN, speak_mode: str = VoiceRoom.SpeakMode.OPEN, scheduled_at=None,
 ) -> VoiceRoom:
     if not _is_member(course, user):
         raise PermissionDenied(_("Siz bu guruh a'zosi emassiz."))
@@ -195,7 +251,7 @@ def create_room(
         raise ValidationError(_('Bu guruhda allaqachon faol ovozli xona bor.'))
     try:
         room = VoiceRoom.objects.create(
-            course=course, created_by=user, title=title, access_mode=access_mode,
+            course=course, created_by=user, title=title, access_mode=access_mode, speak_mode=speak_mode,
             status=status, scheduled_at=scheduled_at,
             started_at=None if is_scheduled else timezone.now(),
         )
@@ -208,6 +264,7 @@ def create_room(
 
 def _token_payload(room: VoiceRoom, user: User) -> dict:
     is_moderator = _is_owner_or_teacher(room, user)
+    can_speak = may_speak(room, user)
     token = (
         AccessToken(settings.LIVEKIT_API_KEY, settings.LIVEKIT_API_SECRET)
         .with_identity(f'user-{user.id}')
@@ -217,7 +274,7 @@ def _token_payload(room: VoiceRoom, user: User) -> dict:
             room_join=True,
             room=room.room_name,
             room_admin=is_moderator,
-            can_publish=True,
+            can_publish=can_speak,
             can_subscribe=True,
             # Ovozli suhbat — faqat mikrofon; kamera/ekran ulashish yo'q
             # (darslardagi video-xonadan farqli, bu shunchaki ovozli kanal).
@@ -235,7 +292,7 @@ def _token_payload(room: VoiceRoom, user: User) -> dict:
     )
     return {
         'token': token.to_jwt(), 'url': settings.LIVEKIT_URL, 'room': room.room_name,
-        'is_moderator': is_moderator,
+        'is_moderator': is_moderator, 'speak_mode': room.speak_mode, 'can_speak': can_speak,
     }
 
 
