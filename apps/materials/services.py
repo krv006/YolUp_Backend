@@ -200,13 +200,6 @@ def course_folders(user: User) -> list:
 
 # ── Kanal bo'limi: kanalga yuborilgan fayllar (2026-12-22) ──────────────────────────────────────────
 
-def _channels(user: User):
-    from apps.chat import selectors as chat_selectors
-    from apps.chat.models import ChatRoom
-
-    return chat_selectors.rooms_for(user).filter(kind=ChatRoom.Kind.CHANNEL)
-
-
 def _channel_files(user: User, room_ids):
     """Kanal postlaridagi hujjat, rasm va videolar (ovozli xabarsiz); o'chirilgan va foydalanuvchi o'zidan yashirgan postlarsiz."""
     from apps.chat.models import Message, MessageAttachment
@@ -217,19 +210,6 @@ def _channel_files(user: User, room_ids):
             message__thread_root__isnull=True,
         ).exclude(message__message_type=Message.Type.VOICE).exclude(message__hides__user=user)
     )
-
-
-def channel_folders(user: User) -> list:
-    """Foydalanuvchining kanallari (egasi, a'zo o'quvchi va kuzatuvchi) va ulardagi fayllar soni; yangi kanal birinchi."""
-    rooms = list(_channels(user).order_by('-created_at'))
-    counts = dict(
-        _channel_files(user, [r.id for r in rooms]).order_by().values('message__room_id').annotate(n=Count('id', distinct=True))
-        .values_list('message__room_id', 'n'),
-    )
-    return [{
-        'id': str(room.id), 'title': room.title, 'kind': 'channel', 'image': room.image.url if room.image else None,
-        'is_owner': room.teacher_id == user.id, 'file_count': counts.get(room.id, 0),
-    } for room in rooms]
 
 
 def channel_files(*, user: User, room_id, kind=None, search=None) -> tuple:

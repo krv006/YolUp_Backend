@@ -3633,3 +3633,6 @@ msgstr "Продлить можно только идущий урок."
 #, python-format
 msgid "Dars ko'pi bilan %(n)s daqiqa davom etishi mumkin."
 msgstr "Урок может длиться не более %(n)s минут."
+
+msgid "Sizda kanal bor. Yangisini ochish uchun avval eskisini o'chiring."
+msgstr "У вас уже есть канал. Чтобы открыть новый, сначала удалите старый."

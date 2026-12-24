@@ -1,5 +1,5 @@
 """Kanalni hech kimni tanlamasdan ochish: a'zolar keyin qo'shiladi."""
-from apps.chat.models import RoomMember
+from apps.chat.models import ChatRoom, RoomMember
 from apps.chat.tests_contacts import BaseChatRules
 
 URL = '/api/v1/chat/channels/'
@@ -14,12 +14,14 @@ class EmptyChannelTests(BaseChatRules):
                 self.assertEqual(r.status_code, 201, r.content)
                 self.assertEqual((r.json()['members_count'], r.json()['can_write'], r.json()['courses']), (1, True, []))
                 self.assertFalse(RoomMember.objects.filter(room_id=r.json()['id']).exists())
+                ChatRoom.objects.filter(pk=r.json()['id']).delete()  # bitta o'qituvchida bitta kanal
 
     def test_a_form_without_lists_also_works(self):
         for extra in ({}, {'course_ids': '', 'student_ids': ''}):
             with self.subTest(extra=extra):
                 r = self.api(self.teacher).post(URL, {'title': 'Kanal', **extra}, format='multipart')
                 self.assertEqual(r.status_code, 201, r.content)
+                ChatRoom.objects.filter(pk=r.json()['id']).delete()
 
     def test_the_empty_channel_is_fully_usable_and_members_join_later(self):
         room_id = self.api(self.teacher).post(URL, {'title': 'Kanal'}, format='json').json()['id']

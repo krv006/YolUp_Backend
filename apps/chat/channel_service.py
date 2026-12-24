@@ -154,6 +154,10 @@ def create_channel(*, teacher: User, title, description='', course_ids=None, stu
     if not title or len(title) > MAX_TITLE:
         raise ValidationError({'title': _("Kanal nomi kerak (1-200 belgi).")})
     students, explicit, linked = _resolve_split(teacher, course_ids, student_ids)
+    # Bitta o'qituvchida bitta kanal (2026-12-24). Qator qulflanadi: ikki marta bosilgan tugma ikkita kanal ochmasin.
+    User.objects.select_for_update(no_key=True).get(pk=teacher.pk)
+    if ChatRoom.objects.filter(kind=ChatRoom.Kind.CHANNEL, teacher=teacher).exists():
+        raise ValidationError({'detail': _("Sizda kanal bor. Yangisini ochish uchun avval eskisini o'chiring.")})
     room = ChatRoom.objects.create(
         kind=ChatRoom.Kind.CHANNEL, teacher=teacher, title=title, description=limited_text(description, 'description', MAX_DESCRIPTION),
     )
