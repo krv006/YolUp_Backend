@@ -14,9 +14,11 @@ Hammasi fonda bajariladi; xato xabar yuborishni hech qachon buzmaydi.
 import logging
 import uuid
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db.models import Q
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import User
 from apps.core import background
@@ -31,10 +33,10 @@ MOBILE_THROTTLE_SECONDS = 3
 MAX_RECIPIENTS = 300
 
 _PLACEHOLDERS = {
-    Message.Type.VOICE: '🎤 Ovozli xabar',
-    Message.Type.IMAGE: '📷 Rasm',
-    Message.Type.VIDEO: '🎬 Video',
-    Message.Type.FILE: '📎 Fayl',
+    Message.Type.VOICE: ('🎤', _('Ovozli xabar')),
+    Message.Type.IMAGE: ('📷', _('Rasm')),
+    Message.Type.VIDEO: ('🎬', _('Video')),
+    Message.Type.FILE: ('📎', _('Fayl')),
 }
 
 
@@ -45,7 +47,8 @@ def schedule(message: Message) -> None:
 
 def _body(message: Message, sender_name: str, group: bool) -> str:
     text = (message.text or '').strip().replace('\n', ' ')
-    snippet = text[:120] or _PLACEHOLDERS.get(message.message_type, '📎 Fayl')
+    icon, label = _PLACEHOLDERS.get(message.message_type, _PLACEHOLDERS[Message.Type.FILE])
+    snippet = text[:120] or f'{icon} {label}'
     return f'{sender_name}: {snippet}' if group else snippet
 
 
@@ -75,7 +78,7 @@ def recipients_for(message: Message) -> list:
 
 def _send(message_id) -> None:
     from apps.notifications.models import Notification
-    from apps.notifications.services import send_mobile_push, send_web_push
+    from apps.notifications.services import language_of, send_mobile_push, send_web_push
 
     message = (
         Message.objects.select_related('room', 'room__course', 'sender')
@@ -97,8 +100,12 @@ def _send(message_id) -> None:
     sender_name = (sender.get_full_name() or sender.username) if sender else 'Chat'
     group = room.kind in (ChatRoom.Kind.COURSE, ChatRoom.Kind.CHANNEL)
     title = (room.course.title if room.kind == ChatRoom.Kind.COURSE else room.title) if group else sender_name
+    bodies = {}  # media yozuvi har oluvchining tilida (`notifications.services.text_for`)
+    for lang in {language_of(u) for u in mobile + web} | {settings.LANGUAGE_CODE}:
+        with translation.override(lang):
+            bodies[lang] = _body(message, sender_name, group)
     note = Notification(
-        id=uuid.uuid4(), description=_body(message, sender_name, group), kind='chat_message',
+        id=uuid.uuid4(), description=bodies[settings.LANGUAGE_CODE], data={'i18n': bodies}, kind='chat_message',
         link_type='chat_room', link_id=str(room.id),
     )
     if web:

@@ -4082,3 +4082,15 @@ msgstr "\"%(course)s\": a new test was added — \"%(title)s\"."
 
 msgid "Muddat o'tib ketgan. Kelajakdagi vaqtni tanlang."
 msgstr "The deadline has already passed. Choose a time in the future."
+
+msgid "Ovozli xabar"
+msgstr "Voice message"
+
+msgid "Rasm"
+msgstr "Photo"
+
+msgid "Video"
+msgstr "Video"
+
+msgid "Fayl"
+msgstr "File"
