@@ -556,7 +556,7 @@ def _notify_new_assignment(assignment: Assignment) -> None:
     """Vazifa berilgan zahoti kursga yozilgan hamma o'quvchiga bildirishnoma."""
     _notify_students(
         assignment, _audience_students(assignment), kind='new_assignment',
-        description=f'«{assignment.course.title}»: yangi uy vazifasi — «{assignment.title}».',
+        description=lambda: _('«%(course)s»: yangi uy vazifasi — «%(title)s».') % {'course': assignment.course.title, 'title': assignment.title},
     )
 
 
@@ -584,7 +584,7 @@ def _notify_parents_due_soon(assignment: Assignment, pending_students: list, now
             notification = notification_services.send_event(
                 sender=assignment.course.teacher, recipients=parents, kind='homework_due_soon',
                 link_type='assignment', link_id=str(assignment.pk),
-                description=f"{_display_name(student)}: «{assignment.title}» topshirish muddatiga {time_left(assignment.due_at - now)} qoldi.",
+                description=lambda: _('%(name)s: «%(title)s» topshirish muddatiga %(left)s qoldi.') % {'name': _display_name(student), 'title': assignment.title, 'left': time_left(assignment.due_at - now)},
                 data={'student_id': str(student.pk), 'assignment_id': str(assignment.pk), 'name': _display_name(student),
                       'due_at': assignment.due_at.isoformat()},
             )
@@ -634,7 +634,7 @@ def send_deadline_reminders(*, now=None) -> dict:
 
         halfway_at = given_at + (a.due_at - given_at) / 2
         if a.reminder_halfway_sent_at is None and now >= halfway_at:
-            description = f'«{a.course.title}»: «{a.title}» topshirish muddatining yarmi o\'tdi.'
+            description = lambda: _("«%(course)s»: «%(title)s» topshirish muddatining yarmi o'tdi.") % {'course': a.course.title, 'title': a.title}
             delivered = _notify_students(a, pending, kind='homework_reminder', description=description)
             if delivered:  # birortasiga ham yetmasa keyingi ishga tushishda qayta uriniladi
                 a.reminder_halfway_sent_at = now
@@ -642,7 +642,7 @@ def send_deadline_reminders(*, now=None) -> dict:
                 sent['halfway'] += delivered
 
         if a.reminder_1h_sent_at is None and now >= a.due_at - timedelta(hours=1):
-            description = f'«{a.course.title}»: «{a.title}» topshirish muddatiga {time_left(a.due_at - now)} qoldi!'
+            description = lambda: _('«%(course)s»: «%(title)s» topshirish muddatiga %(left)s qoldi!') % {'course': a.course.title, 'title': a.title, 'left': time_left(a.due_at - now)}
             delivered = _notify_students(a, pending, kind='homework_reminder', description=description)
             if delivered:
                 a.reminder_1h_sent_at = now
@@ -889,10 +889,10 @@ def remind_child(*, parent: User, assignment_id, student_id, request=None) -> di
     if previous is not None and (now - previous.created_at).total_seconds() < REMIND_CHILD_INTERVAL_SECONDS:
         wait = REMIND_CHILD_INTERVAL_SECONDS - (now - previous.created_at).total_seconds()
         raise Throttled(wait=wait, detail=str(_('Eslatma soatiga bir marta yuboriladi.')))
-    due = f" Muddat: {timezone.localtime(assignment.due_at).strftime('%d.%m %H:%M')}." if assignment.due_at else ''
+    due = (lambda: ' ' + _('Muddat: %(when)s.') % {'when': timezone.localtime(assignment.due_at).strftime('%d.%m %H:%M')}) if assignment.due_at else (lambda: '')
     notification = notification_services.send_event(
         sender=parent, recipients=[child], kind='homework_reminder', link_type='assignment', link_id=str(assignment.pk),
-        description=f"{_display_name(parent)} sizga \"{assignment.title}\" vazifasini eslatdi.{due}",
+        description=lambda: _('%(name)s sizga "%(title)s" vazifasini eslatdi.%(due)s') % {'name': _display_name(parent), 'title': assignment.title, 'due': due()},
         data={'assignment_id': str(assignment.pk), 'parent_id': str(parent.pk), 'from_parent': True}, request=request,
     )
     return {'last_reminded_at': notification.created_at if notification else None, 'sent': notification is not None}
@@ -1176,7 +1176,7 @@ def set_assignment_audience(*, teacher: User, assignment_id, student_ids) -> dic
         a.assigned_students.set([enrolled[i] for i in ids])
         newly = [] if everyone_before else [enrolled[i] for i in ids if enrolled[i].pk not in before]
     if newly and a.status == Assignment.Status.ACTIVE:
-        description = f'«{a.course.title}»: yangi uy vazifasi — «{a.title}».'
+        description = lambda: _('«%(course)s»: yangi uy vazifasi — «%(title)s».') % {'course': a.course.title, 'title': a.title}
         transaction.on_commit(lambda: _notify_students(a, newly, kind='new_assignment', description=description))
     return assignment_audience(teacher=teacher, assignment_id=assignment_id)
 
@@ -1430,8 +1430,8 @@ def _notify_new_submission(submission: Submission) -> None:
         send_notification(
             sender=submission.student,
             description=(
-                f'«{assignment.course.title}»: {_student_label(submission.student)} vazifani topshirdi '
-                f'— «{assignment.title}». Baholashingiz kerak.'
+                lambda: _('«%(course)s»: %(name)s vazifani topshirdi — «%(title)s». Baholashingiz kerak.') % {
+                'course': assignment.course.title, 'name': _student_label(submission.student), 'title': assignment.title}
             ),
             target_type=Notification.Target.USER, user_id=assignment.course.teacher_id,
             link_type='submission', link_id=str(submission.id), kind='homework_pending_review',
@@ -1450,7 +1450,7 @@ def _notify_submission_received(submission: Submission) -> None:
     try:
         send_notification(
             sender=submission.student,
-            description=f'«{assignment.course.title}»: {_student_label(submission.student)} «{assignment.title}» vazifasini topshirdi.',
+            description=lambda: _('«%(course)s»: %(name)s «%(title)s» vazifasini topshirdi.') % {'course': assignment.course.title, 'name': _student_label(submission.student), 'title': assignment.title},
             target_type=Notification.Target.USER, user_id=assignment.course.teacher_id,
             link_type='assignment', link_id=str(assignment.id), kind='homework_submitted',
             data={'assignment_id': str(assignment.id), 'submission_id': str(submission.id)},
@@ -1465,11 +1465,11 @@ def _notify_reviewed(submission: Submission, teacher: User, updated: bool) -> No
     from apps.notifications.services import send_notification
 
     assignment = submission.assignment
-    verb = 'yangilandi' if updated else 'tayyor'
+    verb = (lambda: _('yangilandi')) if updated else (lambda: _('tayyor'))
     try:
         send_notification(
             sender=teacher,
-            description=f'«{assignment.course.title}»: «{assignment.title}» vazifasi natijasi {verb}.',
+            description=lambda: _('«%(course)s»: «%(title)s» vazifasi natijasi %(verb)s.') % {'course': assignment.course.title, 'title': assignment.title, 'verb': verb()},
             target_type=Notification.Target.USER, user_id=submission.student_id,
             link_type='submission', link_id=str(submission.id), kind='homework_reviewed',
         )
@@ -1486,7 +1486,7 @@ def _notify_reviewed(submission: Submission, teacher: User, updated: bool) -> No
             if parents:
                 send_event(
                     sender=teacher, recipients=parents, kind='homework_reviewed',
-                    description=f'{_student_label(submission.student)}: «{assignment.title}» vazifasi natijasi {verb}.',
+                    description=lambda: _('%(name)s: «%(title)s» vazifasi natijasi %(verb)s.') % {'name': _student_label(submission.student), 'title': assignment.title, 'verb': verb()},
                     data={'student_id': str(submission.student_id), 'submission_id': str(submission.id)},
                     link_type='submission', link_id=str(submission.id),
                 )
@@ -1760,11 +1760,11 @@ def request_resubmit(*, teacher: User, submission_id, comment: str = '') -> dict
     s.resubmit_comment = limited_text(comment, 'comment', 2000)
     s.resubmit_requested_at = timezone.now()
     s.save(update_fields=['status', 'resubmit_comment', 'resubmit_requested_at', 'updated_at'])
-    note = f' Izoh: {s.resubmit_comment}' if s.resubmit_comment else ''
+    note = (lambda: ' ' + _('Izoh: %(comment)s') % {'comment': s.resubmit_comment}) if s.resubmit_comment else (lambda: '')
     try:
         send_notification(
             sender=teacher, target_type=Notification.Target.USER, user_id=s.student_id, kind='homework_resubmit',
-            description=f'«{s.assignment.course.title}»: «{s.assignment.title}» vazifasini qayta topshirishingiz so\'raldi.{note}',
+            description=lambda: _("«%(course)s»: «%(title)s» vazifasini qayta topshirishingiz so'raldi.%(note)s") % {'course': s.assignment.course.title, 'title': s.assignment.title, 'note': note()},
             link_type='assignment', link_id=str(s.assignment_id),
         )
     except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
@@ -1932,7 +1932,7 @@ def remind_missing(*, teacher: User, assignment_id, message=None, notify_parents
     if not cache.add(f'hw:remind:{a.id}', 1, REMIND_COOLDOWN):
         raise ValidationError({'detail': _("Eslatma yaqinda yuborilgan. Birozdan keyin qayta urinib ko'ring."), 'retry_after': REMIND_COOLDOWN})
     submitted = _submitted_ids(a)
-    description = custom or f'«{a.course.title}»: «{a.title}» vazifasini hali topshirmadingiz.'
+    description = custom or (lambda: _('«%(course)s»: «%(title)s» vazifasini hali topshirmadingiz.') % {'course': a.course.title, 'title': a.title})
     missing = [student for student in _audience_students(a) if student.id not in submitted]
     result = {'notified': _notify_students(a, missing, kind='homework_reminder', description=description)}
     if _bool(notify_parents, False):

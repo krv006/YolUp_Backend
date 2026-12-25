@@ -100,7 +100,7 @@ def _notify_admins(report: SpamReport, request=None) -> None:
         from apps.notifications.models import Notification
         from apps.notifications.services import send_notification
 
-        text = _("Chatda shikoyat: %(reporter)s -> %(reported)s (%(reason)s).") % {
+        text = lambda: _("Chatda shikoyat: %(reporter)s -> %(reported)s (%(reason)s).") % {
             'reporter': report.reporter.get_full_name() or report.reporter.username,
             'reported': report.reported.get_full_name() or report.reported.username,
             'reason': report.get_reason_display(),

@@ -59,7 +59,7 @@ def _notify_added(teacher: User, club: Course, student_ids: list) -> None:
 
     try:
         send_notification(
-            sender=teacher, description=_("Siz «%(club)s» klubiga qo'shildingiz.") % {'club': club.title},
+            sender=teacher, description=lambda: _("Siz «%(club)s» klubiga qo'shildingiz.") % {'club': club.title},
             target_type=Notification.Target.USERS, user_ids=list(student_ids), kind='club_added',
             link_type='club', link_id=str(club.id),
         )

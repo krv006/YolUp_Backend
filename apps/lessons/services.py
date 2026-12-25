@@ -79,7 +79,7 @@ def notify_today_lesson(*, teacher: User, lesson: Lesson, request=None) -> int:
         at = timezone.localtime(lesson.starts_at).strftime('%H:%M')
         send_event(
             sender=teacher, recipients=students, kind='lesson.scheduled_today',
-            description=_("Bugun {time} da «{title}» darsi bo'ladi.").format(time=at, title=title),
+            description=lambda: _("Bugun {time} da «{title}» darsi bo'ladi.").format(time=at, title=title),
             data={'lesson_id': str(lesson.id), 'course_id': str(lesson.course_id), 'starts_at': lesson.starts_at.isoformat()},
             link_type='lesson', link_id=str(lesson.id), request=request,
         )
@@ -114,11 +114,11 @@ def notify_new_lessons(*, teacher: User, lessons: list, request=None) -> None:
         if not students:
             return
         at = timezone.localtime(first.starts_at).strftime('%d.%m %H:%M')
-        text = (_("«{course}» guruhiga yangi dars qo'shildi: {time}.") if len(lessons) == 1
+        text = lambda: ((_("«{course}» guruhiga yangi dars qo'shildi: {time}.") if len(lessons) == 1
                 else _("«{course}» guruhiga {n} ta yangi dars qo'shildi (birinchisi {time}).")).format(
-            course=course.title, time=at, n=len(lessons))
+            course=course.title, time=at, n=len(lessons)))
         send_event(
-            sender=teacher, recipients=students, kind='lesson.scheduled', description=str(text),
+            sender=teacher, recipients=students, kind='lesson.scheduled', description=text,
             data={'course_id': str(course.id), 'lesson_ids': [str(lesson.id) for lesson in lessons][:50]},
             link_type='lesson', link_id=str(first.id), request=request,
         )
@@ -204,7 +204,8 @@ def _notify_teacher_lesson_finished(lesson: Lesson) -> None:
     end = timezone.localtime().strftime('%H:%M')
     attended = lesson.attendances.filter(joined_at__isnull=False).count()
     topic = f' — {lesson.title}' if lesson.title else ''
-    text = f"Dars tugadi: {lesson.course.title}{topic} · {start}–{end} · {attended} ta o'quvchi qatnashdi"
+    text = lambda: _("Dars tugadi: %(course)s%(topic)s · %(start)s–%(end)s · %(count)s ta o'quvchi qatnashdi") % {
+        'course': lesson.course.title, 'topic': topic, 'start': start, 'end': end, 'count': attended}
     try:
         send_notification(
             sender=teacher, description=text, target_type=Notification.Target.USER, user_id=teacher.id,
@@ -562,11 +563,11 @@ def _notify_joined(course: Course, student: User, status: str) -> None:
     from apps.notifications.services import send_notification
 
     name = student.get_full_name() or student.username
-    verb = "qo'shildi" if status == Enrollment.Status.APPROVED else "qo'shilish so'rovini yubordi"
+    verb = (lambda: _("qo'shildi")) if status == Enrollment.Status.APPROVED else (lambda: _("qo'shilish so'rovini yubordi"))
     try:
         send_notification(
             sender=student, target_type=Notification.Target.USER, user_id=course.teacher_id, kind='member_joined',
-            description=f'{name} «{course.title}» guruhiga havola orqali {verb}.',
+            description=lambda: _('%(name)s «%(course)s» guruhiga havola orqali %(verb)s.') % {'name': name, 'course': course.title, 'verb': verb()},
             link_type='course', link_id=str(course.id),
         )
     except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
@@ -685,14 +686,14 @@ def _notify_requested(enrollment: Enrollment, by_user: User) -> None:
 
     student = enrollment.student
     name = student.get_full_name() or student.username
-    by = '' if by_user.id == student.id else str(_(" (ota-onasi orqali)"))
+    by = '' if by_user.id == student.id else _(' (ota-onasi orqali)')
     try:
         send_notification(
             sender=by_user, target_type=Notification.Target.USER, user_id=enrollment.course.teacher_id,
             kind='enrollment.requested',
-            description=str(_("%(student)s «%(title)s» guruhiga qo'shilish so'rovini yubordi%(by)s.") % {
+            description=lambda: _("%(student)s «%(title)s» guruhiga qo'shilish so'rovini yubordi%(by)s.") % {
                 'student': name, 'title': enrollment.course.title, 'by': by,
-            }),
+            },
             link_type='course', link_id=str(enrollment.course_id),
         )
     except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
@@ -716,10 +717,10 @@ def _notify_invited(enrollment: Enrollment) -> None:
         send_event(
             sender=teacher, recipients=User.objects.filter(pk__in=_invitation_audience(enrollment.student), is_active=True),
             kind='enrollment.invited',
-            description=str(_("%(teacher)s o'qituvchi %(student)s ni «%(title)s» guruhiga taklif qildi.") % {
+            description=lambda: _("%(teacher)s o'qituvchi %(student)s ni «%(title)s» guruhiga taklif qildi.") % {
                 'teacher': name, 'student': enrollment.student.get_full_name() or enrollment.student.username,
                 'title': enrollment.course.title,
-            }),
+            },
             data={'enrollment_id': str(enrollment.pk), 'course_id': str(enrollment.course_id)},
             link_type='enrollment_invitation', link_id=str(enrollment.pk),
         )
@@ -761,12 +762,12 @@ def respond_invitation(*, user: User, enrollment_id, action: str, request=None) 
     from apps.notifications.services import send_notification
 
     who = enrollment.student.get_full_name() or enrollment.student.username
-    text = (_("%(student)s «%(title)s» guruhiga taklifni qabul qildi.") if action == 'accept'
+    text = lambda: (_("%(student)s «%(title)s» guruhiga taklifni qabul qildi.") if action == 'accept'
             else _("%(student)s «%(title)s» guruhiga taklifni rad etdi.")) % {'student': who, 'title': enrollment.course.title}
     try:
         send_notification(
             sender=user, target_type=Notification.Target.USER, user_id=enrollment.course.teacher_id,
-            kind=f'enrollment.invitation_{"accepted" if action == "accept" else "declined"}', description=str(text),
+            kind=f'enrollment.invitation_{"accepted" if action == "accept" else "declined"}', description=text,
             link_type='course', link_id=str(enrollment.course_id),
         )
     except Exception:  # noqa: BLE001
@@ -823,12 +824,12 @@ def _notify_enrollment_decision(enrollment: Enrollment, teacher: User) -> None:
 
     approved = enrollment.status == Enrollment.Status.APPROVED
     title = enrollment.course.title
-    description = (_("«%(title)s» guruhiga qo'shilish so'rovingiz tasdiqlandi.") if approved
+    description = lambda: (_("«%(title)s» guruhiga qo'shilish so'rovingiz tasdiqlandi.") if approved
                    else _("«%(title)s» guruhiga qo'shilish so'rovingiz rad etildi.")) % {'title': title}
     try:
         send_notification(
             sender=teacher, target_type=Notification.Target.USER, user_id=enrollment.student_id,
-            kind='enrollment.approved' if approved else 'enrollment.declined', description=str(description),
+            kind='enrollment.approved' if approved else 'enrollment.declined', description=description,
             link_type='course', link_id=str(enrollment.course_id),
         )
     except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
@@ -845,9 +846,9 @@ def _notify_enrollment_decision(enrollment: Enrollment, teacher: User) -> None:
                 student = enrollment.student
                 send_event(
                     sender=teacher, recipients=parents, kind='enrollment.approved',
-                    description=str(_("%(student)s «%(title)s» guruhiga qabul qilindi.") % {
+                    description=lambda: _("%(student)s «%(title)s» guruhiga qabul qilindi.") % {
                         'student': student.get_full_name() or student.username, 'title': title,
-                    }),
+                    },
                     data={'student_id': str(student.id), 'course_id': str(enrollment.course_id)},
                     link_type='course', link_id=str(enrollment.course_id),
                 )
@@ -910,7 +911,7 @@ def _notify_removed(teacher: User, course: Course, student: User) -> None:
     try:
         send_event(
             sender=teacher, recipients=[student], kind='enrollment.removed',
-            description=str(_("Siz «%(title)s» guruhidan chiqarildingiz.") % {'title': course.title}),
+            description=lambda: _("Siz «%(title)s» guruhidan chiqarildingiz.") % {'title': course.title},
             data={'course_id': str(course.id)}, link_type='course', link_id=str(course.id),
         )
     except Exception:  # noqa: BLE001 — bildirishnoma ixtiyoriy
@@ -1167,9 +1168,9 @@ def send_lesson_ending_reminders(*, now=None) -> int:
             continue
         title = lesson.title or lesson.course.title
         if left > timedelta(0):
-            text = f'«{title}» darsi tugashiga {minutes_left(left)} daqiqa qoldi. Davom ettirasizmi?'
+            text = lambda: _('«%(title)s» darsi tugashiga %(minutes)s daqiqa qoldi. Davom ettirasizmi?') % {'title': title, 'minutes': minutes_left(left)}
         else:
-            text = f'«{title}» darsining rejadagi vaqti tugadi. Davom ettirasizmi?'
+            text = lambda: _('«%(title)s» darsining rejadagi vaqti tugadi. Davom ettirasizmi?') % {'title': title}
         try:
             with transaction.atomic():
                 send_event(
@@ -1342,7 +1343,7 @@ def send_personal_reminders(*, now=None) -> int:
         try:
             send_notification(
                 sender=sender,
-                description=f"«{title}» {minutes_left(starts_at - now)} daqiqadan keyin boshlanadi ({timezone.localtime(starts_at).strftime('%d.%m.%Y %H:%M')}).",
+                description=lambda: _('«%(title)s» %(minutes)s daqiqadan keyin boshlanadi (%(when)s).') % {'title': title, 'minutes': minutes_left(starts_at - now), 'when': timezone.localtime(starts_at).strftime('%d.%m.%Y %H:%M')},
                 target_type=Notification.Target.USER, user_id=pref.user_id, kind=kind, link_type=link, link_id=str(pref.target_id),
             )
         except Exception:  # noqa: BLE001 — bitta xato qolgan eslatmalarni to'xtatmasin
@@ -1403,9 +1404,8 @@ def send_lesson_reminders(*, now=None) -> int:
                 send_notification(
                     sender=lesson.course.teacher,
                     description=(
-                        f'«{lesson.title or lesson.course.title}» darsi '
-                        f'{minutes_left(lesson.starts_at - now)} daqiqadan keyin boshlanadi '
-                        f"({timezone.localtime(lesson.starts_at).strftime('%d.%m.%Y %H:%M')})."
+                        lambda: _('«%(title)s» darsi %(minutes)s daqiqadan keyin boshlanadi (%(when)s).') % {'title': lesson.title or lesson.course.title, 'minutes': minutes_left(lesson.starts_at - now),
+                        'when': timezone.localtime(lesson.starts_at).strftime('%d.%m.%Y %H:%M')}
                     ),
                     target_type=Notification.Target.USER, user_id=user.id,
                     kind='lesson_reminder', link_type='lesson', link_id=str(lesson.id),
@@ -1529,12 +1529,12 @@ def notify_parents_attendance(*, lesson: Lesson, student: User, at) -> None:
     if late_minutes > LATE_AFTER_MINUTES:
         _attendance_event(
             lesson=lesson, student=student, kind='attendance.late', data={'joined_at': at.isoformat(), 'late_minutes': late_minutes},
-            text=f"{name} darsga {late_minutes} daqiqa kechikdi · {course} · {clock} da qo'shildi",
+            text=lambda: _("%(name)s darsga %(minutes)s daqiqa kechikdi · %(course)s · %(clock)s da qo'shildi") % {'name': name, 'minutes': late_minutes, 'course': course, 'clock': clock},
         )
     else:
         _attendance_event(
             lesson=lesson, student=student, kind='attendance.joined', data={'joined_at': at.isoformat()},
-            text=f"{name} darsga kirdi · {course} · {clock} da qo'shildi",
+            text=lambda: _("%(name)s darsga kirdi · %(course)s · %(clock)s da qo'shildi") % {'name': name, 'course': course, 'clock': clock},
         )
 
 
@@ -1563,7 +1563,7 @@ def notify_absent_students(lesson: Lesson) -> int:
             continue
         sent += _attendance_event(
             lesson=lesson, student=student, kind='attendance.missed', data={},
-            text=f"{_display_name(student)} darsga kelmadi · {lesson.course.title}",
+            text=lambda: _('%(name)s darsga kelmadi · %(course)s') % {'name': _display_name(student), 'course': lesson.course.title},
         )
     return sent
 
@@ -2177,7 +2177,7 @@ def _notify_recording_ready(lesson: Lesson, title: str) -> None:
         return
     try:
         send_notification(
-            sender=lesson.course.teacher, description=_('Dars yozuvi tayyor: %(title)s') % {'title': title},
+            sender=lesson.course.teacher, description=lambda: _('Dars yozuvi tayyor: %(title)s') % {'title': title},
             target_type=Notification.Target.USERS, user_ids=student_ids, kind='recording_ready',
             link_type='recording', link_id=str(lesson.id),
         )

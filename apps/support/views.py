@@ -5,6 +5,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.http import FileResponse
 from django.utils import timezone
+from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -20,7 +21,7 @@ from apps.core.streaming import with_range
 from apps.core.text import clean_text
 from apps.core.uploads import original_file_name
 from apps.notifications.models import Notification
-from apps.notifications.services import send_notification
+from apps.notifications.services import language_of, send_notification
 
 from . import realtime
 from .models import (
@@ -106,6 +107,12 @@ def _render(ticket: SupportTicket, viewer, **kwargs) -> dict:
 
 def _tickets_qs():
     return SupportTicket.objects.select_related('user').prefetch_related('messages__author', 'messages__attachments')
+
+
+def _reply_title(ticket) -> str:
+    """Sarlavha saqlanadi, shuning uchun murojaat egasining tilida yasaladi (javob bergan xodimning tilida emas)."""
+    with translation.override(language_of(ticket.user)):
+        return str(_('Murojaat #%(n)s ga javob keldi') % {'n': ticket.number})
 
 
 def _notify(*, sender, recipients, text, ticket, kind, title=''):
@@ -230,7 +237,7 @@ class TicketListCreateView(APIView):
         realtime.broadcast_ticket(ticket, 'created')
         _notify(
             sender=request.user, recipients=_staff_users(),
-            text=_('Yangi murojaat #%(n)s: %(subject)s') % {'n': ticket.number, 'subject': ticket.subject}, ticket=ticket, kind='support_new',
+            text=lambda: _('Yangi murojaat #%(n)s: %(subject)s') % {'n': ticket.number, 'subject': ticket.subject}, ticket=ticket, kind='support_new',
         )
         return Response(_render(ticket, request.user, with_messages=True), status=status.HTTP_201_CREATED)
 
@@ -291,11 +298,11 @@ class TicketReplyView(APIView):
         if staff:
             _notify(
                 sender=request.user, recipients=[ticket.user], text=body[:200], ticket=ticket, kind='support_reply',
-                title=_('Murojaat #%(n)s ga javob keldi') % {'n': ticket.number},
+                title=_reply_title(ticket),
             )
         else:
             _notify(sender=request.user, recipients=_staff_users(),
-                    text=_('Murojaat #%(n)s ga yangi xabar: %(subject)s') % {'n': ticket.number, 'subject': ticket.subject},
+                    text=lambda: _('Murojaat #%(n)s ga yangi xabar: %(subject)s') % {'n': ticket.number, 'subject': ticket.subject},
                     ticket=ticket, kind='support_new')
         realtime.broadcast_ticket(ticket, 'message')
         return Response(_render(ticket, request.user, with_messages=True))

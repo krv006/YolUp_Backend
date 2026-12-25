@@ -76,7 +76,7 @@ def _name(user: User) -> str:
     return user.get_full_name() or user.username
 
 
-def _notify(*, room: VoiceRoom, sender: User, user_ids, kind: str, text: str) -> None:
+def _notify(*, room: VoiceRoom, sender: User, user_ids, kind: str, text) -> None:
     """Xona hodisasi haqida bildirishnoma (WS + push), tranzaksiyadan keyin. Xato asosiy amalni to'xtatmaydi."""
     user_ids = [i for i in dict.fromkeys(user_ids) if i != sender.id]
     data = {'room_id': str(room.id), 'course_id': str(room.course_id), 'access_mode': room.access_mode}
@@ -102,10 +102,10 @@ def _announce_room(room: VoiceRoom, sender: User) -> None:
     names = {'title': room.title or room.course.title, 'course': room.course.title}
     if room.status == VoiceRoom.Status.SCHEDULED:
         kind, names['time'] = 'voice.scheduled', timezone.localtime(room.scheduled_at).strftime('%d.%m.%Y %H:%M')
-        text = _("«%(course)s»: «%(title)s» ovozli suhbati %(time)s da boshlanadi.") % names
+        text = lambda: _("«%(course)s»: «%(title)s» ovozli suhbati %(time)s da boshlanadi.") % names
     else:
-        kind, text = 'voice.opened', _("«%(course)s»: «%(title)s» ovozli suhbati boshlandi.") % names
-    _notify(room=room, sender=sender, user_ids=members, kind=kind, text=str(text))
+        kind, text = 'voice.opened', lambda: _("«%(course)s»: «%(title)s» ovozli suhbati boshlandi.") % names
+    _notify(room=room, sender=sender, user_ids=members, kind=kind, text=text)
 
 
 def _hand_dict(hand: VoiceHand) -> dict:
@@ -385,8 +385,8 @@ def request_join(*, user: User, room_id, request=None) -> VoiceRoomJoinRequest:
         join_request.save(update_fields=['status'])
     if asked:  # takroriy bosish egasiga ikkinchi xabar yubormaydi
         _notify(room=room, sender=user, user_ids=[room.created_by_id, room.course.teacher_id], kind='voice.join_requested',
-                text=str(_("%(name)s «%(title)s» ovozli suhbatiga kirishni so'radi.") % {
-                    'name': _name(user), 'title': room.title or room.course.title}))
+                text=lambda: _("%(name)s «%(title)s» ovozli suhbatiga kirishni so'radi.") % {
+                    'name': _name(user), 'title': room.title or room.course.title})
     audit.record(action='voice.request_join', actor=user, target=room, request=request)
     return join_request
 
@@ -420,7 +420,7 @@ def invite(*, user: User, room_id, user_ids, request=None) -> list:
     inside = set(room.participants.filter(left_at__isnull=True).values_list('user_id', flat=True))
     names = {'name': _name(user), 'title': room.title or room.course.title}
     _notify(room=room, sender=user, user_ids=[i for i in ids if i not in inside], kind='voice.invited',
-            text=str(_("%(name)s sizni «%(title)s» ovozli suhbatiga taklif qildi.") % names))
+            text=lambda: _("%(name)s sizni «%(title)s» ovozli suhbatiga taklif qildi.") % names)
     audit.record(action='voice.invite', actor=user, target=room, meta={'user_ids': [str(i) for i in ids]}, request=request)
     return [str(i) for i in ids]
 
@@ -462,8 +462,8 @@ def _respond_request(*, user: User, room_id, request_id, new_status: str, reques
     approved = new_status == VoiceRoomJoinRequest.Status.APPROVED
     names = {'title': room.title or room.course.title}
     _notify(room=room, sender=user, user_ids=[join_request.user_id], kind=f'voice.request_{new_status}',
-            text=str((_("«%(title)s» ovozli suhbatiga so'rovingiz qabul qilindi. Kirishingiz mumkin.") if approved
-                      else _("«%(title)s» ovozli suhbatiga so'rovingiz rad etildi.")) % names))
+            text=lambda: (_("«%(title)s» ovozli suhbatiga so'rovingiz qabul qilindi. Kirishingiz mumkin.") if approved
+                      else _("«%(title)s» ovozli suhbatiga so'rovingiz rad etildi.")) % names)
     if not approved and room.participants.filter(user_id=join_request.user_id, left_at__isnull=True).exists():
         transaction.on_commit(lambda: background.run(_put_out, room, join_request.user_id))
     audit.record(action=f'voice.request_{new_status}', actor=user, target=join_request, request=request)

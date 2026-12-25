@@ -8,6 +8,7 @@ import json
 import logging
 
 from asgiref.sync import async_to_sync
+from django.utils import translation
 from rest_framework.renderers import JSONRenderer
 
 logger = logging.getLogger('apps')
@@ -34,7 +35,14 @@ def broadcast_notification(notification, recipients) -> None:
         layer = get_channel_layer()
         if layer is None:
             return
-        payload = json.loads(JSONRenderer().render(NotificationSerializer(notification).data))
-        async_to_sync(_send_all)(layer, [user.id for user in recipients], payload)
+        from .services import language_of
+
+        by_language = {}
+        for user in recipients:
+            by_language.setdefault(language_of(user), []).append(user.id)
+        for language, user_ids in by_language.items():
+            with translation.override(language):
+                payload = json.loads(JSONRenderer().render(NotificationSerializer(notification).data))
+            async_to_sync(_send_all)(layer, user_ids, payload)
     except Exception:  # noqa: BLE001
         logger.exception('notification broadcast failed: %s', notification.pk)

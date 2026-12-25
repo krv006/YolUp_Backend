@@ -1,3 +1,4 @@
+from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
@@ -36,42 +37,42 @@ def category_of(kind: str, link_type: str = '') -> str:
 
 
 CATEGORY_TITLES = {
-    'assignment': 'Yangi vazifa', 'submission': 'Vazifa natijasi', 'lesson_reminder': 'Dars eslatmasi',
-    'member_joined': "Qo'shilish so'rovi", 'mention': 'Sizni eslatishdi', 'payment': "To'lov", 'announcement': "E'lon",
+    'assignment': _('Yangi vazifa'), 'submission': _('Vazifa natijasi'), 'lesson_reminder': _('Dars eslatmasi'),
+    'member_joined': _("Qo'shilish so'rovi"), 'mention': _('Sizni eslatishdi'), 'payment': _("To'lov"), 'announcement': _("E'lon"),
 }
 KIND_TITLES = {
-    'homework_pending_review': 'Tekshiruv kutmoqda', 'new_assignment': 'Yangi vazifa', 'new_quiz': 'Yangi test',
-    'link.approved': "Bog'lanish tasdiqlandi", 'enrollment.removed': 'Guruhdan chiqarildingiz', 'course_deleted': 'Guruh yopildi', 'homework_submitted': 'Vazifa topshirildi',
-    'enrollment.requested': "Qo'shilish so'rovi", 'lesson.scheduled': 'Yangi dars', 'homework_reviewed': 'Yangi baho',
-    'homework_resubmit': 'Qayta topshirish', 'homework_reminder': 'Vazifa eslatmasi',
-    'ai_quiz_ready': 'AI test tayyor', 'ai_quiz_failed': 'AI test yaratilmadi',
-    'lesson_cancelled': 'Dars bekor qilindi', 'lesson.finished': 'Dars tugadi', 'lesson_invite': 'Darsga taklif', 'exam_scheduled': 'Imtihon belgilandi',
-    'exam_rescheduled': "Imtihon vaqti o'zgardi", 'exam_cancelled': 'Imtihon bekor qilindi',
-    'teacher_approved': 'Hisob tasdiqlandi', 'teacher_pending_approval': 'Tasdiq kutilmoqda',
-    'chat_message': 'Yangi xabar',
-    'certificate_verified': 'Sertifikat tasdiqlandi', 'certificate_rejected': 'Sertifikat rad etildi',
-    'certificate_pending': 'Sertifikat tekshiruvi', 'recording_ready': 'Dars yozuvi tayyor', 'disk_alert': 'Disk to\'lmoqda', 'cpu_steal_alert': 'CPU sekinlashishi',
-    'recording_failed': 'Yozuv birlashtirilmadi',
-    'security.new_device': 'Yangi qurilmadan kirish', 'attendance.joined': 'Darsga kirdi', 'attendance.late': 'Darsga kechikdi',
-    'attendance.missed': 'Darsga kelmadi', 'focus.alert': 'Darsdan chiqib ketdi', 'link.revoked': "Bog'lanish uzildi", 'consent.changed': "Rozilik o'zgardi",
-    'security.session_ended': 'Seans tugatildi', 'homework_due_soon': 'Vazifa muddati yaqin', 'link.request': "Bog'lanish so'rovi", 'link.remind': "Bog'lanish eslatmasi",
-    'enrollment.approved': 'Guruhga qabul', 'enrollment.declined': "Qo'shilish so'rovi rad etildi", 'enrollment.invited': 'Guruhga taklif',
-    'enrollment.invitation_accepted': 'Taklif qabul qilindi', 'enrollment.invitation_declined': 'Taklif rad etildi',
-    'member_joined': "Qo'shilish so'rovi", 'club_added': "Klubga qo'shildingiz", 'lesson.started': 'Dars boshlandi', 'lesson.rescheduled': "Dars vaqti o'zgardi", 'lesson.ending_soon': 'Dars tugayapti',
-    'lesson.scheduled_today': 'Bugungi dars', 'lesson_reminder': 'Dars eslatmasi', 'exam_reminder': 'Imtihon eslatmasi',
-    'payment_reminder': "To'lov eslatmasi", 'quiz_result': 'Test natijasi', 'mention': 'Sizni eslatishdi',
-    'chat.direct_request': "Yozish so'rovi", 'chat.direct_open': 'Yangi suhbat', 'chat.direct_accept': "Yozish so'rovi qabul qilindi",
-    'spam_report': 'Shikoyat', 'support_new': 'Yangi murojaat', 'support_reply': 'Murojaatga javob', 'push_test': 'Sinov xabari',
-    'system': 'Tizim xabari',
-    'voice.opened': 'Ovozli suhbat boshlandi', 'voice.scheduled': 'Ovozli suhbat belgilandi', 'voice.invited': 'Ovozli suhbatga taklif',
-    'voice.join_requested': "Kirish so'rovi", 'voice.request_approved': "Kirish so'rovi qabul qilindi",
-    'voice.request_denied': "Kirish so'rovi rad etildi",
+    'homework_pending_review': _('Tekshiruv kutmoqda'), 'new_assignment': _('Yangi vazifa'), 'new_quiz': _('Yangi test'),
+    'link.approved': _("Bog'lanish tasdiqlandi"), 'enrollment.removed': _('Guruhdan chiqarildingiz'), 'course_deleted': _('Guruh yopildi'), 'homework_submitted': _('Vazifa topshirildi'),
+    'enrollment.requested': _("Qo'shilish so'rovi"), 'lesson.scheduled': _('Yangi dars'), 'homework_reviewed': _('Yangi baho'),
+    'homework_resubmit': _('Qayta topshirish'), 'homework_reminder': _('Vazifa eslatmasi'),
+    'ai_quiz_ready': _('AI test tayyor'), 'ai_quiz_failed': _('AI test yaratilmadi'),
+    'lesson_cancelled': _('Dars bekor qilindi'), 'lesson.finished': _('Dars tugadi'), 'lesson_invite': _('Darsga taklif'), 'exam_scheduled': _('Imtihon belgilandi'),
+    'exam_rescheduled': _("Imtihon vaqti o'zgardi"), 'exam_cancelled': _('Imtihon bekor qilindi'),
+    'teacher_approved': _('Hisob tasdiqlandi'), 'teacher_pending_approval': _('Tasdiq kutilmoqda'),
+    'chat_message': _('Yangi xabar'),
+    'certificate_verified': _('Sertifikat tasdiqlandi'), 'certificate_rejected': _('Sertifikat rad etildi'),
+    'certificate_pending': _('Sertifikat tekshiruvi'), 'recording_ready': _('Dars yozuvi tayyor'), 'disk_alert': _('Disk to\'lmoqda'), 'cpu_steal_alert': _('CPU sekinlashishi'),
+    'recording_failed': _('Yozuv birlashtirilmadi'),
+    'security.new_device': _('Yangi qurilmadan kirish'), 'attendance.joined': _('Darsga kirdi'), 'attendance.late': _('Darsga kechikdi'),
+    'attendance.missed': _('Darsga kelmadi'), 'focus.alert': _('Darsdan chiqib ketdi'), 'link.revoked': _("Bog'lanish uzildi"), 'consent.changed': _("Rozilik o'zgardi"),
+    'security.session_ended': _('Seans tugatildi'), 'homework_due_soon': _('Vazifa muddati yaqin'), 'link.request': _("Bog'lanish so'rovi"), 'link.remind': _("Bog'lanish eslatmasi"),
+    'enrollment.approved': _('Guruhga qabul'), 'enrollment.declined': _("Qo'shilish so'rovi rad etildi"), 'enrollment.invited': _('Guruhga taklif'),
+    'enrollment.invitation_accepted': _('Taklif qabul qilindi'), 'enrollment.invitation_declined': _('Taklif rad etildi'),
+    'member_joined': _("Qo'shilish so'rovi"), 'club_added': _("Klubga qo'shildingiz"), 'lesson.started': _('Dars boshlandi'), 'lesson.rescheduled': _("Dars vaqti o'zgardi"), 'lesson.ending_soon': _('Dars tugayapti'),
+    'lesson.scheduled_today': _('Bugungi dars'), 'lesson_reminder': _('Dars eslatmasi'), 'exam_reminder': _('Imtihon eslatmasi'),
+    'payment_reminder': _("To'lov eslatmasi"), 'quiz_result': _('Test natijasi'), 'mention': _('Sizni eslatishdi'),
+    'chat.direct_request': _("Yozish so'rovi"), 'chat.direct_open': _('Yangi suhbat'), 'chat.direct_accept': _("Yozish so'rovi qabul qilindi"),
+    'spam_report': _('Shikoyat'), 'support_new': _('Yangi murojaat'), 'support_reply': _('Murojaatga javob'), 'push_test': _('Sinov xabari'),
+    'system': _('Tizim xabari'),
+    'voice.opened': _('Ovozli suhbat boshlandi'), 'voice.scheduled': _('Ovozli suhbat belgilandi'), 'voice.invited': _('Ovozli suhbatga taklif'),
+    'voice.join_requested': _("Kirish so'rovi"), 'voice.request_approved': _("Kirish so'rovi qabul qilindi"),
+    'voice.request_denied': _("Kirish so'rovi rad etildi"),
 }
 
 
 def title_of(kind: str, link_type: str = '') -> str:
     """Qisqa sarlavha (ro'yxat kartasi uchun): `kind` bo'yicha, bo'lmasa `category` bo'yicha."""
-    return KIND_TITLES.get(kind or '') or CATEGORY_TITLES[category_of(kind, link_type)]
+    return str(KIND_TITLES.get(kind or '') or CATEGORY_TITLES[category_of(kind, link_type)])
 
 
 class NotificationSerializer(serializers.ModelSerializer):
@@ -82,6 +83,8 @@ class NotificationSerializer(serializers.ModelSerializer):
     category = serializers.SerializerMethodField()
     title = serializers.SerializerMethodField()
     body = serializers.SerializerMethodField()
+    description = serializers.SerializerMethodField()
+    data = serializers.SerializerMethodField()
     link = serializers.SerializerMethodField()
 
     class Meta:
@@ -106,7 +109,15 @@ class NotificationSerializer(serializers.ModelSerializer):
     def get_body(self, obj) -> str:
         from .services import strip_html
 
-        return strip_html(obj.description or '')
+        return strip_html(self.get_description(obj))
+
+    def get_description(self, obj) -> str:
+        from .services import text_for
+
+        return text_for(obj, (get_language() or 'uz').split('-')[0]) or ''
+
+    def get_data(self, obj) -> dict:
+        return {key: value for key, value in (obj.data or {}).items() if key != 'i18n'}
 
 
 class InboxItemSerializer(serializers.ModelSerializer):

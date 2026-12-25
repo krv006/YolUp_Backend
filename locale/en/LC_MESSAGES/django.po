@@ -3644,3 +3644,438 @@ msgstr "Only the room owner can change who may speak."
 
 msgid "Qiymat `open` yoki `raise_hand` bo'lishi kerak."
 msgstr "The value must be `open` or `raise_hand`."
+
+msgid "dars yozib olish"
+msgstr "lesson recording"
+
+msgid "kamera"
+msgstr "camera"
+
+msgid "faollik tahlili"
+msgstr "activity analytics"
+
+msgid "ruxsat berildi"
+msgstr "granted"
+
+msgid "o'chirildi"
+msgstr "revoked"
+
+#, python-format
+msgid "%(name)s sizga bog'lanish so'rovini yubordi."
+msgstr "%(name)s sent you a link request."
+
+#, python-format
+msgid "%(name)s bog'lanish so'rovingizni tasdiqladi."
+msgstr "%(name)s approved your link request."
+
+#, python-format
+msgid "%(name)s bog'lanish so'rovini tasdiqlashingizni kutmoqda."
+msgstr "%(name)s is waiting for you to approve the link request."
+
+#, python-format
+msgid "%(name)s: %(what)s uchun rozilik %(state)s."
+msgstr "%(name)s: consent for %(what)s %(state)s."
+
+msgid "Bu siz kuzatayotgan o'quvchimi?"
+msgstr "Is this the student you are following?"
+
+#, python-format
+msgid "%(name)s qurilmalaringizdagi %(count)s ta seansni tugatdi."
+msgstr "%(name)s ended sessions on your devices: %(count)s."
+
+#, python-format
+msgid "%(name)s bog'lanishni uzdi."
+msgstr "%(name)s removed the link."
+
+#, python-format
+msgid "%(name)s bog'lanish so'rovini rad etdi."
+msgstr "%(name)s declined the link request."
+
+#, python-format
+msgid "%(name)s yangi qurilmadan kirdi: %(device)s"
+msgstr "%(name)s signed in from a new device: %(device)s"
+
+#, python-format
+msgid "Obuna to'lovini eslatamiz: %(plan)s tarifi%(until)s. Savol bo'lsa support bilan bog'laning."
+msgstr "Subscription payment reminder: %(plan)s plan%(until)s. Contact support if you have questions."
+
+#, python-format
+msgid "%(name)s sizni «%(chat)s» chatida eslatdi: %(snippet)s"
+msgstr "%(name)s mentioned you in the chat \"%(chat)s\": %(snippet)s"
+
+#, python-format
+msgid "%(n)s soat"
+msgstr "%(n)s h"
+
+#, python-format
+msgid "%(n)s daqiqa"
+msgstr "%(n)s min"
+
+#, python-format
+msgid "yangi imtihon — «%(title)s», %(when)s."
+msgstr "new exam — \"%(title)s\", %(when)s."
+
+#, python-format
+msgid "«%(title)s» imtihoni boshlandi."
+msgstr "The exam \"%(title)s\" has started."
+
+#, python-format
+msgid "«%(title)s» imtihonining vaqti o'zgardi: %(when)s."
+msgstr "The time of the exam \"%(title)s\" has changed: %(when)s."
+
+#, python-format
+msgid "%(when)s dagi «%(title)s» imtihoni bekor qilindi."
+msgstr "The exam \"%(title)s\" scheduled for %(when)s has been cancelled."
+
+msgid "yangilandi"
+msgstr "updated"
+
+msgid "tayyor"
+msgstr "ready"
+
+#, python-format
+msgid "«%(course)s»: yangi uy vazifasi — «%(title)s»."
+msgstr "\"%(course)s\": new homework — \"%(title)s\"."
+
+#, python-format
+msgid "«%(course)s»: «%(title)s» vazifasini hali topshirmadingiz."
+msgstr "\"%(course)s\": you have not submitted \"%(title)s\" yet."
+
+#, python-format
+msgid "«%(course)s»: «%(title)s» topshirish muddatining yarmi o'tdi."
+msgstr "\"%(course)s\": half of the time for \"%(title)s\" has passed."
+
+#, python-format
+msgid "«%(course)s»: «%(title)s» topshirish muddatiga %(left)s qoldi!"
+msgstr "\"%(course)s\": %(left)s left to submit \"%(title)s\"!"
+
+#, python-format
+msgid "Muddat: %(when)s."
+msgstr "Due: %(when)s."
+
+#, python-format
+msgid "%(name)s sizga \"%(title)s\" vazifasini eslatdi.%(due)s"
+msgstr "%(name)s reminded you about the homework \"%(title)s\".%(due)s"
+
+#, python-format
+msgid "Izoh: %(comment)s"
+msgstr "Comment: %(comment)s"
+
+#, python-format
+msgid "«%(course)s»: %(name)s vazifani topshirdi — «%(title)s». Baholashingiz kerak."
+msgstr "\"%(course)s\": %(name)s submitted homework — \"%(title)s\". It needs grading."
+
+#, python-format
+msgid "«%(course)s»: %(name)s «%(title)s» vazifasini topshirdi."
+msgstr "\"%(course)s\": %(name)s submitted \"%(title)s\"."
+
+#, python-format
+msgid "«%(course)s»: «%(title)s» vazifasi natijasi %(verb)s."
+msgstr "\"%(course)s\": the result for \"%(title)s\" is %(verb)s."
+
+#, python-format
+msgid "«%(course)s»: «%(title)s» vazifasini qayta topshirishingiz so'raldi.%(note)s"
+msgstr "\"%(course)s\": you were asked to resubmit \"%(title)s\".%(note)s"
+
+#, python-format
+msgid "%(name)s: «%(title)s» topshirish muddatiga %(left)s qoldi."
+msgstr "%(name)s: %(left)s left to submit \"%(title)s\"."
+
+#, python-format
+msgid "%(name)s: «%(title)s» vazifasi natijasi %(verb)s."
+msgstr "%(name)s: the result for \"%(title)s\" is %(verb)s."
+
+#, python-format
+msgid "Dars tugadi: %(course)s%(topic)s · %(start)s–%(end)s · %(count)s ta o'quvchi qatnashdi"
+msgstr "Lesson finished: %(course)s%(topic)s · %(start)s–%(end)s · students attended: %(count)s"
+
+msgid "qo'shildi"
+msgstr "joined"
+
+msgid "qo'shilish so'rovini yubordi"
+msgstr "requested to join"
+
+#, python-format
+msgid "«%(title)s» darsi tugashiga %(minutes)s daqiqa qoldi. Davom ettirasizmi?"
+msgstr "%(minutes)s min left in the lesson \"%(title)s\". Continue?"
+
+#, python-format
+msgid "«%(title)s» darsining rejadagi vaqti tugadi. Davom ettirasizmi?"
+msgstr "The scheduled time of the lesson \"%(title)s\" is over. Continue?"
+
+#, python-format
+msgid "%(name)s «%(course)s» guruhiga havola orqali %(verb)s."
+msgstr "%(name)s %(verb)s via link: group \"%(course)s\"."
+
+#, python-format
+msgid "%(name)s darsga %(minutes)s daqiqa kechikdi · %(course)s · %(clock)s da qo'shildi"
+msgstr "%(name)s was %(minutes)s min late for the lesson · %(course)s · joined at %(clock)s"
+
+#, python-format
+msgid "%(name)s darsga kirdi · %(course)s · %(clock)s da qo'shildi"
+msgstr "%(name)s joined the lesson · %(course)s · at %(clock)s"
+
+#, python-format
+msgid "%(name)s darsga kelmadi · %(course)s"
+msgstr "%(name)s missed the lesson · %(course)s"
+
+#, python-format
+msgid "«%(title)s» %(minutes)s daqiqadan keyin boshlanadi (%(when)s)."
+msgstr "\"%(title)s\" starts in %(minutes)s min (%(when)s)."
+
+#, python-format
+msgid "«%(title)s» darsi %(minutes)s daqiqadan keyin boshlanadi (%(when)s)."
+msgstr "The lesson \"%(title)s\" starts in %(minutes)s min (%(when)s)."
+
+#, python-format
+msgid "«%(title)s» darsi boshlandi — hoziroq kiring."
+msgstr "The lesson \"%(title)s\" has started — join now."
+
+#, python-format
+msgid "%(name)s darsdan %(count)s marta chiqib ketdi · %(course)s"
+msgstr "%(name)s left the lesson %(count)s times · %(course)s"
+
+msgid "Yangi vazifa"
+msgstr "New homework"
+
+msgid "Vazifa natijasi"
+msgstr "Homework result"
+
+msgid "Dars eslatmasi"
+msgstr "Lesson reminder"
+
+msgid "Qo'shilish so'rovi"
+msgstr "Join request"
+
+msgid "Sizni eslatishdi"
+msgstr "You were mentioned"
+
+msgid "To'lov"
+msgstr "Payment"
+
+msgid "E'lon"
+msgstr "Announcement"
+
+msgid "Tekshiruv kutmoqda"
+msgstr "Awaiting review"
+
+msgid "Yangi test"
+msgstr "New test"
+
+msgid "Bog'lanish tasdiqlandi"
+msgstr "Link approved"
+
+msgid "Guruhdan chiqarildingiz"
+msgstr "Removed from the group"
+
+msgid "Guruh yopildi"
+msgstr "Group closed"
+
+msgid "Vazifa topshirildi"
+msgstr "Homework submitted"
+
+msgid "Yangi dars"
+msgstr "New lesson"
+
+msgid "Yangi baho"
+msgstr "New grade"
+
+msgid "Qayta topshirish"
+msgstr "Resubmission"
+
+msgid "Vazifa eslatmasi"
+msgstr "Homework reminder"
+
+msgid "AI test tayyor"
+msgstr "AI test ready"
+
+msgid "AI test yaratilmadi"
+msgstr "AI test failed"
+
+msgid "Dars bekor qilindi"
+msgstr "Lesson cancelled"
+
+msgid "Dars tugadi"
+msgstr "Lesson finished"
+
+msgid "Darsga taklif"
+msgstr "Lesson invitation"
+
+msgid "Imtihon belgilandi"
+msgstr "Exam scheduled"
+
+msgid "Imtihon vaqti o'zgardi"
+msgstr "Exam rescheduled"
+
+msgid "Imtihon bekor qilindi"
+msgstr "Exam cancelled"
+
+msgid "Hisob tasdiqlandi"
+msgstr "Account approved"
+
+msgid "Tasdiq kutilmoqda"
+msgstr "Awaiting approval"
+
+msgid "Yangi xabar"
+msgstr "New message"
+
+msgid "Sertifikat tasdiqlandi"
+msgstr "Certificate approved"
+
+msgid "Sertifikat rad etildi"
+msgstr "Certificate rejected"
+
+msgid "Sertifikat tekshiruvi"
+msgstr "Certificate review"
+
+msgid "Dars yozuvi tayyor"
+msgstr "Lesson recording ready"
+
+msgid "Disk to'lmoqda"
+msgstr "Disk is filling up"
+
+msgid "CPU sekinlashishi"
+msgstr "CPU slowdown"
+
+msgid "Yozuv birlashtirilmadi"
+msgstr "Recording was not merged"
+
+msgid "Yangi qurilmadan kirish"
+msgstr "Sign-in from a new device"
+
+msgid "Darsga kirdi"
+msgstr "Joined the lesson"
+
+msgid "Darsga kechikdi"
+msgstr "Late for the lesson"
+
+msgid "Darsga kelmadi"
+msgstr "Missed the lesson"
+
+msgid "Darsdan chiqib ketdi"
+msgstr "Left the lesson"
+
+msgid "Bog'lanish uzildi"
+msgstr "Link removed"
+
+msgid "Rozilik o'zgardi"
+msgstr "Consent changed"
+
+msgid "Seans tugatildi"
+msgstr "Session ended"
+
+msgid "Vazifa muddati yaqin"
+msgstr "Homework due soon"
+
+msgid "Bog'lanish so'rovi"
+msgstr "Link request"
+
+msgid "Bog'lanish eslatmasi"
+msgstr "Link reminder"
+
+msgid "Guruhga qabul"
+msgstr "Accepted into the group"
+
+msgid "Qo'shilish so'rovi rad etildi"
+msgstr "Join request declined"
+
+msgid "Guruhga taklif"
+msgstr "Group invitation"
+
+msgid "Taklif qabul qilindi"
+msgstr "Invitation accepted"
+
+msgid "Taklif rad etildi"
+msgstr "Invitation declined"
+
+msgid "Klubga qo'shildingiz"
+msgstr "Added to the club"
+
+msgid "Dars boshlandi"
+msgstr "Lesson started"
+
+msgid "Dars vaqti o'zgardi"
+msgstr "Lesson time changed"
+
+msgid "Dars tugayapti"
+msgstr "Lesson ending soon"
+
+msgid "Bugungi dars"
+msgstr "Today's lesson"
+
+msgid "Imtihon eslatmasi"
+msgstr "Exam reminder"
+
+msgid "To'lov eslatmasi"
+msgstr "Payment reminder"
+
+msgid "Test natijasi"
+msgstr "Test result"
+
+msgid "Yozish so'rovi"
+msgstr "Message request"
+
+msgid "Yangi suhbat"
+msgstr "New conversation"
+
+msgid "Yozish so'rovi qabul qilindi"
+msgstr "Message request accepted"
+
+msgid "Shikoyat"
+msgstr "Report"
+
+msgid "Yangi murojaat"
+msgstr "New support request"
+
+msgid "Murojaatga javob"
+msgstr "Support reply"
+
+msgid "Sinov xabari"
+msgstr "Test message"
+
+msgid "Tizim xabari"
+msgstr "System message"
+
+msgid "Ovozli suhbat boshlandi"
+msgstr "Voice chat started"
+
+msgid "Ovozli suhbat belgilandi"
+msgstr "Voice chat scheduled"
+
+msgid "Ovozli suhbatga taklif"
+msgstr "Voice chat invitation"
+
+msgid "Kirish so'rovi"
+msgstr "Request to join"
+
+msgid "Kirish so'rovi qabul qilindi"
+msgstr "Join request accepted"
+
+msgid "Kirish so'rovi rad etildi"
+msgstr "Join request rejected"
+
+msgid "YolUp: yangi bildirishnoma"
+msgstr "YolUp: new notification"
+
+msgid "Bu xatlarni profil sozlamalarida o'chirib qo'yishingiz mumkin."
+msgstr "You can turn these emails off in your profile settings."
+
+#, python-format
+msgid "«%(topic)s» uchun AI test tayyor, lekin Listening audiosi biriktirilmadi — qoralama sifatida saqlandi. Audioni yuklab, keyin e'lon qiling."
+msgstr "The AI test for \"%(topic)s\" is ready, but the Listening audio was not attached — saved as a draft. Upload the audio and publish it."
+
+#, python-format
+msgid "«%(topic)s» uchun AI test tayyor va guruhga e'lon qilindi — o'quvchilar ko'ra oladi."
+msgstr "The AI test for \"%(topic)s\" is ready and published to the group — students can see it."
+
+#, python-format
+msgid "«%(topic)s» uchun AI test tayyor — qoralama sifatida saqlandi. Ko'rib chiqing va e'lon qiling."
+msgstr "The AI test for \"%(topic)s\" is ready — saved as a draft. Review and publish it."
+
+#, python-format
+msgid "«%(topic)s» uchun AI test yaratilmadi: %(error)s"
+msgstr "The AI test for \"%(topic)s\" could not be created: %(error)s"
+
+#, python-format
+msgid "«%(course)s»: yangi test qo'shildi — «%(title)s»."
+msgstr "\"%(course)s\": a new test was added — \"%(title)s\"."

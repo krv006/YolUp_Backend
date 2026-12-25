@@ -279,7 +279,7 @@ def _notify_lesson_started(lesson: Lesson, teacher: User, request=None) -> None:
         title = lesson.title or lesson.course.title
         send_event(
             sender=teacher, recipients=students, kind='lesson.started',
-            description=_("{name} darsga kirdi. «{title}» darsiga qo'shiling!").format(name=name, title=title),
+            description=lambda: _("{name} darsga kirdi. «{title}» darsiga qo'shiling!").format(name=name, title=title),
             data={'lesson_id': str(lesson.id), 'course_id': str(lesson.course_id), 'teacher_id': str(teacher.id)},
             link_type='lesson', link_id=str(lesson.id), request=request,
         )
@@ -463,7 +463,7 @@ def _notify_focus_parents(lesson: Lesson, student: User, parents: list, exit_cou
             name = _display_name(student)
             send_event(
                 sender=student, recipients=due, kind='focus.alert', link_type='lesson', link_id=str(lesson.pk),
-                description=f'{name} darsdan {exit_count} marta chiqib ketdi · {lesson.course.title}',
+                description=lambda: _('%(name)s darsdan %(count)s marta chiqib ketdi · %(course)s') % {'name': name, 'count': exit_count, 'course': lesson.course.title},
                 data={'student_id': str(student.pk), 'lesson_id': str(lesson.pk), 'course_id': str(lesson.course_id),
                       'course_title': lesson.course.title, 'name': name, 'exit_count': exit_count},
             )
@@ -1377,7 +1377,7 @@ def invite_to_lesson(*, teacher: User, lesson_id, student_id=None, request=None)
 
     send_event(
         sender=teacher, recipients=students, kind='lesson_invite', link_type='lesson', link_id=str(lesson.id), request=request,
-        description=f'«{lesson.title or lesson.course.title}» darsi boshlandi — hoziroq kiring.',
+        description=lambda: _('«%(title)s» darsi boshlandi — hoziroq kiring.') % {'title': lesson.title or lesson.course.title},
     )
     audit.record(
         action='lesson.invite', actor=teacher, target=lesson,

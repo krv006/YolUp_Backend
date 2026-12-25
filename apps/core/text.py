@@ -71,9 +71,9 @@ def minutes_left(delta) -> int:
 def time_left(delta) -> str:
     """Eslatma matni uchun haqiqatan qolgan vaqt: `24 soat`, `3 soat`, `2 soat 30 daqiqa`, `20 daqiqa`."""
     hours, minutes = divmod(minutes_left(delta), 60)
-    parts = [f'{hours} soat'] if hours else []
+    parts = [_('%(n)s soat') % {'n': hours}] if hours else []
     if minutes:
-        parts.append(f'{minutes} daqiqa')
+        parts.append(_('%(n)s daqiqa') % {'n': minutes})
     return ' '.join(parts)
 
 
