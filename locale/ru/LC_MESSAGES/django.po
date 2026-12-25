@@ -4080,3 +4080,15 @@ msgstr "«%(course)s»: добавлен новый тест — «%(title)s»."
 
 msgid "Muddat o'tib ketgan. Kelajakdagi vaqtni tanlang."
 msgstr "Срок уже прошёл. Выберите время в будущем."
+
+msgid "Ovozli xabar"
+msgstr "Голосовое сообщение"
+
+msgid "Rasm"
+msgstr "Фото"
+
+msgid "Video"
+msgstr "Видео"
+
+msgid "Fayl"
+msgstr "Файл"
