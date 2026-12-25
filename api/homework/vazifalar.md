@@ -16,6 +16,8 @@ Vazifa ro'yxati, yaratish, ko'rish, tahrirlash va o'chirish.
 
 Yaratish maydonlari: `course_id` (bo'sh bo'lsa vazifalar bankiga), `title, description, body, due_at, skill_key, lesson_id, extra_instructions, attachment, voice` (20 MB va 10 daqiqagacha), `voice_duration_ms, status (active \| draft), announce_in_chat, allow_late, ai_check, grading (five \| none), max_score, questions` (JSON, ko'pi bilan 100), `google_form_url`.
 
+`due_at` o'tgan bo'lsa `status=active` bilan yaratish, qoralamani e'lon qilish va `assign/` `400` qaytaradi (`details.due_at`), 1 daqiqagacha farq o'tadi (2026-12-25). Qoralama o'tgan muddat bilan saqlanadi.
+
 - `grading`: `five` (`max_score` = 5) yoki `none` (bahosiz). Eski `hundred` qiymati yuborilsa `five` sifatida saqlanadi.
 
 ## Javob maydonlari
