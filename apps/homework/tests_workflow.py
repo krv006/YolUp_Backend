@@ -124,12 +124,15 @@ class AnnounceAndLateTests(WorkflowBase):
         self.assertEqual(self.create(title='Standart')['announce_in_chat'], True)
 
     def test_allow_late_false_closes_submissions_after_the_deadline(self):
-        past = (timezone.now() - timedelta(hours=1)).isoformat()
-        strict = self.create(due_at=past, allow_late=False)
+        future = (timezone.now() + timedelta(hours=1)).isoformat()
+        past = timezone.now() - timedelta(hours=1)
+        strict = self.create(due_at=future, allow_late=False)
         self.assertFalse(strict['allow_late'])
+        Assignment.objects.filter(pk=strict['id']).update(due_at=past)
         closed = self.submit(self.student, strict['id'])
         self.assertEqual(closed.status_code, 400, closed.content)
-        lenient = self.create(title='Yumshoq', due_at=past, allow_late=True)
+        lenient = self.create(title='Yumshoq', due_at=future, allow_late=True)
+        Assignment.objects.filter(pk=lenient['id']).update(due_at=past)
         ok = self.submit(self.student, lenient['id'])
         self.assertEqual(ok.status_code, 201, ok.content)
         self.assertTrue(ok.json()['is_late'])

@@ -457,6 +457,15 @@ def _submission_dict(s: Submission, include_result: bool = True, is_teacher: boo
 MAX_TITLE = 200
 
 
+PAST_DUE_GRACE = timedelta(minutes=1)  # mijoz soati bilan farq
+
+
+def _check_publish_due(due_at) -> None:
+    """Muddati o'tgan vazifa e'lon qilinmaydi (qoralamada saqlash va e'londan keyin tahrirlash mumkin)."""
+    if due_at is not None and due_at < timezone.now() - PAST_DUE_GRACE:
+        raise ValidationError({'due_at': _("Muddat o'tib ketgan. Kelajakdagi vaqtni tanlang.")})
+
+
 def _parse_due(due_at, current=None):
     """datetime-local ('2026-08-05T14:30') yoki ISO satrni aware datetime'ga. `current` — vazifaning hozirgi muddati."""
     return check_ahead(parse_moment(due_at, 'due_at'), 'due_at', current=current)
@@ -518,6 +527,8 @@ def create_assignment(*, teacher: User, course_id, title: str, description: str 
     if voice is not None:
         voice, voice_ms, voice_mime = _clean_voice(voice, voice_duration_ms)
 
+    if status == Assignment.Status.ACTIVE:
+        _check_publish_due(_parse_due(due_at))
     assignment = Assignment.objects.create(
         course=course,
         author=teacher,
@@ -767,6 +778,7 @@ def update_assignment(
         if new_status != a.status:
             if new_status == Assignment.Status.DRAFT:
                 raise ValidationError({'status': _("E'lon qilingan vazifani qoralamaga qaytarib bo'lmaydi.")})
+            _check_publish_due(a.due_at)
             a.status = new_status
             fields.append('status')
             publish_now = True
@@ -1032,6 +1044,7 @@ def assign_from_bank(*, teacher: User, assignment_id, course_ids=None, student_i
     else:
         courses, plan = _plan_from_ids(teacher, course_ids, student_ids)
     due = _parse_due(due_at)
+    _check_publish_due(due)
     created = []
     for cid, only in plan.items():
         course = courses.get(cid) or _get_course(cid)

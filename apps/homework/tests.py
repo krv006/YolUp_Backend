@@ -54,6 +54,9 @@ def pdf_upload(name='vazifa.pdf'):
     return SimpleUploadedFile(name, b'%PDF-1.4 fake homework', content_type='application/pdf')
 
 
+from .models import Assignment
+
+
 class HomeworkTests(TestCase):
     def setUp(self):
         self.teacher = make('t1', User.Role.TEACHER)
@@ -439,8 +442,8 @@ class HomeworkTests(TestCase):
         self.assertEqual(r.status_code, 400)
 
     def test_late_submission_flagged(self):
-        r = self.create_assignment(due_at=(timezone.now() - timedelta(days=1)).isoformat())
-        a_id = r.data['id']
+        a_id = self.create_assignment().data['id']
+        Assignment.objects.filter(pk=a_id).update(due_at=timezone.now() - timedelta(days=1))
         sub = self.api(self.student).post(
             f'/api/v1/homework/assignments/{a_id}/submit/', {'file': pdf_upload()},
         )
