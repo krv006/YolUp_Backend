@@ -4079,3 +4079,6 @@ msgstr "The AI test for \"%(topic)s\" could not be created: %(error)s"
 #, python-format
 msgid "«%(course)s»: yangi test qo'shildi — «%(title)s»."
 msgstr "\"%(course)s\": a new test was added — \"%(title)s\"."
+
+msgid "Muddat o'tib ketgan. Kelajakdagi vaqtni tanlang."
+msgstr "The deadline has already passed. Choose a time in the future."

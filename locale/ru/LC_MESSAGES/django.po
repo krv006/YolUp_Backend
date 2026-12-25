@@ -4077,3 +4077,6 @@ msgstr "Не удалось создать AI-тест по теме «%(topic)s
 #, python-format
 msgid "«%(course)s»: yangi test qo'shildi — «%(title)s»."
 msgstr "«%(course)s»: добавлен новый тест — «%(title)s»."
+
+msgid "Muddat o'tib ketgan. Kelajakdagi vaqtni tanlang."
+msgstr "Срок уже прошёл. Выберите время в будущем."
