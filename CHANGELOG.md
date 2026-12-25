@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-26 | Chat push'idagi media yozuvi oluvchining tilida | main | [ochish](changelog/2026-12-26-chat-push-media-tili.md) |
 | 2026-12-25 | O'tgan muddat bilan vazifa e'lon qilinmaydi | main | [ochish](changelog/2026-12-25-otgan-muddat.md) |
 | 2026-12-25 | Bildirishnoma va push qabul qiluvchining tilida | main | [ochish](changelog/2026-12-25-bildirishnoma-tili.md) |
 | 2026-12-24 | Fayllar `Range` so'rovini bajaradi (ovozli izoh to'xtab qolmaydi) | main | [ochish](changelog/2026-12-24-fayl-range.md) |
