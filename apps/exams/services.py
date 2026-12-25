@@ -176,16 +176,16 @@ def _is_owner(exam: Exam, user: User) -> bool:
     return exam.created_by_id == user.id or exam.course.teacher_id == user.id
 
 
-def _notify_exam(exam: Exam, kind: str = 'exam_scheduled', text: str | None = None) -> None:
+def _notify_exam(exam: Exam, kind: str = 'exam_scheduled', text=None) -> None:
     """Guruh o'quvchilariga imtihon xabari. Xato imtihonning o'zini saqlashga xalaqit bermaydi."""
     from apps.notifications.services import send_event
 
     when = timezone.localtime(exam.starts_at).strftime('%d.%m.%Y %H:%M')
-    text = text or f"yangi imtihon — «{exam.title}», {when}."
+    text = text or (lambda: _('yangi imtihon — «%(title)s», %(when)s.') % {'title': exam.title, 'when': when})
     try:
         send_event(
             sender=exam.course.teacher, recipients=selectors.enrolled_students(exam), kind=kind,
-            description=f'«{exam.course.title}»: {text}',
+            description=lambda: f'«{exam.course.title}»: {text()}',
             # o'chirilgan imtihonga havola berilmaydi: bosilganda 404 chiqardi
             link_type='' if kind == 'exam_cancelled' else 'exam', link_id='' if kind == 'exam_cancelled' else str(exam.id),
         )
@@ -292,7 +292,8 @@ def update_exam(*, teacher: User, exam: Exam, title=None, starts_at=None, start_
     if moved:
         _exam_reminders(exam.id).update(sent_at=None)  # shaxsiy eslatma yangi vaqt bo'yicha qayta ishlaydi
         when = timezone.localtime(exam.starts_at).strftime('%d.%m.%Y %H:%M')
-        text = f'«{exam.title}» imtihoni boshlandi.' if start_now else f"«{exam.title}» imtihonining vaqti o'zgardi: {when}."
+        text = (lambda: _('«%(title)s» imtihoni boshlandi.') % {'title': exam.title}) if start_now else (
+            lambda: _("«%(title)s» imtihonining vaqti o'zgardi: %(when)s.") % {'title': exam.title, 'when': when})
         transaction.on_commit(lambda: _notify_exam(exam, 'exam_rescheduled', text))
     return exam
 
@@ -305,7 +306,7 @@ def delete_exam(*, teacher: User, exam: Exam) -> None:
         raise ValidationError({'detail': _("Boshlangan imtihonni o'chirib bo'lmaydi.")})
     _exam_reminders(exam.id).delete()
     when = timezone.localtime(exam.starts_at).strftime('%d.%m.%Y %H:%M')
-    transaction.on_commit(lambda: _notify_exam(exam, 'exam_cancelled', f'{when} dagi «{exam.title}» imtihoni bekor qilindi.'))
+    transaction.on_commit(lambda: _notify_exam(exam, 'exam_cancelled', lambda: _('%(when)s dagi «%(title)s» imtihoni bekor qilindi.') % {'when': when, 'title': exam.title}))
     audit.record(action='exam.delete', actor=teacher, target=exam, meta={'title': exam.title})
     exam.delete()
 

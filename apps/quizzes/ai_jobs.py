@@ -279,17 +279,16 @@ def _notify(job: AiQuizJob, *, ok: bool, published: bool = False, silent: bool =
     from apps.notifications.services import send_notification
 
     if ok and silent:
-        text = (f'«{job.topic}» uchun AI test tayyor, lekin Listening audiosi biriktirilmadi — qoralama sifatida saqlandi. '
-                "Audioni yuklab, keyin e'lon qiling.")
+        text = (lambda: _("«%(topic)s» uchun AI test tayyor, lekin Listening audiosi biriktirilmadi — qoralama sifatida saqlandi. Audioni yuklab, keyin e'lon qiling.") % {'topic': job.topic})
         link_type, link_id = 'quiz', str(job.quiz_id)
     elif ok and published:
-        text = f'«{job.topic}» uchun AI test tayyor va guruhga e\'lon qilindi — o\'quvchilar ko\'ra oladi.'
+        text = lambda: _("«%(topic)s» uchun AI test tayyor va guruhga e'lon qilindi — o'quvchilar ko'ra oladi.") % {'topic': job.topic}
         link_type, link_id = 'quiz', str(job.quiz_id)
     elif ok:
-        text = f'«{job.topic}» uchun AI test tayyor — qoralama sifatida saqlandi. Ko\'rib chiqing va e\'lon qiling.'
+        text = lambda: _("«%(topic)s» uchun AI test tayyor — qoralama sifatida saqlandi. Ko'rib chiqing va e'lon qiling.") % {'topic': job.topic}
         link_type, link_id = 'quiz', str(job.quiz_id)
     else:
-        text = f'«{job.topic}» uchun AI test yaratilmadi: {job.error}'
+        text = lambda: _('«%(topic)s» uchun AI test yaratilmadi: %(error)s') % {'topic': job.topic, 'error': job.error}
         link_type, link_id = '', ''
     try:
         send_notification(

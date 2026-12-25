@@ -38,7 +38,7 @@ def _notify_admins_of_pending_teacher(teacher: User, request=None) -> None:
     for admin_id in admin_ids:
         send_notification(
             sender=teacher,
-            description=_("Yangi o'qituvchi ro'yxatdan o'tdi: %(name)s (@%(username)s).") % {
+            description=lambda: _("Yangi o'qituvchi ro'yxatdan o'tdi: %(name)s (@%(username)s).") % {
                 'name': full_name, 'username': teacher.username,
             },
             target_type=Notification.Target.USER, user_id=admin_id,
@@ -923,7 +923,7 @@ def _notify_link_request(link: ParentChildLink, *, request=None) -> None:
     try:
         notification_services.send_event(
             sender=link.parent, recipients=[link.student], kind='link.request', link_type='link', link_id=str(link.pk),
-            description=f"{name} sizga bog'lanish so'rovini yubordi.",
+            description=lambda: _("%(name)s sizga bog'lanish so'rovini yubordi.") % {'name': name},
             data={'parent_id': str(link.parent_id), 'link_id': str(link.pk), 'name': name}, request=request,
         )
     except Exception:  # noqa: BLE001
@@ -965,7 +965,7 @@ def _notify_link_approved(link: ParentChildLink, *, request=None) -> None:
     try:
         notification_services.send_event(
             sender=link.student, recipients=[link.parent], kind='link.approved',
-            description=f"{name} bog'lanish so'rovingizni tasdiqladi.",
+            description=lambda: _("%(name)s bog'lanish so'rovingizni tasdiqladi.") % {'name': name},
             data={'student_id': str(link.student_id), 'parent_id': str(link.parent_id), 'name': name}, request=request,
         )
     except Exception:  # noqa: BLE001
@@ -986,8 +986,8 @@ def _notify_link_revoked(link: ParentChildLink, *, by: User, previous: str, requ
         notification_services.send_event(
             sender=by, recipients=[other], kind='link.revoked',
             description=(
-                f"{_display_name(who)} bog'lanishni uzdi." if previous == ParentChildLink.Status.APPROVED
-                else f"{_display_name(who)} bog'lanish so'rovini rad etdi."
+                lambda: (_("%(name)s bog'lanishni uzdi.") if previous == ParentChildLink.Status.APPROVED
+                         else _("%(name)s bog'lanish so'rovini rad etdi.")) % {'name': _display_name(who)}
             ),
             data={'student_id': str(link.student_id), 'parent_id': str(link.parent_id), 'name': _display_name(who),
                   'previous_status': previous},
@@ -1037,7 +1037,7 @@ def remind_link(*, parent: User, link_id, request=None) -> ParentChildLink:
     try:
         notification_services.send_event(
             sender=parent, recipients=[link.student], kind='link.remind', link_type='link', link_id=str(link.pk),
-            description=f"{_display_name(parent)} bog'lanish so'rovini tasdiqlashingizni kutmoqda.",
+            description=lambda: _("%(name)s bog'lanish so'rovini tasdiqlashingizni kutmoqda.") % {'name': _display_name(parent)},
             data={'parent_id': str(parent.pk), 'link_id': str(link.pk), 'name': _display_name(parent)}, request=request,
         )
     except Exception:  # noqa: BLE001
@@ -1140,7 +1140,7 @@ def set_consent(*, parent: User, student: User, kind: str, granted: bool, reques
 
 
 CONSENT_LABELS = {
-    Consent.Kind.RECORDING: 'dars yozib olish', Consent.Kind.CAMERA: 'kamera', Consent.Kind.ANALYTICS: 'faollik tahlili',
+    Consent.Kind.RECORDING: _('dars yozib olish'), Consent.Kind.CAMERA: _('kamera'), Consent.Kind.ANALYTICS: _('faollik tahlili'),
 }
 
 
@@ -1155,11 +1155,11 @@ def _notify_teachers_consent_changed(*, parent: User, student: User, kind: str, 
     teachers = list(User.objects.filter(pk__in=teacher_ids))
     if not teachers:
         return
-    state = 'ruxsat berildi' if granted else "o'chirildi"
+    state = (_('ruxsat berildi') if granted else _("o'chirildi"))
     try:
         notification_services.send_event(
             sender=parent, recipients=teachers, kind='consent.changed',
-            description=f"{_display_name(student)}: {CONSENT_LABELS.get(kind, kind)} uchun rozilik {state}.",
+            description=lambda: _('%(name)s: %(what)s uchun rozilik %(state)s.') % {'name': _display_name(student), 'what': CONSENT_LABELS.get(kind, kind), 'state': state},
             data={'student_id': str(student.pk), 'kind': kind, 'granted': granted, 'name': _display_name(student)},
             request=request,
         )
@@ -1243,7 +1243,8 @@ def _notify_parents_new_device(student: User, *, user_agent: str, ip, request=No
     try:
         notification_services.send_event(
             sender=student, recipients=parents, kind='security.new_device', link_type='login', link_id='',
-            description=f"{_display_name(student)} yangi qurilmadan kirdi: {device}" + (f' · {ip}' if ip else '') + '. Bu siz kuzatayotgan o\'quvchimi?',
+            description=lambda: (_('%(name)s yangi qurilmadan kirdi: %(device)s') % {'name': _display_name(student), 'device': device}
+                         + (f' · {ip}' if ip else '') + '. ' + _("Bu siz kuzatayotgan o'quvchimi?")),
             data={'student_id': str(student.pk), 'device': device, 'ip': str(ip or ''), 'at': timezone.now().isoformat(),
                   'name': _display_name(student)},
             request=request,
@@ -1450,7 +1451,7 @@ def _notify_child_sessions_ended(parent: User, student: User, *, count: int, req
     try:
         notification_services.send_event(
             sender=parent, recipients=[student], kind='security.session_ended',
-            description=f"{_display_name(parent)} qurilmalaringizdagi {count} ta seansni tugatdi.",
+            description=lambda: _('%(name)s qurilmalaringizdagi %(count)s ta seansni tugatdi.') % {'name': _display_name(parent), 'count': count},
             data={'parent_id': str(parent.pk), 'count': count}, request=request,
         )
     except Exception:  # noqa: BLE001
@@ -1533,7 +1534,7 @@ def upload_certificate(*, teacher: User, file, title: str = '', issuer: str = ''
     for admin in User.objects.filter(role=User.Role.ADMIN, is_active=True):
         try:
             send_notification(
-                sender=teacher, description=_("Yangi sertifikat tekshiruvni kutmoqda: %(name)s") % {
+                sender=teacher, description=lambda: _("Yangi sertifikat tekshiruvni kutmoqda: %(name)s") % {
                     'name': teacher.get_full_name() or teacher.username},
                 target_type=Notification.Target.USER, user_id=admin.id, kind='certificate_pending',
                 link_type='certificate', link_id=str(certificate.id),
@@ -1569,7 +1570,7 @@ def review_certificate(*, admin: User, certificate_id, verify: bool, reason: str
     from apps.notifications.models import Notification
     from apps.notifications.services import send_notification
 
-    text = (_('Sertifikatingiz tasdiqlandi: %(title)s') if verify else _('Sertifikatingiz rad etildi: %(title)s. Sabab: %(reason)s')) % {
+    text = lambda: (_('Sertifikatingiz tasdiqlandi: %(title)s') if verify else _('Sertifikatingiz rad etildi: %(title)s. Sabab: %(reason)s')) % {
         'title': certificate.title or certificate.file.name.split('/')[-1], 'reason': reason}
     transaction.on_commit(lambda: send_notification(
         sender=admin, description=text, target_type=Notification.Target.USER, user_id=certificate.teacher_id,

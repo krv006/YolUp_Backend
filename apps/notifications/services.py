@@ -7,7 +7,7 @@ import threading
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -65,6 +65,28 @@ def _display_name(user: User) -> str:
     return (user.get_full_name() or '').strip() or user.username
 
 
+def language_of(user: User) -> str:
+    return user.preferred_language or settings.LANGUAGE_CODE
+
+
+def text_for(notification: Notification, lang: str) -> str:
+    """Xabar matni shu tilda; tarjimasi saqlanmagan bo'lsa (qo'lda yozilgan matn) asl ko'rinishida."""
+    return ((notification.data or {}).get('i18n') or {}).get(lang) or notification.description
+
+
+def _by_language(users) -> dict:
+    groups = {}
+    for user in users:
+        groups.setdefault(language_of(user), []).append(user)
+    return groups
+
+
+def _render(description, lang: str) -> str:
+    """`description` matn, `gettext_lazy` yoki funksiya: tizim xabari har tilda qaytadan yasaladi."""
+    with translation.override(lang):
+        return sanitize_html(str(description() if callable(description) else description))
+
+
 def announce_title(notification: Notification) -> str:
     """O'qituvchi o'zi yozgan xabar uchun sarlavha: "O'qituvchi ismi · Guruh nomi" (guruhsiz bo'lsa faqat ism). Tizim xabarlari
     (`kind` bor) va ma'lumotsiz xabarlar uchun bo'sh qaytadi — odatiy sarlavha ishlatiladi."""
@@ -97,13 +119,13 @@ BROADCAST_INLINE_LIMIT = 50  # shundan ko'p oluvchiga WS tarqatish fonda
 
 @transaction.atomic
 def send_notification(
-    *, sender: User, description: str, target_type: str, user_id=None, request=None,
+    *, sender: User, description, target_type: str, user_id=None, request=None,
     link_type: str = '', link_id: str = '', kind: str = '', user_ids=None, data=None,
     course_id=None, include_parents: bool = False,
 ) -> Notification:
     if target_type not in Notification.Target.values:
         raise ValidationError({'target_type': _("'user', 'users', 'parents_of', 'course' yoki 'all' bo'lishi kerak.")})
-    clean = sanitize_html(description)
+    clean = _render(description, settings.LANGUAGE_CODE)
     if not clean:
         raise ValidationError({'description': _("Xabar matni bo'sh bo'lishi mumkin emas.")})
 
@@ -123,6 +145,11 @@ def send_notification(
         recipients = [u for u in recipients if kind not in (u.muted_kinds or [])]
 
     data = dict(data or {})
+    data.pop('i18n', None)
+    if not isinstance(description, str):  # tizim matni: har qabul qiluvchi o'z tilida o'qiydi
+        translated = {lang: _render(description, lang) for lang in _by_language(recipients) if lang != settings.LANGUAGE_CODE}
+        if translated:
+            data['i18n'] = translated
     if not kind and sender.role == User.Role.TEACHER:
         # O'qituvchi yozgan xabar: kim va qaysi guruhdan ekani ko'rinsin (push va ro'yxat sarlavhasi)
         data.setdefault('teacher_name', _display_name(sender))
@@ -159,7 +186,7 @@ def send_notification(
 
 
 def send_event(
-    *, sender: User, recipients, description: str, kind: str, data=None, link_type: str = '', link_id: str = '', request=None,
+    *, sender: User, recipients, description, kind: str, data=None, link_type: str = '', link_id: str = '', request=None,
 ):
     """Tizim hodisasi (davomat, xavfsizlik, bog'lanish, rozilik) — berilgan foydalanuvchilarga. Turini o'chirib qo'ygan
     foydalanuvchilarga yuborilmaydi; hech kim qolmasa xabar yaratilmaydi (`None`). Xato asosiy amalni to'xtatmasin deb
@@ -251,21 +278,25 @@ def send_email_notification(notification: Notification, recipients: list[User]) 
     if not mailer.configured():
         return
     # Tasdiqlanmagan manzil begona odamniki bo'lishi mumkin (`email_exempt` — tekshiruvdan ozod qilingan eski hisob)
-    emails = [u.email for u in recipients if u.notify_email and u.email and (u.email_verified or u.email_exempt)]
+    eligible = [u for u in recipients if u.notify_email and u.email and (u.email_verified or u.email_exempt)]
+    emails = [u.email for u in eligible]
     if len(emails) > MAX_EMAILS:
         logger.warning('notification %s: email faqat %d tadan %d tasiga yuboriladi', notification.pk, len(emails), MAX_EMAILS)
-        emails = emails[:MAX_EMAILS]
-    if emails:
-        background.run(_send_emails, emails, strip_html(notification.description))
+        eligible = eligible[:MAX_EMAILS]
+    for lang, users in _by_language(eligible).items():
+        with translation.override(lang):
+            subject = str(_('YolUp: yangi bildirishnoma'))
+            footer = str(_("Bu xatlarni profil sozlamalarida o'chirib qo'yishingiz mumkin."))
+        background.run(_send_emails, [u.email for u in users], strip_html(text_for(notification, lang)), subject, footer)
 
 
-def _send_emails(emails: list, text: str) -> None:
+def _send_emails(emails: list, text: str, subject: str, footer: str) -> None:
     from apps.core import mailer
 
-    body = f'{text}\n\n— YolUp\nBu xatlarni profil sozlamalarida o\'chirib qo\'yishingiz mumkin.'
+    body = f'{text}\n\n— YolUp\n{footer}'
     for address in emails:
         try:
-            mailer.send_email(address, 'YolUp: yangi bildirishnoma', body)
+            mailer.send_email(address, subject, body)
         except Exception:  # noqa: BLE001 — bitta manzil xatosi qolganlarga xalaqit bermasin
             logger.warning('Bildirishnoma xati yuborilmadi: %s', address)
 
@@ -323,19 +354,23 @@ def send_web_push(notification: Notification, recipients: list[User], title: str
     ta'sir qilmaydi; eskirgan obuna avtomatik o'chiriladi."""
     from pywebpush import WebPushException, webpush
 
-    title = title or push_title(notification)
     user_ids = [u.id for u in recipients]
     subs = PushSubscription.objects.filter(user_id__in=user_ids)
     if not subs:
         return
     session = NoRedirectSession()
-    payload = json.dumps({
-        'title': title,
-        'body': strip_html(notification.description)[:200],  # OS bannerida HTML teglar ko'rinmasin (mobil push bilan bir xil)
-        'kind': notification.kind,
-        'link_type': notification.link_type,
-        'link_id': notification.link_id,
-    })
+    languages = {u.id: language_of(u) for u in recipients}
+    payloads = {}
+    for lang in set(languages.values()):
+        with translation.override(lang):
+            payloads[lang] = json.dumps({
+                'title': title or push_title(notification),
+                # OS bannerida HTML teglar ko'rinmasin (mobil push bilan bir xil)
+                'body': strip_html(text_for(notification, lang))[:200],
+                'kind': notification.kind,
+                'link_type': notification.link_type,
+                'link_id': notification.link_id,
+            })
     for sub in subs:
         if not is_public_endpoint(sub.endpoint, resolve=True):
             logger.warning('web push: ochiq bo\'lmagan manzil o\'tkazib yuborildi (user %s)', sub.user_id)
@@ -348,7 +383,7 @@ def send_web_push(notification: Notification, recipients: list[User], title: str
                     'endpoint': sub.endpoint,
                     'keys': {'p256dh': sub.p256dh, 'auth': sub.auth},
                 },
-                data=payload,
+                data=payloads[languages[sub.user_id]],
                 vapid_private_key=_vapid_key(),
                 vapid_claims={'sub': settings.VAPID_CLAIM_EMAIL},
                 timeout=WEBPUSH_TIMEOUT,  # busiz javob bermagan push serveri fon oqimini cheksiz band qiladi
@@ -442,7 +477,6 @@ def _init_firebase_messaging():
 def send_mobile_push(notification: Notification, recipients: list[User], title: str = '', tag: str = '') -> None:
     """`send_web_push` bilan bir xil naqsh (best-effort, eskirgan qurilma
     o'chiriladi), faqat FCM orqali mobil qurilmalarga. `tag` bir xil bo'lsa telefon eskisini yangisi bilan almashtiradi."""
-    title = title or push_title(notification)
     user_ids = [u.id for u in recipients]
     devices = list(PushDevice.objects.filter(user_id__in=user_ids))
     if not devices:
@@ -453,11 +487,16 @@ def send_mobile_push(notification: Notification, recipients: list[User], title: 
 
     from firebase_admin.exceptions import FirebaseError
 
-    body = strip_html(notification.description)[:200]
+    languages = {u.id: language_of(u) for u in recipients}
+    texts = {}
+    for lang in set(languages.values()):
+        with translation.override(lang):
+            texts[lang] = (title or push_title(notification), strip_html(text_for(notification, lang))[:200])
     for device in devices:
+        device_title, body = texts[languages[device.user_id]]
         message = messaging.Message(
             token=device.token,
-            notification=messaging.Notification(title=title, body=body),
+            notification=messaging.Notification(title=device_title, body=body),
             data={
                 'notification_id': str(notification.id),
                 'link_type': notification.link_type or '',

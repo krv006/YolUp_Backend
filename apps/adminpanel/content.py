@@ -175,7 +175,7 @@ def send_payment_reminder(*, admin: User, teacher_id) -> None:
     sub = services.ensure_subscription(teacher)
     until = f' ({day(sub.paid_until)})' if sub.paid_until else ''
     send_notification(
-        sender=admin, description=f"Obuna to'lovini eslatamiz: {sub.plan.name} tarifi{until}. Savol bo'lsa support bilan bog'laning.",
+        sender=admin, description=lambda: _("Obuna to'lovini eslatamiz: %(plan)s tarifi%(until)s. Savol bo'lsa support bilan bog'laning.") % {'plan': sub.plan.name, 'until': until},
         target_type=Notification.Target.USER, user_id=teacher.pk, kind='payment_reminder',
     )
 

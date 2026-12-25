@@ -248,7 +248,7 @@ def _notify_mentions(message: Message, users: list) -> None:
         try:
             send_notification(
                 sender=sender, target_type=Notification.Target.USER, user_id=user.id, kind='mention',
-                description=f'{name} sizni «{message.room.title_for(user)}» chatida eslatdi: {snippet}',
+                description=lambda: _('%(name)s sizni «%(chat)s» chatida eslatdi: %(snippet)s') % {'name': name, 'chat': message.room.title_for(user), 'snippet': snippet},
                 link_type='chat_room', link_id=str(message.room_id),
             )
         except Exception:
@@ -884,7 +884,7 @@ def _notify_direct(room: ChatRoom, reason: str, actor: User, request=None) -> No
     try:
         send_event(
             sender=actor, recipients=[recipient], kind=kind,
-            description=str(text).format(name=actor.get_full_name() or actor.username),
+            description=lambda: str(text).format(name=actor.get_full_name() or actor.username),
             link_type='chat_room', link_id=str(room.id), request=request,
             data={'room_id': str(room.id), 'reason': reason, 'user_id': str(actor.id)},
         )

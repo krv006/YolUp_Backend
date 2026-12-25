@@ -3642,3 +3642,438 @@ msgstr "Порядок выступления может менять тольк
 
 msgid "Qiymat `open` yoki `raise_hand` bo'lishi kerak."
 msgstr "Значение должно быть `open` или `raise_hand`."
+
+msgid "dars yozib olish"
+msgstr "запись уроков"
+
+msgid "kamera"
+msgstr "камера"
+
+msgid "faollik tahlili"
+msgstr "анализ активности"
+
+msgid "ruxsat berildi"
+msgstr "разрешено"
+
+msgid "o'chirildi"
+msgstr "отключено"
+
+#, python-format
+msgid "%(name)s sizga bog'lanish so'rovini yubordi."
+msgstr "%(name)s отправил(а) вам запрос на привязку."
+
+#, python-format
+msgid "%(name)s bog'lanish so'rovingizni tasdiqladi."
+msgstr "%(name)s подтвердил(а) ваш запрос на привязку."
+
+#, python-format
+msgid "%(name)s bog'lanish so'rovini tasdiqlashingizni kutmoqda."
+msgstr "%(name)s ждёт, когда вы подтвердите запрос на привязку."
+
+#, python-format
+msgid "%(name)s: %(what)s uchun rozilik %(state)s."
+msgstr "%(name)s: согласие на «%(what)s» — %(state)s."
+
+msgid "Bu siz kuzatayotgan o'quvchimi?"
+msgstr "Это учащийся, за которым вы наблюдаете?"
+
+#, python-format
+msgid "%(name)s qurilmalaringizdagi %(count)s ta seansni tugatdi."
+msgstr "%(name)s завершил(а) сеансы на ваших устройствах: %(count)s."
+
+#, python-format
+msgid "%(name)s bog'lanishni uzdi."
+msgstr "%(name)s разорвал(а) привязку."
+
+#, python-format
+msgid "%(name)s bog'lanish so'rovini rad etdi."
+msgstr "%(name)s отклонил(а) запрос на привязку."
+
+#, python-format
+msgid "%(name)s yangi qurilmadan kirdi: %(device)s"
+msgstr "%(name)s вошёл(ла) с нового устройства: %(device)s"
+
+#, python-format
+msgid "Obuna to'lovini eslatamiz: %(plan)s tarifi%(until)s. Savol bo'lsa support bilan bog'laning."
+msgstr "Напоминаем об оплате подписки: тариф %(plan)s%(until)s. Если есть вопросы, напишите в поддержку."
+
+#, python-format
+msgid "%(name)s sizni «%(chat)s» chatida eslatdi: %(snippet)s"
+msgstr "%(name)s упомянул(а) вас в чате «%(chat)s»: %(snippet)s"
+
+#, python-format
+msgid "%(n)s soat"
+msgstr "%(n)s ч"
+
+#, python-format
+msgid "%(n)s daqiqa"
+msgstr "%(n)s мин"
+
+#, python-format
+msgid "yangi imtihon — «%(title)s», %(when)s."
+msgstr "новый экзамен — «%(title)s», %(when)s."
+
+#, python-format
+msgid "«%(title)s» imtihoni boshlandi."
+msgstr "Экзамен «%(title)s» начался."
+
+#, python-format
+msgid "«%(title)s» imtihonining vaqti o'zgardi: %(when)s."
+msgstr "Время экзамена «%(title)s» изменилось: %(when)s."
+
+#, python-format
+msgid "%(when)s dagi «%(title)s» imtihoni bekor qilindi."
+msgstr "Экзамен «%(title)s», назначенный на %(when)s, отменён."
+
+msgid "yangilandi"
+msgstr "обновлён"
+
+msgid "tayyor"
+msgstr "готов"
+
+#, python-format
+msgid "«%(course)s»: yangi uy vazifasi — «%(title)s»."
+msgstr "«%(course)s»: новое домашнее задание — «%(title)s»."
+
+#, python-format
+msgid "«%(course)s»: «%(title)s» vazifasini hali topshirmadingiz."
+msgstr "«%(course)s»: вы ещё не сдали задание «%(title)s»."
+
+#, python-format
+msgid "«%(course)s»: «%(title)s» topshirish muddatining yarmi o'tdi."
+msgstr "«%(course)s»: прошла половина срока сдачи задания «%(title)s»."
+
+#, python-format
+msgid "«%(course)s»: «%(title)s» topshirish muddatiga %(left)s qoldi!"
+msgstr "«%(course)s»: до срока сдачи задания «%(title)s» осталось %(left)s!"
+
+#, python-format
+msgid "Muddat: %(when)s."
+msgstr "Срок: %(when)s."
+
+#, python-format
+msgid "%(name)s sizga \"%(title)s\" vazifasini eslatdi.%(due)s"
+msgstr "%(name)s напоминает вам о задании «%(title)s».%(due)s"
+
+#, python-format
+msgid "Izoh: %(comment)s"
+msgstr "Комментарий: %(comment)s"
+
+#, python-format
+msgid "«%(course)s»: %(name)s vazifani topshirdi — «%(title)s». Baholashingiz kerak."
+msgstr "«%(course)s»: %(name)s сдал(а) работу — «%(title)s». Нужно оценить."
+
+#, python-format
+msgid "«%(course)s»: %(name)s «%(title)s» vazifasini topshirdi."
+msgstr "«%(course)s»: %(name)s сдал(а) задание «%(title)s»."
+
+#, python-format
+msgid "«%(course)s»: «%(title)s» vazifasi natijasi %(verb)s."
+msgstr "«%(course)s»: результат по заданию «%(title)s» %(verb)s."
+
+#, python-format
+msgid "«%(course)s»: «%(title)s» vazifasini qayta topshirishingiz so'raldi.%(note)s"
+msgstr "«%(course)s»: вас попросили повторно сдать задание «%(title)s».%(note)s"
+
+#, python-format
+msgid "%(name)s: «%(title)s» topshirish muddatiga %(left)s qoldi."
+msgstr "%(name)s: до срока сдачи «%(title)s» осталось %(left)s."
+
+#, python-format
+msgid "%(name)s: «%(title)s» vazifasi natijasi %(verb)s."
+msgstr "%(name)s: результат по заданию «%(title)s» %(verb)s."
+
+#, python-format
+msgid "Dars tugadi: %(course)s%(topic)s · %(start)s–%(end)s · %(count)s ta o'quvchi qatnashdi"
+msgstr "Урок завершён: %(course)s%(topic)s · %(start)s–%(end)s · участвовало учащихся: %(count)s"
+
+msgid "qo'shildi"
+msgstr "присоединился(лась)"
+
+msgid "qo'shilish so'rovini yubordi"
+msgstr "отправил(а) запрос на вступление"
+
+#, python-format
+msgid "«%(title)s» darsi tugashiga %(minutes)s daqiqa qoldi. Davom ettirasizmi?"
+msgstr "До конца урока «%(title)s» осталось %(minutes)s мин. Продлить?"
+
+#, python-format
+msgid "«%(title)s» darsining rejadagi vaqti tugadi. Davom ettirasizmi?"
+msgstr "Запланированное время урока «%(title)s» вышло. Продлить?"
+
+#, python-format
+msgid "%(name)s «%(course)s» guruhiga havola orqali %(verb)s."
+msgstr "%(name)s %(verb)s: группа «%(course)s», по ссылке."
+
+#, python-format
+msgid "%(name)s darsga %(minutes)s daqiqa kechikdi · %(course)s · %(clock)s da qo'shildi"
+msgstr "%(name)s опоздал(а) на урок на %(minutes)s мин · %(course)s · присоединился(лась) %(clock)s"
+
+#, python-format
+msgid "%(name)s darsga kirdi · %(course)s · %(clock)s da qo'shildi"
+msgstr "%(name)s вошёл(ла) на урок · %(course)s · %(clock)s"
+
+#, python-format
+msgid "%(name)s darsga kelmadi · %(course)s"
+msgstr "%(name)s не пришёл(ла) на урок · %(course)s"
+
+#, python-format
+msgid "«%(title)s» %(minutes)s daqiqadan keyin boshlanadi (%(when)s)."
+msgstr "«%(title)s» начнётся через %(minutes)s мин (%(when)s)."
+
+#, python-format
+msgid "«%(title)s» darsi %(minutes)s daqiqadan keyin boshlanadi (%(when)s)."
+msgstr "Урок «%(title)s» начнётся через %(minutes)s мин (%(when)s)."
+
+#, python-format
+msgid "«%(title)s» darsi boshlandi — hoziroq kiring."
+msgstr "Урок «%(title)s» начался — заходите."
+
+#, python-format
+msgid "%(name)s darsdan %(count)s marta chiqib ketdi · %(course)s"
+msgstr "%(name)s выходил(а) из урока: %(count)s раз · %(course)s"
+
+msgid "Yangi vazifa"
+msgstr "Новое задание"
+
+msgid "Vazifa natijasi"
+msgstr "Результат задания"
+
+msgid "Dars eslatmasi"
+msgstr "Напоминание об уроке"
+
+msgid "Qo'shilish so'rovi"
+msgstr "Запрос на вступление"
+
+msgid "Sizni eslatishdi"
+msgstr "Вас упомянули"
+
+msgid "To'lov"
+msgstr "Оплата"
+
+msgid "E'lon"
+msgstr "Объявление"
+
+msgid "Tekshiruv kutmoqda"
+msgstr "Ждёт проверки"
+
+msgid "Yangi test"
+msgstr "Новый тест"
+
+msgid "Bog'lanish tasdiqlandi"
+msgstr "Привязка подтверждена"
+
+msgid "Guruhdan chiqarildingiz"
+msgstr "Вас удалили из группы"
+
+msgid "Guruh yopildi"
+msgstr "Группа закрыта"
+
+msgid "Vazifa topshirildi"
+msgstr "Задание сдано"
+
+msgid "Yangi dars"
+msgstr "Новый урок"
+
+msgid "Yangi baho"
+msgstr "Новая оценка"
+
+msgid "Qayta topshirish"
+msgstr "Повторная сдача"
+
+msgid "Vazifa eslatmasi"
+msgstr "Напоминание о задании"
+
+msgid "AI test tayyor"
+msgstr "AI-тест готов"
+
+msgid "AI test yaratilmadi"
+msgstr "AI-тест не создан"
+
+msgid "Dars bekor qilindi"
+msgstr "Урок отменён"
+
+msgid "Dars tugadi"
+msgstr "Урок завершён"
+
+msgid "Darsga taklif"
+msgstr "Приглашение на урок"
+
+msgid "Imtihon belgilandi"
+msgstr "Назначен экзамен"
+
+msgid "Imtihon vaqti o'zgardi"
+msgstr "Время экзамена изменено"
+
+msgid "Imtihon bekor qilindi"
+msgstr "Экзамен отменён"
+
+msgid "Hisob tasdiqlandi"
+msgstr "Аккаунт подтверждён"
+
+msgid "Tasdiq kutilmoqda"
+msgstr "Ожидается подтверждение"
+
+msgid "Yangi xabar"
+msgstr "Новое сообщение"
+
+msgid "Sertifikat tasdiqlandi"
+msgstr "Сертификат подтверждён"
+
+msgid "Sertifikat rad etildi"
+msgstr "Сертификат отклонён"
+
+msgid "Sertifikat tekshiruvi"
+msgstr "Проверка сертификата"
+
+msgid "Dars yozuvi tayyor"
+msgstr "Запись урока готова"
+
+msgid "Disk to'lmoqda"
+msgstr "Диск заполняется"
+
+msgid "CPU sekinlashishi"
+msgstr "Замедление CPU"
+
+msgid "Yozuv birlashtirilmadi"
+msgstr "Запись не объединена"
+
+msgid "Yangi qurilmadan kirish"
+msgstr "Вход с нового устройства"
+
+msgid "Darsga kirdi"
+msgstr "Вошёл на урок"
+
+msgid "Darsga kechikdi"
+msgstr "Опоздание на урок"
+
+msgid "Darsga kelmadi"
+msgstr "Пропуск урока"
+
+msgid "Darsdan chiqib ketdi"
+msgstr "Выход из урока"
+
+msgid "Bog'lanish uzildi"
+msgstr "Привязка разорвана"
+
+msgid "Rozilik o'zgardi"
+msgstr "Согласие изменено"
+
+msgid "Seans tugatildi"
+msgstr "Сеанс завершён"
+
+msgid "Vazifa muddati yaqin"
+msgstr "Скоро срок задания"
+
+msgid "Bog'lanish so'rovi"
+msgstr "Запрос на привязку"
+
+msgid "Bog'lanish eslatmasi"
+msgstr "Напоминание о привязке"
+
+msgid "Guruhga qabul"
+msgstr "Приём в группу"
+
+msgid "Qo'shilish so'rovi rad etildi"
+msgstr "Запрос на вступление отклонён"
+
+msgid "Guruhga taklif"
+msgstr "Приглашение в группу"
+
+msgid "Taklif qabul qilindi"
+msgstr "Приглашение принято"
+
+msgid "Taklif rad etildi"
+msgstr "Приглашение отклонено"
+
+msgid "Klubga qo'shildingiz"
+msgstr "Вас добавили в клуб"
+
+msgid "Dars boshlandi"
+msgstr "Урок начался"
+
+msgid "Dars vaqti o'zgardi"
+msgstr "Время урока изменено"
+
+msgid "Dars tugayapti"
+msgstr "Урок заканчивается"
+
+msgid "Bugungi dars"
+msgstr "Сегодняшний урок"
+
+msgid "Imtihon eslatmasi"
+msgstr "Напоминание об экзамене"
+
+msgid "To'lov eslatmasi"
+msgstr "Напоминание об оплате"
+
+msgid "Test natijasi"
+msgstr "Результат теста"
+
+msgid "Yozish so'rovi"
+msgstr "Запрос на переписку"
+
+msgid "Yangi suhbat"
+msgstr "Новый чат"
+
+msgid "Yozish so'rovi qabul qilindi"
+msgstr "Запрос на переписку принят"
+
+msgid "Shikoyat"
+msgstr "Жалоба"
+
+msgid "Yangi murojaat"
+msgstr "Новое обращение"
+
+msgid "Murojaatga javob"
+msgstr "Ответ на обращение"
+
+msgid "Sinov xabari"
+msgstr "Тестовое сообщение"
+
+msgid "Tizim xabari"
+msgstr "Системное сообщение"
+
+msgid "Ovozli suhbat boshlandi"
+msgstr "Голосовой чат начался"
+
+msgid "Ovozli suhbat belgilandi"
+msgstr "Голосовой чат запланирован"
+
+msgid "Ovozli suhbatga taklif"
+msgstr "Приглашение в голосовой чат"
+
+msgid "Kirish so'rovi"
+msgstr "Запрос на вход"
+
+msgid "Kirish so'rovi qabul qilindi"
+msgstr "Запрос на вход принят"
+
+msgid "Kirish so'rovi rad etildi"
+msgstr "Запрос на вход отклонён"
+
+msgid "YolUp: yangi bildirishnoma"
+msgstr "YolUp: новое уведомление"
+
+msgid "Bu xatlarni profil sozlamalarida o'chirib qo'yishingiz mumkin."
+msgstr "Эти письма можно отключить в настройках профиля."
+
+#, python-format
+msgid "«%(topic)s» uchun AI test tayyor, lekin Listening audiosi biriktirilmadi — qoralama sifatida saqlandi. Audioni yuklab, keyin e'lon qiling."
+msgstr "AI-тест по теме «%(topic)s» готов, но аудио для Listening не прикреплено — сохранён как черновик. Загрузите аудио и опубликуйте."
+
+#, python-format
+msgid "«%(topic)s» uchun AI test tayyor va guruhga e'lon qilindi — o'quvchilar ko'ra oladi."
+msgstr "AI-тест по теме «%(topic)s» готов и опубликован в группе — учащиеся его видят."
+
+#, python-format
+msgid "«%(topic)s» uchun AI test tayyor — qoralama sifatida saqlandi. Ko'rib chiqing va e'lon qiling."
+msgstr "AI-тест по теме «%(topic)s» готов — сохранён как черновик. Проверьте и опубликуйте."
+
+#, python-format
+msgid "«%(topic)s» uchun AI test yaratilmadi: %(error)s"
+msgstr "Не удалось создать AI-тест по теме «%(topic)s»: %(error)s"
+
+#, python-format
+msgid "«%(course)s»: yangi test qo'shildi — «%(title)s»."
+msgstr "«%(course)s»: добавлен новый тест — «%(title)s»."

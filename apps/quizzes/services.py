@@ -99,7 +99,7 @@ def _notify_students(quiz: Quiz, students) -> None:
     try:
         send_event(
             sender=quiz.course.teacher, recipients=students, kind='new_quiz', link_type='quiz', link_id=str(quiz.id),
-            description=f'«{quiz.course.title}»: yangi test qo\'shildi — «{quiz.title or quiz.topic}».',
+            description=lambda: _("«%(course)s»: yangi test qo'shildi — «%(title)s».") % {'course': quiz.course.title, 'title': quiz.title or quiz.topic},
         )
     except Exception:  # noqa: BLE001 — xabar testning saqlanishini to'xtatmasin
         logger.exception('new_quiz bildirishnomasi yuborilmadi: %s', quiz.pk)
@@ -950,7 +950,7 @@ def share_results(*, teacher, quiz, to: str = 'group_chat', parents: bool = Fals
         ).distinct())
         send_event(
             sender=teacher, recipients=recipients, kind='quiz_result', link_type='quiz', link_id=str(quiz.id),
-            description=_("«%(title)s» test natijalari e'lon qilindi.") % {'title': name},
+            description=lambda: _("«%(title)s» test natijalari e'lon qilindi.") % {'title': name},
         )
         notified = len(recipients)
     return {'ok': True, 'message_id': str(message.id), 'students': len(rows), 'parents_notified': notified}
