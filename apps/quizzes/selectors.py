@@ -26,7 +26,7 @@ def quizzes_for(user: User) -> QuerySet[Quiz]:
     qs = Quiz.objects.select_related('course', 'lesson')
     if user.role == User.Role.TEACHER:
         # Guruhdagi testlar + o'zi yozgan guruhsiz (fan bo'yicha) testlar.
-        return qs.filter(Q(course__teacher=user) | Q(author=user))
+        return qs.filter(Q(course__teacher=user) | Q(author=user)).exclude(course__is_deleted=True)
     # O'quvchi/ota-ona hali "ochilish kuni" kelmagan testni ko'rmaydi —
     # o'qituvchi esa tayyorlash uchun har doim ko'radi (yuqorida qaytdi).
     # Qoralama (`draft`) ham faqat o'qituvchiga ko'rinadi.

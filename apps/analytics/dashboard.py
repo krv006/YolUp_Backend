@@ -25,7 +25,7 @@ def teacher_overview(teacher: User) -> dict:
         course__teacher=teacher, starts_at__gte=start, starts_at__lt=start + timedelta(days=1),
     ).exclude(status=Lesson.Status.CANCELLED)
     pending = Submission.objects.filter(
-        assignment__course__teacher=teacher, status=Submission.Status.PENDING_REVIEW,
+        assignment__course__teacher=teacher, assignment__course__is_deleted=False, status=Submission.Status.PENDING_REVIEW,
     )
     courses = list(Course.objects.filter(teacher=teacher, is_active=True).values_list('id', flat=True))
     rate = selectors._attendance_rate(course_ids=courses, start=now - timedelta(days=7), end=now) if courses else None

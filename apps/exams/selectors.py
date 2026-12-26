@@ -13,7 +13,7 @@ _APPROVED = ParentChildLink.Status.APPROVED
 def exams_for(user: User) -> QuerySet[Exam]:
     qs = Exam.objects.select_related('course')
     if user.role == User.Role.TEACHER:
-        return qs.filter(Q(course__teacher=user) | Q(created_by=user)).distinct()
+        return qs.filter(Q(course__teacher=user) | Q(created_by=user)).exclude(course__is_deleted=True).distinct()
     if user.role == User.Role.STUDENT:
         return qs.filter(
             course__enrollments__student=user, course__enrollments__status=_ENROLLED,
