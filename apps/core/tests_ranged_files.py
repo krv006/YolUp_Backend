@@ -12,7 +12,6 @@ class RangedFileTests(tests_voice.HomeworkBase):
         extra = {'HTTP_RANGE': range_header} if range_header else {}
         response = self.api(user or self.teacher).get(url, **extra)
         body = b''.join(response.streaming_content) if response.streaming else response.content
-        response.close()
         return response, body
 
     def setUp(self):

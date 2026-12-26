@@ -2048,7 +2048,7 @@ def ai_stats(*, teacher: User, period: str = 'today') -> dict:
     return {
         'period': period,
         'checked': mine.filter(checked_at__gte=since, ai_result__isnull=False).count(),  # AI tegmagan testlar va AI xatosi sanalmaydi
-        'pending_confirm': mine.filter(status=Submission.Status.PENDING_REVIEW).count(),
+        'pending_confirm': mine.filter(status=Submission.Status.PENDING_REVIEW, assignment__course__is_deleted=False).count(),
     }
 
 

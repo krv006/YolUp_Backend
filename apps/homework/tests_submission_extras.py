@@ -98,6 +98,18 @@ class AssignmentExtrasTests(HomeworkBase):
         self.assertIn('homework_submitted', kinds)
         self.assertNotIn('homework_pending_review', kinds)  # baholash kerak xabari AI tugagach keladi
 
+    def test_one_submission_pushes_the_teacher_once(self):
+        """AI yoqiq: "topshirdi" faqat ilova ichida, push esa baholash kerak bo'lganda bir marta (2026-12-26)."""
+        from unittest import mock
+
+        assignment = self.assignment()
+        with mock.patch('apps.notifications.services.send_web_push') as web, \
+                mock.patch('apps.notifications.services.send_mobile_push') as mobile:
+            with mock.patch('apps.homework.services._start_ai_check', return_value=True), \
+                    self.captureOnCommitCallbacks(execute=True):
+                self.submit(assignment)
+            self.assertEqual((web.call_count, mobile.call_count), (0, 0))
+
     def test_attachment_size_and_lesson_start_are_returned(self):
         lesson = Lesson.objects.create(course=self.course, title='Present Perfect', starts_at=timezone.now(), status=Lesson.Status.FINISHED)
         resp = self.api(self.teacher).post('/api/v1/homework/assignments/', {

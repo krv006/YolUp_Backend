@@ -1189,9 +1189,42 @@ def set_media_mode(*, teacher: User, lesson_id, open_mic=None, open_camera=None,
     return media_mode(lesson=lesson)
 
 
+HOST_PRESENCE_TTL = 15  # soniya: ko'p o'quvchi so'raydi, LiveKit har safar chaqirilmaydi
+
+
+def _room_identities(room_name: str) -> set:
+    """LiveKit xonasida hozir turganlar."""
+    from livekit.protocol.room import ListParticipantsRequest
+
+    async def _list():
+        client = LiveKitAPI(url=_livekit_http_url(), api_key=settings.LIVEKIT_API_KEY, api_secret=settings.LIVEKIT_API_SECRET)
+        try:
+            request = ListParticipantsRequest(room=room_name)
+            listing = await asyncio.wait_for(client.room.list_participants(request), timeout=2)
+            return {p.identity for p in listing.participants}
+        finally:
+            await client.aclose()
+
+    return asyncio.run(_list())
+
+
+def _host_in_room(lesson: Lesson) -> bool:
+    """O'qituvchi xonadami. LiveKit javob bermasa — "ha" (son avvalgidek qoladi)."""
+    key = f'live:host-present:{lesson.id}'
+    present = cache.get(key)
+    if present is None:
+        try:
+            present = f'user-{lesson.course.teacher_id}' in _room_identities(lesson.room_name)
+        except Exception as exc:  # noqa: BLE001
+            logging.getLogger('apps').info('presence: LiveKit javob bermadi: %s', exc)
+            present = True
+        cache.set(key, present, HOST_PRESENCE_TTL)
+    return present
+
+
 def lesson_presence(*, user: User, lesson_id) -> dict:
     """"N kishi darsda": hozir xonada bo'lganlar (kirgan va hali chiqmagan o'quvchilar + dars jonli bo'lsa o'qituvchi)
-    va ularning avatarlari (ko'pi bilan 5 ta)."""
+    va ularning avatarlari (ko'pi bilan 5 ta). O'qituvchi xonadan chiqqan bo'lsa sanalmaydi."""
     from apps.lessons import selectors as lesson_selectors
 
     lesson = lesson_selectors.lessons_for(user).select_related('course', 'course__teacher').filter(pk=lesson_id).first() \
@@ -1202,7 +1235,7 @@ def lesson_presence(*, user: User, lesson_id) -> dict:
         row.student for row in
         lesson.attendances.filter(joined_at__isnull=False, left_at__isnull=True).select_related('student')
     ]
-    if lesson.status == Lesson.Status.LIVE:
+    if lesson.status == Lesson.Status.LIVE and _host_in_room(lesson):
         people.insert(0, lesson.course.teacher)
     avatars = [person.avatar.url for person in people if person.avatar][:5]
     return {'count': len(people), 'avatars': avatars, **media_mode(lesson=lesson)}
