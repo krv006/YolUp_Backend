@@ -1238,7 +1238,8 @@ def auto_finish_expired_lessons(*, now=None) -> int:
         if now < ends_at:
             continue
         try:
-            finish_lesson(teacher=lesson.course.teacher, lesson=lesson)
+            # o'qituvchidan so'ralmagan: yozuv guruhga faqat oldindan "ha" tanlangan bo'lsa ketadi (aks holda Materiallarda qoladi)
+            finish_lesson(teacher=lesson.course.teacher, lesson=lesson, post_recording=lesson.post_recording is True)
         except Exception:  # noqa: BLE001 — bitta buzuq dars qolganlarining yakunlanishini to'xtatmasin
             logging.getLogger('apps').exception('auto_finish_expired_lessons: finish failed (%s)', lesson.pk)
             continue
