@@ -17,6 +17,8 @@ Dars tugaganda o'qituvchiga `kind: "lesson.finished"` bildirishnomasi keladi (fa
 
 Yakunlanmay qolgan jonli dars o'qituvchi oxirgi marta kirganidan `duration_min + 30` daqiqada, lekin birinchi boshlanishdan `duration_min + 60` daqiqadan kech bo'lmay yopiladi. Cho'zish uchun [darsni uzaytirish](darsni-uzaytirish.md) ishlatiladi.
 
+Avtomatik yakunlangan darsning yozuvi guruh chatiga faqat o'qituvchi oldindan "yuborilsin" degan bo'lsa tushadi, aks holda faqat Materiallarda qoladi (2026-12-26).
+
 ## Xatolar
 
 | HTTP | Qachon |

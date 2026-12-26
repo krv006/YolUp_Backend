@@ -38,3 +38,7 @@ A'zolar va tasdiqlangan ota-onalarga bittadan `course_deleted` xabari boradi (`d
 - [Xato formati](../../umumiy/xato-formati.md)
 - [Rollar va ruxsatlar](../../umumiy/rollar-va-ruxsatlar.md)
 - [Modul indeksi](README.md)
+
+## O'chirilgan guruh (2026-12-26)
+
+O'chirilgan guruhning testlari va imtihonlari o'qituvchi ro'yxatlarida, topshirishlari "tekshiruv kutmoqda" sonlarida ko'rinmaydi.

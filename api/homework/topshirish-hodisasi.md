@@ -12,6 +12,8 @@ Topshiriq AI tekshiruviga yuborilganda (`status: checking`) o'qituvchiga darhol 
 
 `data`: `{assignment_id, submission_id}`.
 
+`homework_submitted` faqat ilova ichida keladi: push va email yuborilmaydi (2026-12-26).
+
 ## Frontend nima qiladi
 
 `homework_submitted` kelganda topshiriqlar sanog'ini va topshiriqlar ro'yxatini qayta so'rang. Baholash tugmasini `homework_pending_review` yoki `can_review` bo'yicha yoqing ([baholash](baholash.md)).
