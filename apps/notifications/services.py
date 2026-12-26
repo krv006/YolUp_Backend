@@ -112,7 +112,8 @@ def push_title(notification: Notification) -> str:
 
 
 # Faqat ilova ichida ko'rinadigan turlar: push (brauzer/telefon) va email ketmaydi
-IN_APP_ONLY_KINDS = frozenset({'lesson.finished'})
+# 'homework_submitted': AI tekshirayotganda ochiq ekran yangilansin; push baholash kerak bo'lganda bir marta ('homework_pending_review')
+IN_APP_ONLY_KINDS = frozenset({'lesson.finished', 'homework_submitted'})
 NO_EMAIL_KINDS = frozenset({'lesson.ending_soon'})  # daqiqalar ichida eskiradigan so'rov: faqat ilova va push
 BROADCAST_INLINE_LIMIT = 50  # shundan ko'p oluvchiga WS tarqatish fonda
 
