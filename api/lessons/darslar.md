@@ -33,6 +33,11 @@ Boshqa filtrlar (`course`, `starts_at__gte` va hokazo) bilan birga ishlaydi. `or
 
 Dars maydonlari: `id, course, course_title, title, note, starts_at, duration_min, ends_at, began_at, status, room_name, created_at, avg_rating, rating_count, quiz (faqat yozishda), quiz_id, recurrence, recurrence_id, students_count, participants_count, attendance_rate, joined_count, focus_exits, assignment, my_rating, attended, recording_active, recording_started_at, post_recording, attendance_opens_at, has_reminder, reminder_minutes, number, is_missed, blocks_slot` ([dars raqami va belgilari](dars-raqami-va-holat-belgilari.md)).
 
+## Dars yozuvi bormi (2026-12-28)
+
+- `has_recording`: yozuv bor. Materiallardagi `has_recording` bilan doim bir xil. O'quvchi va ota-onaga faqat tayyor yozuvda `true`.
+- `recording_status`: `recording` (dars ketyapti, yozilmoqda), `processing` (tayyorlanmoqda), `ready`, `failed` (yozilmadi) yoki `null`. O'quvchi va ota-onaga faqat `ready` yoki `null`.
+
 ## Haqiqiy boshlanish va yozuv belgisi (2026-12-24)
 
 - `began_at`: dars **haqiqatda** boshlangan vaqt (birinchi marta jonli bo'lgan payt). Boshlanmagan darsda `null`. O'qituvchi qayta kirsa o'zgarmaydi: dars taymerini shundan sanang.

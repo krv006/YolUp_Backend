@@ -16,6 +16,7 @@ Yozuv holati, video oqimi, o'chirish va chatga yuborish.
 Yozuv holati asosiy maydonlari: `lesson_id, title, status, ready, post_to_chat, incomplete, missing_chunks, created_at, ended_at, error, stream_url, thumbnail_url` va statistika/doska maydonlari.
 
 - `status: "merging"` bo'lsa bo'laklar birlashtirilmoqda (uzun darsda bir necha daqiqa): kuting va qayta so'rang. 20 daqiqadan ortiq qotib qolsa `failed` bo'ladi.
+- Dars tugab, server yozuvi yakunlanayotganda ham `merging` keladi (2026-12-28). Ijro tugmasini faqat `ready: true` da ko'rsating.
 - `status: "converting"` bo'lsa yozuv hali tayyorlanmoqda: `stream_url` `null`.
 - `stream_url` imzolangan va muddatli (3 soat), to'g'ridan-to'g'ri `<video src>` ga qo'yiladi. Eskirsa `recording/` ni qayta so'rang.
 

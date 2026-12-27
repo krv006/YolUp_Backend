@@ -6,6 +6,7 @@ Holat belgilari: **hali main'da emas** (kod hali commit qilinmagan), **main** (`
 
 | Sana | Sarlavha | Holat | Yozuv |
 |---|---|---|---|
+| 2026-12-28 | Dars yozuvi ro'yxatda, dars sahifasida va Materiallarda bir xil (`has_recording`, `recording_status`) | main | [ochish](changelog/2026-12-28-yozuv-hamma-joyda.md) |
 | 2026-12-28 | Dars yozuvini o'qituvchi boshqaradi: kirishda so'raladi, keyin sozlamadan (iOS, Android, Mac, Windows) | main | [ochish](changelog/2026-12-28-dars-yozuvini-boshqarish.md) |
 | 2026-12-26 | Sinovdan keyingi to'rt tuzatish | main | [ochish](changelog/2026-12-26-sinovdan-keyingi-tuzatishlar.md) |
 | 2026-12-26 | Chat push'idagi media yozuvi oluvchining tilida | main | [ochish](changelog/2026-12-26-chat-push-media-tili.md) |
