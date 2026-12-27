@@ -5,6 +5,7 @@ Video aloqa LiveKit orqali: backend token va server manzilini beradi, mijoz Live
 | Fayl | Nimani qamraydi |
 |---|---|
 | [darsga-ulanish.md](darsga-ulanish.md) | Jonli darsga ulanish. Xona tokeni olish, chiqish va xonadagilar. |
+| [dars-yozuvini-boshqarish.md](dars-yozuvini-boshqarish.md) | Dars yozuvini boshqarish. O'qituvchi yozuvni boshlaydi va to'xtatadi, server yozadi. |
 | [diqqat-nazorati.md](diqqat-nazorati.md) | Diqqat nazorati. Diqqat tekshiruvi, oynadan chiqish hodisalari va o'qituvchi signallari. |
 | [media-sorovlari.md](media-sorovlari.md) | Mikrofon, kamera va ekran ruxsati. O'quvchi so'rov yuboradi, o'qituvchi ruxsat beradi yoki rad etadi. |
 | [ekran-sorash.md](ekran-sorash.md) | O'quvchi ekranini so'rash. Ko'rish va masofadan boshqarish, o'quvchi roziligi bilan. |

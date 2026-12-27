@@ -34,6 +34,7 @@ Ruxsat va tekshiruv REST (`stroke/`) bilan bir xil.
 | `screen_revoked` | `student_id` |
 | `screen_access` | `access {...}`; faqat so'ragan o'qituvchi va shu o'quvchiga ([ekran so'rash](../api/live/ekran-sorash.md)) |
 | `media_mode` | `open_mic, open_camera` |
+| `recording_state` | `enabled, active`: dars yozuvi ([hujjat](../api/live/dars-yozuvini-boshqarish.md)) |
 | `error` | `detail`; faqat yuboruvchiga |
 
 ## Yopilish (2026-12-22)

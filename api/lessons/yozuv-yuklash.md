@@ -18,6 +18,8 @@ Server tomonda yozish yoqilgan bo'lsa jonli darsni server o'zi yozadi: dars qays
 Shu bo'limdagi bo'lak yuklash zaxira bo'lib qoladi: server yozuvi chiqmasa shu bo'laklar birlashtiriladi.
 Batafsil: [changelog](../../changelog/2026-12-24-server-dars-yozuvi.md).
 
+O'qituvchi yozuvni boshlashi va to'xtatishi: [dars-yozuvini-boshqarish.md](../live/dars-yozuvini-boshqarish.md).
+
 ## Yakunlash qoidasi (2026-12-19)
 
 - `finalize` dars davomida yuborilsa ham yozuv yopilmaydi. Video va ovoz dars tugagach (`finish`) bitta faylga birlashtiriladi.
