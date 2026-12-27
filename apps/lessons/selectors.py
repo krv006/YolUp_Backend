@@ -188,15 +188,18 @@ def recording_running_q(now=None) -> Q:
     - `finalize` yubormagan mijozda bo'laklar `FILE_IDLE_AFTER` dan beri kelmasa, yozuv to'xtagan. Kechikkan bo'lakni
       yoshiga qarab ajratib bo'lmaydi: sekin tarmoqda yozuv davom etayotgan paytdagi bo'lak ham xuddi shunday keladi.
 
-    Server yozuvi (Egress) bo'lak yubormaydi, shuning uchun u yakunlanmagan ekan ketyapti."""
+    Server yozuvi (Egress) bo'lak yubormaydi, shuning uchun u yakunlanmagan ekan ketyapti (`egress_id` bo'sh —
+    o'qituvchi to'xtatgan)."""
     from apps.live.services import FILE_IDLE_AFTER
 
     now = now or timezone.now()
-    egress_running = Q(egress_done_at__isnull=True, egress_files__isnull=False) & ~Q(egress_files=[])
+    egress_running = Q(egress_done_at__isnull=True, egress_files__isnull=False) & ~Q(egress_files=[]) & ~Q(egress_id='')
     video_done = Q(video_ready_at__isnull=False) & ~Q(video_session='')
     audio_done = Q(audio_finalized_at__isnull=False) & ~Q(audio_session='')
     stopped = (video_done | audio_done) & (video_done | Q(video_file_name='')) & (audio_done | Q(audio_file_name=''))
-    chunks_running = Q(updated_at__gte=now - FILE_IDLE_AFTER) & ~stopped
+    # Server yozuvi to'xtatilgan, qurilma esa hech narsa yubormagan bo'lsa — bo'lak ham yo'q
+    egress_only = ~Q(egress_files=[]) & Q(egress_files__isnull=False, video_file_name='', audio_file_name='')
+    chunks_running = Q(updated_at__gte=now - FILE_IDLE_AFTER) & ~stopped & ~egress_only
     return Q(status=LessonRecording.Status.RECORDING) & (chunks_running | egress_running)
 
 

@@ -11,6 +11,8 @@ Oqim:
   - dars tugaganda (`stop`) Egress to'xtatiladi, `sync` qismlarni bitta faylga ulaydi (`-c copy`, qayta kodlashsiz),
     yozuvni tayyor qiladi va guruhga e'lon qiladi.
 
+Yozish-yozmaslikni o'qituvchi tanlaydi (`Lesson.record_mode`, `recording.py`); dars davomida to'xtatib, qayta boshlash mumkin.
+
 Brauzer yozuvi zaxira: Egress fayl bermasa (xizmat ishlamadi), brauzer yuborgan bo'laklar avvalgidek birlashtiriladi.
 Egress kutilayotgan paytda brauzer bo'laklari birlashtirilmaydi (ikki marta CPU sarflamaslik va bir-birini bosib
 ketmaslik uchun) — `waiting()`.
@@ -50,6 +52,11 @@ def enabled() -> bool:
 def waiting(recording) -> bool:
     """Bu yozuv uchun Egress qismlari bor va hali yakunlanmagan — brauzer bo'laklarini birlashtirish kutadi."""
     return bool(recording.egress_files) and recording.egress_done_at is None
+
+
+def wanted(lesson: Lesson) -> bool:
+    """Server bu darsni yozsinmi. O'qituvchi tanlagan bo'lsa — shu; mijoz hali so'ramaydigan (eski) bo'lsa — ha."""
+    return lesson.record_mode in ('', Lesson.RecordMode.ON)
 
 
 def _client():
@@ -95,7 +102,7 @@ def ensure_started(lesson_id, *, rooms: set | None = None) -> bool:
     if not enabled():
         return False
     lesson = Lesson.objects.filter(pk=lesson_id, status=Lesson.Status.LIVE).first()
-    if lesson is None:
+    if lesson is None or not wanted(lesson):
         return False
     if not cache.add(f'egress:start:{lesson.pk}', 1, START_LOCK_SECONDS):
         return False
@@ -105,8 +112,8 @@ def ensure_started(lesson_id, *, rooms: set | None = None) -> bool:
     except Exception as exc:  # noqa: BLE001 — Egress yoki LiveKit ishlamasa dars davom etadi, zaxira — brauzer yozuvi
         logger.warning('egress: %s uchun boshlab bo\'lmadi: %s', lesson.room_name, exc)
     finally:
-        if started is None:
-            cache.delete(f'egress:start:{lesson.pk}')  # urinib ko'rilmadi (xona hali yo'q) — keyingi urinish kutmasin
+        if not started:
+            cache.delete(f'egress:start:{lesson.pk}')  # boshlanmadi (xona hali yo'q yoki eski qism yopilyapti) — keyingi urinish kutmasin
     if not started:
         return False
     egress_id, name = started
@@ -123,6 +130,13 @@ def ensure_started(lesson_id, *, rooms: set | None = None) -> bool:
             fields.append('status')
         recording.save(update_fields=fields)
     logger.info('egress: %s yozilmoqda (%s)', lesson.room_name, egress_id)
+    lesson.refresh_from_db(fields=['record_mode'])
+    if not wanted(lesson):  # boshlanayotgan paytda o'qituvchi "yozilmasin" dedi
+        apply_off(lesson.pk)
+        return False
+    from . import recording as recording_control
+
+    recording_control.broadcast(lesson)
     return True
 
 
@@ -158,24 +172,53 @@ def stop(room_name: str) -> int:
     """Xonadagi faol Egress'larni to'xtatadi (fayl yopiladi). Qaytaradi: nechtasi to'xtatildi."""
     if not enabled():
         return 0
-
-    async def _stop():
-        from livekit.protocol.egress import StopEgressRequest
-
-        client = _client()
-        try:
-            items = await _active(client, room_name)
-            for item in items:
-                await client.egress.stop_egress(StopEgressRequest(egress_id=item.egress_id))
-            return len(items)
-        finally:
-            await client.aclose()
-
     try:
-        return asyncio.run(_stop())
+        return asyncio.run(_stop_active(room_name))
     except Exception as exc:  # noqa: BLE001
         logger.warning('egress: %s ni to\'xtatib bo\'lmadi: %s', room_name, exc)
         return 0
+
+
+async def _stop_active(room_name: str) -> int:
+    from livekit.protocol.egress import EgressStatus, StopEgressRequest
+
+    client = _client()
+    try:
+        items = [item for item in await _active(client, room_name) if item.status != EgressStatus.EGRESS_ENDING]
+        for item in items:
+            await client.egress.stop_egress(StopEgressRequest(egress_id=item.egress_id))
+        return len(items)
+    finally:
+        await client.aclose()
+
+
+def start_now(lesson_id) -> None:
+    """O'qituvchi "Boshlash" ni bosdi: darhol, xona hali tayyor bo'lmasa — bir necha soniyadan keyin."""
+    if not ensure_started(lesson_id):
+        ensure_started_soon(lesson_id)
+
+
+def apply_off(lesson_id) -> bool:
+    """O'qituvchi yozuvni to'xtatdi: faol Egress yopiladi, yozilgan qism saqlanadi (dars tugagach yozuvga kiradi).
+    LiveKit javob bermasa `egress_id` tozalanmaydi va `sync` qayta urinadi. Qaytaradi: to'xtatildimi."""
+    lesson = Lesson.objects.filter(pk=lesson_id).first()
+    if lesson is None or wanted(lesson) or not enabled():
+        return False
+    try:
+        asyncio.run(_stop_active(lesson.room_name))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning('egress: %s yozuvini to\'xtatib bo\'lmadi, qayta uriniladi: %s', lesson.room_name, exc)
+        return False
+    LessonRecording.objects.filter(lesson=lesson).exclude(egress_id='').update(egress_id='', updated_at=timezone.now())
+    cache.delete(f'egress:start:{lesson.pk}')  # o'qituvchi fikridan qaytsa kutib qolmasin
+    lesson.refresh_from_db(fields=['record_mode'])
+    if wanted(lesson):  # to'xtatilayotganda yana "Boshlash" bosildi
+        ensure_started_soon(lesson.pk)
+        return False
+    from . import recording as recording_control
+
+    recording_control.broadcast(lesson)
+    return True
 
 
 def _concat(parts: list, output) -> bool:
@@ -262,7 +305,14 @@ def sync(*, now=None) -> dict:
         folder.mkdir(parents=True, exist_ok=True)
         folder.chmod(0o777)  # Egress konteyneri root emas — papkaga yoza olsin
 
-    live = list(Lesson.objects.filter(status=Lesson.Status.LIVE).values_list('pk', flat=True))
+    live = list(Lesson.objects.filter(status=Lesson.Status.LIVE, record_mode__in=('', Lesson.RecordMode.ON)).values_list('pk', flat=True))
+    # O'qituvchi to'xtatgan, lekin LiveKit o'sha payt javob bermagan yozuvlar
+    unwanted = (
+        LessonRecording.objects.filter(lesson__status=Lesson.Status.LIVE, egress_done_at__isnull=True)
+        .exclude(egress_id='').exclude(lesson__record_mode__in=('', Lesson.RecordMode.ON)).values_list('lesson_id', flat=True)
+    )
+    for lesson_id in list(unwanted):
+        report['stopped'] += apply_off(lesson_id)
     if live:
         async def _rooms():
             client = _client()

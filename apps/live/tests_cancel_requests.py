@@ -96,7 +96,7 @@ class RecordingActiveTests(TestCase):
 
     def test_server_recording_stays_active_without_chunks(self):
         """Server yozuvi (Egress) bo'lak yubormaydi: u yakunlanmagan ekan, yozuv ketyapti."""
-        self.silent_for(30, egress_files=[{'id': 'EG_1', 'file': 'a.mp4'}])
+        self.silent_for(30, egress_id='EG_1', egress_files=[{'id': 'EG_1', 'file': 'a.mp4'}])
         for row in self.both_views():
             self.assertTrue(row['recording_active'])
 

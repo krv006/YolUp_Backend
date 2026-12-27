@@ -147,6 +147,11 @@ def broadcast_media_mode(lesson_id, open_mic: bool, open_camera: bool) -> None:
     _send(lesson_id, {'type': 'media_mode', 'open_mic': open_mic, 'open_camera': open_camera})
 
 
+def broadcast_recording_state(lesson_id, enabled: bool | None, active: bool) -> None:
+    """Dars yozuvi: o'qituvchi tanlovi (`enabled`) yoki yozuvning o'zi (`active`, REC belgisi) o'zgardi."""
+    _send(lesson_id, {'type': 'recording_state', 'enabled': enabled, 'active': active})
+
+
 def broadcast_current_sheet(lesson_id, index: int) -> None:
     """O'qituvchi boshqa sahifaga o'tdi — mobil mijoz doska kartasida "Doska · N-sahifa" ni yangilaydi."""
     _send(lesson_id, {'type': 'current_sheet', 'sheet': index})

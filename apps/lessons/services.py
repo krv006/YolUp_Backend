@@ -1066,12 +1066,15 @@ def finish_lesson(*, teacher: User, lesson: Lesson, recording_title: str = '', r
     try:
         from .models import LessonRecording
         with transaction.atomic():
-            recording, _created = LessonRecording.objects.get_or_create(lesson=lesson)
-            title = recording_title or lesson.title or lesson.course.title
-            recording.title = title[:200]
-            recording.ended_at = timezone.now()
-            recording.post_to_chat = bool(post_recording)  # yozuv tayyor bo'lgach guruhga avtomatik tushsinmi
-            recording.save(update_fields=['title', 'ended_at', 'post_to_chat', 'updated_at'])
+            # O'qituvchi "yozilmasin" degan (yoki tanlamagan) va hech narsa yozilmagan darsda "Xatolik" li bo'sh yozuv ochilmaydi
+            unwanted = lesson.record_mode in (Lesson.RecordMode.OFF, Lesson.RecordMode.ASK)
+            if not unwanted or LessonRecording.objects.filter(lesson=lesson).exists():
+                recording, _created = LessonRecording.objects.get_or_create(lesson=lesson)
+                title = recording_title or lesson.title or lesson.course.title
+                recording.title = title[:200]
+                recording.ended_at = timezone.now()
+                recording.post_to_chat = bool(post_recording)  # yozuv tayyor bo'lgach guruhga avtomatik tushsinmi
+                recording.save(update_fields=['title', 'ended_at', 'post_to_chat', 'updated_at'])
             if settings.RECORDINGS_LOCAL:  # fayllar boshqa serverda bo'lsa, buni u yerdagi `recover_recordings` bajaradi
                 from apps.live import services as live_services
                 # brauzer yozuvni dars tugashidan OLDIN yakunlagan bo'lishi mumkin — o'shanda birlashtirish shu yerda boshlanadi

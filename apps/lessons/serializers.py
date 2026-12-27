@@ -239,7 +239,9 @@ class LessonSerializer(serializers.ModelSerializer):
         if hasattr(obj, 'card_recording_started'):  # ro'yxat so'rovi oldindan hisoblagan
             return obj.card_recording_started
         recording = getattr(obj, 'recording', None) if obj.pk else None
-        return recording.video_started_at or recording.audio_started_at if recording and recording.status == 'recording' else None
+        if recording is None or recording.status != 'recording':
+            return None
+        return recording.video_started_at or recording.audio_started_at or recording.created_at  # server yozuvida bo'lak vaqti yo'q
 
     def get_has_reminder(self, obj) -> bool:
         return getattr(obj, 'my_reminder_minutes', None) is not None

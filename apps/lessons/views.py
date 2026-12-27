@@ -629,6 +629,17 @@ class LessonViewSet(viewsets.ModelViewSet):
             lesson.save(update_fields=['post_recording', 'updated_at'])
         return Response({'post_recording': lesson.post_recording, 'decided': lesson.post_recording is not None})
 
+    @action(detail=True, methods=['get', 'patch'], url_path='recording-control')
+    def recording_control(self, request, pk=None):
+        """Dars yozilsinmi (server yozadi, hamma qurilmada bir xil). `PATCH {enabled: bool}` — boshlash yoki to'xtatish; `GET` ->
+        `{enabled: true|false|null, decided, active, server_recording}`. Faqat dars o'qituvchisi."""
+        from apps.live import recording
+
+        lesson = self.get_object()
+        if request.method == 'PATCH':
+            return Response(recording.choose(teacher=request.user, lesson=lesson, enabled=request.data.get('enabled'), request=request))
+        return Response(recording.info(user=request.user, lesson=lesson))
+
     @action(detail=True, methods=['post'])
     def cancel(self, request, pk=None):
         """Darsni bekor qilish (o'chirmasdan): `?scope=one|series`. Jadvalda `cancelled` holatida qoladi, o'quvchilarga
