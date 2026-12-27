@@ -147,6 +147,9 @@ class LessonSerializer(serializers.ModelSerializer):
     attended = serializers.SerializerMethodField()
     # Jonli darsda yozuv haqiqatan ketyaptimi (REC belgisi shunga qarab); `recording_started_at` — boshlangan vaqt
     recording_active = serializers.SerializerMethodField()
+    # Yozuvi bormi (Materiallar bilan bir xil qoida) va holati: recording | processing | ready | failed | null
+    has_recording = serializers.SerializerMethodField()
+    recording_status = serializers.SerializerMethodField()
     # Rejadagi tugash payti (boshlanish + davomiylik, uzaytirishlar bilan): taymer va «10 daqiqa qoldi» oynasi uchun
     ends_at = serializers.SerializerMethodField()
     recording_started_at = serializers.SerializerMethodField()
@@ -172,6 +175,7 @@ class LessonSerializer(serializers.ModelSerializer):
             'avg_rating', 'rating_count', 'quiz', 'quiz_id', 'recurrence', 'recurrence_id',
             'students_count', 'participants_count', 'attendance_rate', 'joined_count', 'focus_exits', 'assignment',
             'my_rating', 'attended', 'recording_active', 'recording_started_at', 'post_recording',
+            'has_recording', 'recording_status',
             'attendance_opens_at', 'has_reminder', 'reminder_minutes', 'number', 'is_missed', 'blocks_slot',
         ]
         read_only_fields = ['room_name', 'status', 'recurrence_id', 'post_recording']
@@ -263,6 +267,20 @@ class LessonSerializer(serializers.ModelSerializer):
 
     def get_recording_started_at(self, obj):
         return self._recording(obj)
+
+    def _recording_card(self, obj) -> tuple:
+        if hasattr(obj, 'card_has_recording'):  # ro'yxat so'rovi oldindan hisoblagan
+            return obj.card_has_recording, obj.card_recording_status
+        if not obj.pk or obj.status == Lesson.Status.SCHEDULED:
+            return False, None
+        # Bu yo'l faqat o'qituvchi amallarining javobida (yaratish, yakunlash, uzaytirish, bekor qilish)
+        return selectors.recording_statuses(True).filter(lesson=obj).values_list('listed', 'state').first() or (False, None)
+
+    def get_has_recording(self, obj) -> bool:
+        return self._recording_card(obj)[0]
+
+    def get_recording_status(self, obj) -> str | None:
+        return self._recording_card(obj)[1]
 
     def get_my_rating(self, obj) -> int | None:
         return getattr(obj, 'my_rating_value', None)

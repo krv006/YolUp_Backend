@@ -1797,6 +1797,18 @@ def _recording_incomplete(recording) -> bool:
     return LATE_CHUNK_WARNING.split('%s')[0] in (recording.merge_warning or '')
 
 
+def recording_display_status(recording, lesson: Lesson) -> str:
+    """Mijozga ko'rinadigan holat. Dars tugagan, server yozuvi esa hali yakunlanmagan bo'lsa "yozilmoqda" emas, "tayyorlanmoqda"."""
+    from . import transcode
+    from .models import LessonRecording
+
+    if recording.status == LessonRecording.Status.COMPLETED and transcode.is_converting(recording):
+        return 'converting'
+    if lesson.status == Lesson.Status.FINISHED and recording.status == LessonRecording.Status.RECORDING and _egress_waiting(recording):
+        return LessonRecording.Status.MERGING.value
+    return recording.status
+
+
 def recording_info(*, user: User, lesson: Lesson) -> dict:
     """Yozuv holati + tayyor bo'lsa muddatli stream havolasi."""
     from django.core import signing
@@ -1844,7 +1856,9 @@ def recording_info(*, user: User, lesson: Lesson) -> dict:
         if reference and timezone.now() - reference > (MERGE_STUCK_AFTER if merging else timedelta(minutes=3)):
             seen = recording.status
             recording.status = LessonRecording.Status.FAILED
-            if not (recording.video_file_name or recording.audio_file_name):
+            if recording.egress_files and not (recording.video_file_name or recording.audio_file_name):
+                recording.error = "Dars yozilmadi: server yozuvi fayl bermadi. Administratorga xabar bering."
+            elif not (recording.video_file_name or recording.audio_file_name):
                 # Serverga bitta ham bo'lak kelmagan: yozuv brauzerda boshlanmagan (o'qituvchi "Darsni yozib olish" oynasida
                 # "Keyinroq"ni bosgan yoki ekranni ulashmagan) yoki brauzer bo'laklarni yubora olmagan
                 recording.error = (
@@ -1869,7 +1883,7 @@ def recording_info(*, user: User, lesson: Lesson) -> dict:
     data = {
         'lesson_id': str(lesson.id),
         'title': recording.title or lesson.title or lesson.course.title,
-        'status': 'converting' if converting else recording.status,
+        'status': 'converting' if converting else recording_display_status(recording, lesson),
         'ready': file_ready and not converting,
         'post_to_chat': recording.post_to_chat,
         'incomplete': _recording_incomplete(recording),

@@ -3,8 +3,10 @@
 Ota-ona faqat TASDIQLANGAN bog'lanishdagi bolasining ma'lumotini ko'radi —
 bu rozilik modelining texnik kafolati.
 """
+from datetime import timedelta
+
 from django.db.models import (
-    Avg, Case, Count, Exists, F, FloatField, IntegerField, OuterRef, Prefetch, Q, QuerySet, Subquery, Value, When,
+    Avg, Case, CharField, Count, Exists, F, FloatField, IntegerField, OuterRef, Prefetch, Q, QuerySet, Subquery, Value, When,
 )
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -203,12 +205,55 @@ def recording_running_q(now=None) -> Q:
     return Q(status=LessonRecording.Status.RECORDING) & (chunks_running | egress_running)
 
 
+RECORDING_EMPTY_AFTER = timedelta(minutes=3)  # dars tugagach shuncha vaqtda hech narsa kelmasa yozuv chiqmagan
+_NO_FILES = Q(file_name='', mp4_file_name='', video_file_name='', audio_file_name='')
+_EGRESS_PENDING = Q(egress_done_at__isnull=True, egress_files__isnull=False) & ~Q(egress_files=[])  # `live.egress.waiting`
+
+
+def recording_ready_q(now=None) -> Q:
+    """Yozuvni hozir ochib bo'ladimi: tayyor va MP4 nusxani kutmayapti (`transcode.is_converting` ning so'rovdagi ko'rinishi)."""
+    from .transcode import CONVERTING, HIDE_MAX
+
+    since = (now or timezone.now()) - HIDE_MAX
+    converting = Q(convert_required=True, mp4_file_name='', mp4_error__in=['', CONVERTING]) & (
+        Q(ended_at__gte=since) | Q(ended_at__isnull=True, created_at__gte=since))
+    return Q(status=LessonRecording.Status.COMPLETED) & ~Q(file_name='', mp4_file_name='') & ~converting
+
+
+def recording_listed_q(is_owner: bool, now=None) -> Q:
+    """Yozuv ro'yxatlarda chiqadimi — dars kartasi, Materiallar va sonlar uchun BITTA qoida. O'quvchi va ota-ona faqat
+    tayyorini ko'radi; o'qituvchi tayyorlanayotganini ham (server yozuvida fayl nomi dars tugagachgina yoziladi)."""
+    return ~_NO_FILES | _EGRESS_PENDING if is_owner else recording_ready_q(now)
+
+
+def recording_statuses(is_owner: bool, now=None) -> QuerySet[LessonRecording]:
+    """`listed` va `state` (`recording | processing | ready | failed` yoki null) qo'shilgan yozuvlar. O'quvchi va
+    ota-onaga faqat `ready`."""
+    now = now or timezone.now()
+    whens = [When(recording_ready_q(now), then=Value('ready'))]
+    if is_owner:
+        ended = Q(lesson__status=Lesson.Status.FINISHED)
+        whens += [
+            When(status=LessonRecording.Status.FAILED, then=Value('failed')),
+            When(recording_running_q(now) & Q(lesson__status=Lesson.Status.LIVE), then=Value('recording')),
+            When(ended & (~_NO_FILES | _EGRESS_PENDING), then=Value('processing')),
+            When(ended & Q(ended_at__lt=now - RECORDING_EMPTY_AFTER), then=Value('failed')),
+            When(ended, then=Value('processing')),
+        ]
+    return LessonRecording.objects.annotate(
+        listed=Case(When(recording_listed_q(is_owner, now), then=Value(True)), default=Value(False)),
+        state=Case(*whens, default=Value(None), output_field=CharField()),
+    )
+
+
 def with_card_stats(qs: QuerySet[Lesson], user: User) -> QuerySet[Lesson]:
     """Darslar ro'yxati kartalari uchun hisoblagichlarni BITTA so'rovda qo'shadi (har dars uchun alohida so'rov
     ketmasligi uchun): o'quvchilar soni, qatnashganlar, hozir xonadagilar, seriya oxiri, `user` ga berilgan vazifa."""
     from apps.homework import selectors as homework_selectors
     from apps.homework.models import Assignment
     from apps.quizzes.models import Quiz
+
+    recordings = recording_statuses(user.role not in (User.Role.STUDENT, User.Role.PARENT))
 
     def count(model, **filters):
         key = next(iter(filters))
@@ -236,6 +281,9 @@ def with_card_stats(qs: QuerySet[Lesson], user: User) -> QuerySet[Lesson]:
         ),
         # REC belgisi
         card_recording_running=Exists(LessonRecording.objects.filter(recording_running_q(), lesson=OuterRef('pk'))),
+        # Dars kartasidagi yozuv: Materiallar bilan bir xil qoida
+        card_has_recording=Coalesce(Subquery(recordings.filter(lesson=OuterRef('pk')).values('listed')[:1]), False),
+        card_recording_status=Subquery(recordings.filter(lesson=OuterRef('pk')).values('state')[:1]),
         # Yozuv boshlangan vaqt yoki null (ilova dars taymerini shundan hisoblaydi)
         card_recording_started=Subquery(
             LessonRecording.objects.filter(lesson=OuterRef('pk'), status=LessonRecording.Status.RECORDING)
