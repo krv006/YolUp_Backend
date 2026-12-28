@@ -15,7 +15,8 @@ class RoomTokenView(APIView):
 
     def post(self, request):
         payload = services.issue_room_token(
-            user=request.user, lesson_id=request.data.get('lesson_id'), request=request,
+            user=request.user, lesson_id=request.data.get('lesson_id'),
+            recording_prompt=request.data.get('recording_prompt'), request=request,
         )
         return Response(payload)
 

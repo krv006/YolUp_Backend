@@ -4094,3 +4094,6 @@ msgstr "Video"
 
 msgid "Fayl"
 msgstr "File"
+
+msgid "Dars yozuvini faqat dars o'qituvchisi boshqaradi."
+msgstr "Only this lesson's teacher can control its recording."

@@ -196,6 +196,11 @@ class Lesson(TimeStampedUUIDModel, SoftDeleteModel):
         FINISHED = 'finished', 'Tugagan'
         CANCELLED = 'cancelled', 'Bekor qilingan'
 
+    class RecordMode(TextChoices):
+        ASK = 'ask', "So'raldi, tanlanmagan"
+        ON = 'on', 'Yozilsin'
+        OFF = 'off', 'Yozilmasin'
+
     course = ForeignKey('lessons.Course', CASCADE, related_name='lessons')
     # Bo'sh bo'lishi mumkin — takrorlanuvchi jadval yaratishda o'qituvchidan
     # mavzu so'ralmaydi (bitta mavzu barcha darslarga bir xil yozilib
@@ -218,6 +223,9 @@ class Lesson(TimeStampedUUIDModel, SoftDeleteModel):
     ending_warned_at = DateTimeField(null=True, blank=True)
     # O'qituvchi darsga kirgach tanlagan: yozuv tayyor bo'lganda guruhga tushsinmi (None — hali so'ralmagan/tanlanmagan)
     post_recording = BooleanField(null=True, blank=True)
+    # Darsni SERVER yozsinmi — o'qituvchi tanlovi (2026-12-28), qurilmaga bog'liq emas (`apps/live/recording.py`):
+    # '' — so'ralmagan (eski mijoz: yozuv o'zi boshlanadi), ask — so'raldi, javob kutilmoqda (yozilmaydi), on / off — tanlangan.
+    record_mode = CharField(max_length=3, choices=RecordMode.choices, blank=True, default='', db_default='')
     # Ochiq rejim (2026-11-10, speaking club): yoqilganda barcha o'quvchilar (hozirgi va keyin kirganlar) so'rovsiz mikrofon/kamera
     # yoqa oladi; o'chirilganda ruxsatlar qaytarib olinadi. Ota-ona roziligi (consent camera) baribir amal qiladi.
     open_mic = BooleanField(default=False)

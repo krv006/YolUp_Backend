@@ -107,12 +107,14 @@ def _token_ttl(lesson: Lesson) -> timedelta:
     return min(remaining + TOKEN_AFTER_END, TOKEN_MAX_TTL)
 
 
-def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
+def issue_room_token(*, user: User, lesson_id, recording_prompt=None, request=None) -> dict:
     """Dars xonasiga kirish tokeni.
 
     Faqat kurs o'qituvchisi yoki yozilgan o'quvchi. O'quvchiga davomat bosiladi
     (FRD: attendance.auto_mark), o'qituvchi kirsa dars LIVE bo'ladi.
     """
+    if recording_prompt is not None and not isinstance(recording_prompt, bool):
+        raise ValidationError({'recording_prompt': _("true yoki false bo'lishi kerak.")})
     try:
         lesson = Lesson.objects.select_related('course').get(pk=lesson_id)
     except (Lesson.DoesNotExist, ValueError, TypeError):
@@ -206,8 +208,10 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
         lesson.live_started_at = timezone.now()
         lesson.save(update_fields=['live_started_at'])
     if is_teacher:
-        from . import egress
-        if egress.enabled():  # server yozuvi: xona ochilgach Egress boshlanadi (fonda, kirish kutmaydi)
+        from . import egress, recording
+        if recording_prompt:  # mijoz o'qituvchidan so'raydi: tanlovgacha yozilmaydi
+            recording.ask(lesson)
+        if egress.enabled() and egress.wanted(lesson):  # server yozuvi: xona ochilgach Egress boshlanadi (fonda, kirish kutmaydi)
             from apps.core import background
             transaction.on_commit(lambda: background.run(egress.ensure_started_soon, lesson.id), robust=True)
     if user.role == User.Role.STUDENT:
@@ -235,6 +239,8 @@ def issue_room_token(*, user: User, lesson_id, request=None) -> dict:
         # Guruh chati dars ichida (2026-12-06): shu kursning guruh chati — frontend uni meeting ichidagi panelda ochadi (xabarlar,
         # fayl/rasm yuborish va boshqalar oddiy chat API'si va `ws/chat/<chat_room_id>/` orqali).
         'chat_room_id': _course_chat_room_id(lesson),
+        # Dars yozuvi (2026-12-28), faqat o'qituvchiga: `decided=false` bo'lsa "Yozib olinsinmi?" deb so'raladi
+        'recording': recording.state(lesson) if is_teacher else None,
     }
 
 

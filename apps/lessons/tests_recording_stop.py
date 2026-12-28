@@ -99,7 +99,7 @@ class RecBadgeTests(StopBase):
 
     def test_the_server_recording_keeps_the_badge_after_the_app_finalizes(self):
         self.chunk('video', 0)
-        LessonRecording.objects.filter(lesson=self.lesson).update(egress_files=[{'id': 'EG_1', 'file': 'a.mp4'}])
+        LessonRecording.objects.filter(lesson=self.lesson).update(egress_id='EG_1', egress_files=[{'id': 'EG_1', 'file': 'a.mp4'}])
         self.stop('video')
         self.assertTrue(self.badge())
 

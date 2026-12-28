@@ -281,12 +281,7 @@ def _board_exists(lesson_ref, user: User, is_owner: bool):
 def _recording_exists(lesson_ref, viewer_is_teacher: bool):
     from apps.lessons.models import LessonRecording
 
-    qs = LessonRecording.objects.filter(lesson=lesson_ref)
-    if viewer_is_teacher:  # fayli yo'q (hech narsa yozilmagan) yozuv — ochib bo'lmaydi, video sifatida sanalmaydi
-        qs = qs.exclude(file_name='', mp4_file_name='', video_file_name='', audio_file_name='')
-    else:  # o'quvchi/ota-ona: tayyor va MP4 kutmayotgan yozuvlar (`convert_required` va hali nusxa yo'q = yopiq)
-        qs = qs.filter(status=LessonRecording.Status.COMPLETED).exclude(convert_required=True, mp4_file_name='', mp4_error__in=['', 'converting'])
-    return Exists(qs)
+    return Exists(LessonRecording.objects.filter(lesson_selectors.recording_listed_q(viewer_is_teacher), lesson=lesson_ref))
 
 
 def lesson_folders(*, user: User, course_id, month: str | None = None) -> dict:
@@ -360,17 +355,9 @@ def lesson_folder(*, user: User, lesson_id) -> dict:
     from apps.lessons.models import LessonRecording
 
     is_owner = _owns(user, lesson.course)
-    from apps.lessons import transcode
+    from apps.lessons.services import recording_display_status
 
-    recording = LessonRecording.objects.filter(lesson=lesson).first()
-    if recording is not None and is_owner and not (
-        recording.file_name or recording.mp4_file_name or recording.video_file_name or recording.audio_file_name
-    ):
-        recording = None  # fayli yo'q yozuv ro'yxatdagi sonda ham sanalmaydi (`_recording_exists`)
-    if recording is not None and not is_owner and (
-        recording.status != LessonRecording.Status.COMPLETED or transcode.is_converting(recording)
-    ):
-        recording = None
+    recording = LessonRecording.objects.filter(lesson_selectors.recording_listed_q(is_owner), lesson=lesson).first()  # ro'yxat va sonlar bilan bir xil qoida
     has_board = BoardSheet.objects.filter(lesson=lesson).exclude(strokes=[]).exists() and _board_open(user, lesson)
     files = list(Material.objects.filter(lesson=lesson).select_related('course', 'uploaded_by'))
     return {
@@ -382,7 +369,7 @@ def lesson_folder(*, user: User, lesson_id) -> dict:
         'file_count': len(files) + int(recording is not None) + int(has_board),  # ro'yxatdagi `file_count` bilan bir xil qoida
         'files': files,
         'recording': {
-            'status': 'converting' if transcode.is_converting(recording) else recording.status,
+            'status': recording_display_status(recording, lesson),
             'info_url': f'/api/v1/lessons/{lesson.id}/recording/',
         } if recording is not None else None,
         'board': {'pdf_url': f'/api/v1/materials/lessons/{lesson.id}/board.pdf'} if has_board else None,
