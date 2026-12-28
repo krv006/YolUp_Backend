@@ -122,6 +122,8 @@ class User(AbstractUser):
     # Interfeys sozlamalari (qurilmalar orasida saqlanadi)
     theme = CharField(max_length=8, default='system', blank=True)  # light | dark | system
     text_size = CharField(max_length=8, default='medium', blank=True)  # small | medium | large
+    # Ilova bilan tanishtirish oynasi ko'rsatilgan: qayta kirganda yoki boshqa telefonda yana chiqmasin
+    app_tour_seen = BooleanField(default=False)
     # Tizim sozlamalari: "Yangi xabarlar" va "Email xabarnomalar" tugmalari
     notify_messages = BooleanField(default=True)
     notify_email = BooleanField(default=False)

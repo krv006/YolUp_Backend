@@ -117,6 +117,7 @@ def delete_club(*, teacher: User, club_id, request=None) -> None:
     audit.record(action='club.delete', actor=teacher, target=club, request=request)
     from apps.chat.models import ChatRoom
     from apps.chat.realtime import announce_room_deleted
+    from apps.materials.services import delete_for_course
 
     from . import services
 
@@ -125,6 +126,7 @@ def delete_club(*, teacher: User, club_id, request=None) -> None:
     room = ChatRoom.objects.filter(kind=ChatRoom.Kind.COURSE, course=club).first()
     if room is not None:
         announce_room_deleted(room)
+    delete_for_course(club)
     # guruh o'chirilgandagi kabi: a'zolik va mashg'ulotlar qolsa, ular o'quvchi jadvali va hisobotlarida ko'rinib turardi
     archive_membership(list(club.enrollments.all()))
     club.enrollments.all().delete()

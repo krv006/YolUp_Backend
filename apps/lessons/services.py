@@ -930,7 +930,7 @@ def announce_course_updated(course: Course, request=None) -> None:
 
 @transaction.atomic
 def delete_course(*, teacher: User, course: Course, request=None) -> None:
-    """Guruhni (kursni) o'chiradi — barcha a'zolar chiqib ketadi, chat/doska/video
+    """Guruhni (kursni) o'chiradi — barcha a'zolar chiqib ketadi, chat/doska/video/material
     ma'lumotlari BUTUNLAY o'chadi (fayllar diskdan ham). Davomat va baholar tarix
     sifatida saqlanadi — shu sabab Kurs/Dars o'zi faqat soft-delete qilinadi
     (Attendance/LessonRating shularga CASCADE FK bilan bog'langan)."""
@@ -978,6 +978,10 @@ def delete_course(*, teacher: User, course: Course, request=None) -> None:
         names = chat_services.room_file_names(room)
         room.delete()
         chat_services.delete_unused_files(names)  # boshqa chatga uzatilgan fayl qoladi
+
+    # Materiallar — o'qituvchi yuklagan fayllar yozuvi va diskdagi nusxasi bilan
+    from apps.materials.services import delete_for_course
+    delete_for_course(course)
 
     # A'zolik — barcha userlar guruhdan chiqib ketadi (kim, qachondan a'zo bo'lgani tarixda qoladi, klub o'chirilganidagidek)
     archive_membership(list(course.enrollments.all()))

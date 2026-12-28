@@ -205,7 +205,7 @@ class MeSerializer(ContactUserSerializer):
         fields = UserSerializer.Meta.fields + [
             'email_password_required', 'linked_accounts', 'available_roles', 'role_switch_blocked', 'email', 'middle_name', 'birth_date', 'city', 'bio', 'experience_years', 'subject',
             'parent_phone', 'password_changed_at', 'two_factor_enabled', 'notify_messages', 'notify_email',
-            'email_verified', 'phone_verified', 'phone_verified_at', 'target_band', 'theme', 'text_size',
+            'email_verified', 'phone_verified', 'phone_verified_at', 'target_band', 'theme', 'text_size', 'app_tour_seen',
             'grade', 'must_change_password', 'notify_child_absent', 'notify_child_new_device', 'notify_homework_due',
             'muted_kinds', 'can_create_tests', 'email_setup_required', 'email_setup_deadline',
         ]

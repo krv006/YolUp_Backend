@@ -460,6 +460,8 @@ class ChatRoomSerializer(serializers.ModelSerializer):
             'write': selectors.can_write(user, obj), 'pin': selectors.can_pin(user, obj),
             'announcement': False,  # e'lon rejimi olib tashlangan; maydon eski mijozlar uchun qoldi
             'delete': teacher,
+            # guruh, klub yoki kanalning o'zini butunlay o'chirish (`leave/` esa faqat ro'yxatdan yashiradi)
+            'delete_room': teacher,
             'download': selectors.can_download(user, obj),
             'manage_downloads': teacher,  # "Yuklab olish" sozlamasini o'zgartira oladi
         }

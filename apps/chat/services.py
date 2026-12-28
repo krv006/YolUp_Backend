@@ -476,7 +476,8 @@ def set_room_muted(*, user: User, room_id, muted: bool, until=None) -> None:
 
 
 def hide_room(*, user: User, room_id) -> None:
-    """"Suhbatni o'chirish / guruhdan chiqish" — ro'yxatdan yashiriladi (yangi xabar kelsa qaytadi).
+    """Suhbat faqat shu foydalanuvchining ro'yxatidan yashiriladi (yangi xabar kelsa qaytadi). Guruh, klub yoki kanalning o'zi
+    o'chmaydi: buning uchun `DELETE courses|clubs|chat/channels/<id>/` (`capabilities.delete_room`).
     Kursdagi a'zolikka ta'sir qilmaydi: u o'qituvchi/to'lov bilan boshqariladi."""
     room = _readable_room(user, room_id)
     state = _state(room, user)
