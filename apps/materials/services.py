@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -103,7 +104,7 @@ def upload(*, teacher: User, course_id, file, title: str = '', lesson_id=None) -
 
 def get_material(material_id) -> Material:
     try:
-        return Material.objects.select_related('course', 'uploaded_by').get(pk=material_id)
+        return Material.objects.select_related('course', 'uploaded_by').get(pk=material_id, course__is_deleted=False)
     except (Material.DoesNotExist, ValueError, TypeError):
         raise NotFound(_('Material topilmadi.'))
 
@@ -114,6 +115,15 @@ def delete(*, user: User, material_id) -> None:
         raise PermissionDenied(_("Materialni faqat guruh o'qituvchisi o'chira oladi."))
     material.file.delete(save=False)
     material.delete()
+
+
+def delete_for_course(course: Course) -> None:
+    """Guruh yoki klub butunlay o'chirilganda uning materiallari ham ketadi. Fayl commit'dan keyin o'chadi: tranzaksiya bekor
+    bo'lsa yozuv ham, fayli ham qoladi."""
+    materials = Material.objects.filter(course=course)
+    for material in materials:
+        transaction.on_commit(lambda f=material.file: f.storage.delete(f.name), robust=True)
+    materials.delete()
 
 
 def file_for(*, user: User, material_id):

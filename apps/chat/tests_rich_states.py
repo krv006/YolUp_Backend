@@ -123,10 +123,10 @@ class AnnouncementModeRemovedTests(ChatV2Base):
         self.assertFalse(self.room_info(self.student)['announcement_mode'])
 
     def test_room_capabilities(self):
-        self.assertEqual(self.room_info(self.teacher)['capabilities'], {'write': True, 'pin': True, 'announcement': False, 'delete': True, 'download': True, 'manage_downloads': True})
-        self.assertEqual(self.room_info(self.student)['capabilities'], {'write': True, 'pin': False, 'announcement': False, 'delete': False, 'download': True, 'manage_downloads': False})
+        self.assertEqual(self.room_info(self.teacher)['capabilities'], {'write': True, 'pin': True, 'announcement': False, 'delete': True, 'delete_room': True, 'download': True, 'manage_downloads': True})
+        self.assertEqual(self.room_info(self.student)['capabilities'], {'write': True, 'pin': False, 'announcement': False, 'delete': False, 'delete_room': False, 'download': True, 'manage_downloads': False})
         direct = self.direct_room()
-        self.assertEqual(self.room_info(self.student, direct)['capabilities'], {'write': True, 'pin': True, 'announcement': False, 'delete': False, 'download': True, 'manage_downloads': False})
+        self.assertEqual(self.room_info(self.student, direct)['capabilities'], {'write': True, 'pin': True, 'announcement': False, 'delete': False, 'delete_room': False, 'download': True, 'manage_downloads': False})
 
 
 class MembersLastSeenTests(ChatV2Base):

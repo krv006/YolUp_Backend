@@ -188,7 +188,9 @@ def delete_channel(*, teacher: User, room_id, request=None) -> None:
     room = _own_channel(teacher, room_id)
     audit.record(action='chat.channel_delete', actor=teacher, target=room, request=request)
     realtime.announce_room_deleted(room)
+    names = services.room_file_names(room)
     room.delete()
+    services.delete_unused_files(names)  # boshqa chatga uzatilgan fayl qoladi
 
 
 @transaction.atomic
