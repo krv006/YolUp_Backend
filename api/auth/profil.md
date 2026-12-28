@@ -25,6 +25,8 @@ O'z profilini ko'rish, tahrirlash, avatarni yuklash va o'chirish, akkauntni o'ch
 
 Rasm, ism, familiya yoki login o'zgarsa o'zingizning hamma qurilmangizga va sizni ko'radiganlarga [`user_updated`](../../websocket/bildirishnomalar.md) keladi.
 
+`app_tour_seen` (bool): ilova bilan tanishtiruv oynasi ko'rilgan. `false` bo'lsagina ko'rsating, tugatilsa yoki o'tkazib yuborilsa `PATCH {"app_tour_seen": true}` yuboring.
+
 ## Xatolar
 
 | HTTP | Qachon |

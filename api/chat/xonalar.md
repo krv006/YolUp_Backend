@@ -9,7 +9,7 @@ Xonalar ro'yxati, xona ma'lumoti, a'zolar, chiqish.
 | GET | `/api/v1/chat/rooms/` | `chat.use` | Sahifalangan |
 | GET | `/api/v1/chat/rooms/<id>/` | `chat.use`, xona a'zosi | |
 | GET | `/api/v1/chat/rooms/<id>/members/?query=` | `chat.use`, xona a'zosi | A'zolar (`@` bilan yozish ham ishlaydi) |
-| DELETE | `/api/v1/chat/rooms/<id>/leave/` | `chat.use`, xona a'zosi | Chiqish |
+| DELETE | `/api/v1/chat/rooms/<id>/leave/` | `chat.use`, xona a'zosi | `204`. Chat faqat o'z ro'yxatidan yashiriladi, yangi xabar kelsa qaytadi. Guruh, klub yoki kanalni o'chirmaydi |
 
 ## Ruxsat
 
@@ -28,6 +28,18 @@ Xona maydonlari: `id, kind (course | direct | channel), course, direct_status, i
 `announcement_only`, `announcement_mode` va `capabilities.announcement` eskirgan: doim `false`. Yozish mumkinligini `can_write` dan oling.
 
 `members_count` kanal va kurs guruhida keladi (o'qituvchi + a'zolar), shaxsiy chatda `null`. `online_count` shu ro'yxatdan hisoblanadi, shuning uchun `online_count <= members_count`.
+
+## Yashirish va butunlay o'chirish (2026-12-29)
+
+`capabilities.delete_room` `true` bo'lsa foydalanuvchi egasi va xonani butunlay o'chira oladi. Avval tasdiq so'rang: ma'lumot qaytarilmaydi.
+
+| Xona | So'rov |
+|---|---|
+| `kind: course`, `course_kind: group` | `DELETE /api/v1/courses/<course>/` ([guruhlar](../lessons/guruhlar.md)) |
+| `kind: course`, `course_kind: club` | `DELETE /api/v1/clubs/<course>/` ([klublar](../lessons/klublar.md)) |
+| `kind: channel` | `DELETE /api/v1/chat/channels/<id>/` ([kanallar](kanallar.md)) |
+
+Qolganlarda (`delete_room: false`, shaxsiy chat) faqat `leave/` bor: tugmani "Ro'yxatdan yashirish" deb nomlang.
 
 ## Xatolar
 

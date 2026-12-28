@@ -10,7 +10,7 @@ O'qituvchi klub ochadi va a'zolarni boshqaradi.
 | POST | `/api/v1/clubs/` | o'qituvchi | `{title, description?, subject?, course_ids?, student_ids?}` |
 | GET | `/api/v1/clubs/<id>/` | `course.view` | Qo'shimcha: `members_count, chat_room_id` |
 | PATCH | `/api/v1/clubs/<id>/` | klub egasi | `{title?, description?}` |
-| DELETE | `/api/v1/clubs/<id>/` | klub egasi | `204` |
+| DELETE | `/api/v1/clubs/<id>/` | klub egasi | `204`. Materiallari ham o'chadi |
 | GET | `/api/v1/clubs/<id>/members/` | `course.view` | A'zolar (foydalanuvchilar massivi) |
 | POST | `/api/v1/clubs/<id>/members/` | klub egasi | `{course_ids?, student_ids?}` |
 | DELETE | `/api/v1/clubs/<id>/members/<student_id>/` | klub egasi | |
