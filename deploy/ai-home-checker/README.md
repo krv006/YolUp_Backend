@@ -8,7 +8,8 @@ o'qituvchiga qo'lda baholashga tushadi. **Yakuniy bahoni doim o'qituvchi tasdiql
 - Repo: `RJalol/AI-home-checker-multi-model-qwen-gemini-` Versiya **`CHECKER_COMMIT`** faylida qotirilgan
   (hozir `28eeff4`, 2026-12-17: `561ed25` + tejash — Gemini router, Gemini band bo'lsa kutib qayta urinish,
   to'g'ri javobga qisqa izoh; RJalol repo'sida PR #12, merge bo'lgach merge commit'ga o'tkaziladi).
-  Eng arzon sozlama (2026-12-17, serverdagi `.env`): `HWCHECKER_{EASY,MEDIUM,HARD}_PROVIDER=claude`,
+  **Eng arzon sozlama: Qwen (2026-12-29)** — `bash deploy/ai-home-checker/use_qwen.sh`, quyida "Qwen'ga o'tkazish".
+  Undan oldingi sozlama (2026-12-17, serverdagi `.env`): `HWCHECKER_{EASY,MEDIUM,HARD}_PROVIDER=claude`,
   `_MODEL=claude-haiku-5-5`, `_THINKING=off`; `HWCHECKER_{MEDIUM_ALT,FALLBACK}_PROVIDER=gemini`
   (`gemini-3.5-flash-lite`, `off`); router Gemini. 20 o'quvchili sinovda ~$0.0043 / HW (Gemini asosiyda ~$0.0113).
   Serverda kod shu commit'da turadi; versiyani o'zgartirish faqat shu fayl orqali.
@@ -77,7 +78,19 @@ HWCHECKER_<DARAJA>_MODEL=gemini-3.5-flash-lite
 HWCHECKER_<DARAJA>_THINKING=off      # off | low | medium | high | max | <token> | default
 ```
 
-Joriy sxema (2026-12-13): router/easy/medium — Gemini `gemini-3.5-flash-lite`; hard — GLM `glm-5.2`;
+#### Qwen'ga o'tkazish (eng arzon, 2026-12-29)
+
+```bash
+cd /var/www/edu_platform && bash deploy/ai-home-checker/use_qwen.sh
+```
+
+Router, easy, medium, hard — `qwen3.7-flash` (fikrlashsiz); shubhali natijaga ikkinchi fikr — Claude `claude-haiku-5-5`.
+Audio, `hard_vision` va zaxira darajalar o'zgarmaydi. Skript avval 20 ta matnli va 4 ta suratli namunani sinaydi
+(`trial.py`, ~3-5 sent), faqat natija yaxshi bo'lsa `.env` ni almashtiradi (nusxa: `.env.bak-<vaqt>`), xizmat ko'tarilmasa
+eskisini qaytaradi. Kutilayotgan narx ~$0.0014 / vazifa (25 savol) — hisob-kitob; o'lchangani skript natijasida.
+`QWEN_API_KEY` va `QWEN_BASE_URL` `.env` da bo'lishi kerak; topshiriqlar Alibaba Cloud'ga ham yuboriladi.
+
+Eski sxema (2026-12-13): router/easy/medium — Gemini `gemini-3.5-flash-lite`; hard — GLM `glm-5.2`;
 rasm va audio — Gemini `gemini-3.6-flash`; ikkinchi fikr — Claude `claude-haiku-5-5`, keyin Gemini; zaxira — OpenAI `gpt-5.4-mini`
 (`gpt-5-mini` OpenAI'da o'chirilgan, uni qo'ymang). Daraja ishlamasa keyingisiga, oxirida zaxiraga o'tadi.
 
@@ -126,4 +139,4 @@ cd /var/www/edu_platform/deploy/app_server && docker compose up -d --force-recre
 
 - Provayder kalitlari faqat serverdagi `.env` da turadi — hech qachon repo'ga (xizmatning o'z repo'siga ham) yozilmaydi.
 - Tashqi API `INTERNAL_API_KEY` va tashkilot kaliti bilan himoyalangan; port ochilmagan.
-- Topshiriqlar (audio ham) Gemini/OpenAI (Google/OpenAI) ga yuboriladi: maktab ma'lumoti uchun **pullik (billing yoqilgan)** kalit ishlating.
+- Topshiriqlar sozlangan provayderlarga (Google, Anthropic, OpenAI, Qwen yoqilgan bo'lsa Alibaba) yuboriladi, audio faqat Google'ga: maktab ma'lumoti uchun **pullik (billing yoqilgan)** kalit ishlating.
