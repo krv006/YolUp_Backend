@@ -88,8 +88,18 @@ Easy, medium, hard — sinovdan o'tgan eng arzon Qwen varianti; router — `qwen
 Claude `claude-haiku-5-5`. Audio, `hard_vision` va zaxira darajalar o'zgarmaydi. Skript variantlarni (`QWEN_VARIANTS`,
 `model:fikrlash`) arzonidan boshlab 20 ta matnli va 4 ta suratli namunada sinaydi (`trial.py`, hammasi ~20 sentgacha),
 birinchi yaxshisini `.env` ga yozadi (nusxa: `.env.bak-<vaqt>`), xizmat ko'tarilmasa eskisini qaytaradi.
-2026-12-31 o'lchovi: `qwen3.7-flash:off` ~$0.0007 / vazifa, lekin 80 xatodan 71 tasini topdi va suratda 17 savolni
-tashlab ketdi — yaramadi (Haiku sozlamasi: ~$0.0049, 79/80).
+
+**Serverda yoqilgan (2026-12-31): `qwen3.8-flash:off`.** O'lchov (25 savolli ish; 20 matnli va 4 suratli, kichik namuna):
+
+| Variant | Matn: narx, topilgan xato, vaqt | Surat: narx, topilgan xato |
+|---|---|---|
+| Oldingi (Haiku + Gemini) | $0.0049, 79/80, 19 s | o'lchanmagan |
+| `qwen3.7-flash:off` | $0.0007, 71/80, 37 s | $0.0012, 27/34, 17 savol tushib qolgan |
+| `qwen3.7-flash:low` | $0.0017, 77/80, 58 s | $0.0014, 30/34 |
+| `qwen3.7-flash:medium` | $0.0021, 80/80, 82 s | $0.0017, 32/34 |
+| `qwen3.5-flash:off` | $0.0021, 72/80, 46 s | $0.0039, 33/34 |
+| **`qwen3.8-flash:off`** | **$0.0026, 77/80, 32 s** | **$0.0029, 34/34** |
+
 `QWEN_API_KEY` va `QWEN_BASE_URL` `.env` da bo'lishi kerak; topshiriqlar Alibaba Cloud'ga ham yuboriladi.
 
 Eski sxema (2026-12-13): router/easy/medium — Gemini `gemini-3.5-flash-lite`; hard — GLM `glm-5.2`;
