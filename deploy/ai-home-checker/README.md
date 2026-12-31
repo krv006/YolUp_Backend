@@ -84,10 +84,12 @@ HWCHECKER_<DARAJA>_THINKING=off      # off | low | medium | high | max | <token>
 cd /var/www/edu_platform && bash deploy/ai-home-checker/use_qwen.sh
 ```
 
-Router, easy, medium, hard — `qwen3.7-flash` (fikrlashsiz); shubhali natijaga ikkinchi fikr — Claude `claude-haiku-5-5`.
-Audio, `hard_vision` va zaxira darajalar o'zgarmaydi. Skript avval 20 ta matnli va 4 ta suratli namunani sinaydi
-(`trial.py`, ~3-5 sent), faqat natija yaxshi bo'lsa `.env` ni almashtiradi (nusxa: `.env.bak-<vaqt>`), xizmat ko'tarilmasa
-eskisini qaytaradi. Kutilayotgan narx ~$0.0014 / vazifa (25 savol) — hisob-kitob; o'lchangani skript natijasida.
+Easy, medium, hard — sinovdan o'tgan eng arzon Qwen varianti; router — `qwen3.7-flash`; shubhali natijaga ikkinchi fikr —
+Claude `claude-haiku-5-5`. Audio, `hard_vision` va zaxira darajalar o'zgarmaydi. Skript variantlarni (`QWEN_VARIANTS`,
+`model:fikrlash`) arzonidan boshlab 20 ta matnli va 4 ta suratli namunada sinaydi (`trial.py`, hammasi ~20 sentgacha),
+birinchi yaxshisini `.env` ga yozadi (nusxa: `.env.bak-<vaqt>`), xizmat ko'tarilmasa eskisini qaytaradi.
+2026-12-31 o'lchovi: `qwen3.7-flash:off` ~$0.0007 / vazifa, lekin 80 xatodan 71 tasini topdi va suratda 17 savolni
+tashlab ketdi — yaramadi (Haiku sozlamasi: ~$0.0049, 79/80).
 `QWEN_API_KEY` va `QWEN_BASE_URL` `.env` da bo'lishi kerak; topshiriqlar Alibaba Cloud'ga ham yuboriladi.
 
 Eski sxema (2026-12-13): router/easy/medium — Gemini `gemini-3.5-flash-lite`; hard — GLM `glm-5.2`;

@@ -73,9 +73,9 @@ def run():
             return {"i": src, "photo": is_photo, "ok": True, "s": time.time() - t, "q": [[x.get("question_number"), x.get("score"), bool(x.get("mistakes"))] for x in o.get("questions") or []],
                     "c": [[c.get("model") or c.get("model_name"), c.get("input_tokens") or 0, c.get("output_tokens") or 0] for c in (o.get("usage") or {}).get("calls") or []]}
         except Exception as e: return {"i": src, "photo": is_photo, "ok": False, "e": type(e).__name__}
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(8) as ex:
         for r in ex.map(one, range(len(ST) + PHOTOS)): print("RES " + json.dumps(r), flush=True)
-PR = {"qwen3.7-flash": (.03, .13), "haiku-5-5": (.1, .5), "gemini-3.5-flash-lite": (.3, 2.5), "gemini-3.6-flash": (.75, 3.75)}
+PR = {"qwen3.7-flash": (.03, .13), "qwen3.5-flash": (.1, .4), "qwen3.8-flash": (.15, .47), "haiku-5-5": (.1, .5), "gemini-3.5-flash-lite": (.3, 2.5), "gemini-3.6-flash": (.75, 3.75)}
 def report():
     rows = [json.loads(l[4:]) for l in open(sys.argv[2]) if l.startswith("RES ")]
     bad = check("MATN", [r for r in rows if not r["photo"]], len(ST)) + check("SURAT", [r for r in rows if r["photo"]], PHOTOS)
@@ -84,18 +84,20 @@ def check(title, rows, need):
     ok = [r for r in rows if r["ok"]]
     print(f"== {title}: {len(ok)}/{need} tekshirildi")
     if not ok: return [f"{title}: hech biri tekshirilmadi"]
-    cost = 0; m = {}; tp = fn = fp = zero = miss = 0
+    cost = 0; m = {}; tp = fn = fp = zero = miss = 0; lost = {}
     for r in ok:
         for name, i, o in r["c"]:
             p = next((v for k, v in PR.items() if k in str(name)), None)
             if p is None: print("  DIQQAT, narxi noma'lum model (hisobga kirmadi):", name); p = (0, 0)
             c = (i * p[0] + o * p[1]) / 1e6; cost += c; a = m.setdefault(str(name), [0, 0]); a[0] += 1; a[1] += c
         w = ST[r["i"]][0]; fl = {n for n, s, b in r["q"] if b or (s is not None and s < 100)}; z = {n for n, s, b in r["q"] if s is not None and s < 60}
+        for n in w - fl: lost[n] = lost.get(n, 0) + 1
         tp += len(w & fl); fn += len(w - fl); fp += len(fl - w); zero += len(z - w); miss += len(set(range(1, 26)) - {x[0] for x in r["q"]})
     one = cost / len(ok); right = 25 * len(ok) - tp - fn
     print(f"  1 ta vazifa (25 savol): ${one:.4f} | 12 600 ta: ${one * 12600:.0f} | median vaqt: {sorted(r['s'] for r in ok)[len(ok) // 2]:.0f} s")
     for k, a in m.items(): print(f"  {k}: {a[0]} chaqiruv, ${a[1]:.4f}")
     print(f"  topilgan xatolar: {tp}/{tp + fn} | to'g'ri javobdan ball ayirilgan: {fp}/{right} | to'g'ri javob xato deyilgan: {zero}/{right} | natijada yo'q savollar: {miss}")
+    if lost: print("  topilmagan xatolar (savol: necha marta):", ", ".join(f"{n}: {c}" for n, c in sorted(lost.items())))
     bad = []
     if len(ok) < need: bad.append("hamma ish tekshirilmadi")
     if sum(any("qwen" in str(c[0]) for c in r["c"]) for r in ok) < len(ok): bad.append("ba'zi ishlarni Qwen tekshirmadi")
